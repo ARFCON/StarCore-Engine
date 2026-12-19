@@ -74,6 +74,16 @@ pwsh -NoProfile -File .\build.ps1 -JdkHome <游戏根>\jdk-28+13
 
 产物：`dist/galaxy-kernel.jar`、`dist/galaxy-agent.jar`、`dist/galaxy-converter.jar`、`dist/GalaxyKernelCore.exe`。
 
+## 支持作者
+
+**本项目完全免费！**
+
+下面为请我喝一瓶可乐的方式：
+
+| 支付宝 | 微信支付 |
+|:---:|:---:|
+| <img src="docs/assets/donate-alipay.jpg" width="260" alt="支付宝"> | <img src="docs/assets/donate-wechat.png" width="260" alt="微信支付"> |
+
 ## 许可与合规
 
 - 自有代码：星核引擎（StarCore Engine，内部代号 Galaxy Kernel）。
