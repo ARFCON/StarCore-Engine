@@ -1,8 +1,8 @@
-# 星核引擎 · StarCore Engine 0.49
+# 星核引擎 · StarCore Engine 0.49.1
 
 内部代号 **Galaxy Kernel**。面向 Starsector 0.98a-RC8 Windows 的星区模拟、战斗与存档读写性能优化工程。
 
-本目录只保留本 `README.md` 一个 Markdown；压缩包：`StarCore-Engine-v0.49-final.zip`。
+本目录只保留本 `README.md` 一个 Markdown；压缩包：`StarCore-Engine-v0.49.1-final.zip`。
 
 需要玩家自备正版 Starsector 0.98a-RC8；本包不含游戏本体 JAR、反编译源码或游戏资源。
 
@@ -23,10 +23,10 @@
 - 存档与数学：FastUtf8XmlReader / FastUtf8XmlWriter、FastMath、Utils/Misc normalizeAngle。
 - 单一配置源、统一索引与配置开关。
 
-## 0.49 默认激进配置
+## 0.49.1 默认配置回退
 
-- `profile=all`；`marketDivisor=1`（每帧全量市场）。
-- `parallelThreads=auto` 使用 100% 逻辑核，`maxWorkers=64`，`minParallelItems=32`，并行粒度 4。
+- 恢复原默认：`marketDivisor=4`、`maxWorkers=24`、`minParallelItems=256`。
+- `parallelThreads=auto` 使用 60% 逻辑核、保留 2 核、上限 24；并行粒度 8。
 - 115 PASS / 0 FAIL。
 
 ## 0.48.1 热修复

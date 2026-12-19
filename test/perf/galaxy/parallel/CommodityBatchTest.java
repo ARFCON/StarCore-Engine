@@ -15,15 +15,13 @@ public final class CommodityBatchTest {
 
     public static void register(TestRunner runner) {
         runner.run("commodity batch: serial fallback", CommodityBatchTest::serialFallback);
-        runner.run("commodity batch: aggressive parallel threshold", CommodityBatchTest::parallelThreshold);
+        runner.run("commodity batch: JFR-driven parallel threshold", CommodityBatchTest::parallelThreshold);
         runner.run("commodity batch: empty market batch", CommodityBatchTest::emptyMarketBatch);
     }
 
     private static void parallelThreshold() {
-        check(!CommodityBatch.shouldParallelize(16), "16-item markets should stay serial");
-        check(CommodityBatch.shouldParallelize(32), "32-item markets should be parallel-eligible");
-        check(CommodityBatch.shouldParallelize(100), "100-item markets should be parallel-eligible");
-        check(CommodityBatch.shouldParallelize(128), "128-item markets should be parallel-eligible");
+        check(!CommodityBatch.shouldParallelize(100), "100-item markets should stay serial after JFR finding");
+        check(!CommodityBatch.shouldParallelize(128), "128-item markets should stay serial at 0.26 threshold");
         check(CommodityBatch.shouldParallelize(256), "256-item markets should be parallel-eligible");
         check(CommodityBatch.shouldParallelize(512), "512-item markets should be parallel-eligible");
     }

@@ -16,7 +16,7 @@
 | `-Dstarsector.galaxy.schedule=true\|false` | `false` | `Economy.advance` 市场拟合批调度 |
 | `-Dstarsector.galaxy.marketDivisor=1..16` | `1` | 市场更新间隔帧数；1 等价原行为，4 表示每市场每 4 帧推进一次并传入累计时间 |
 
-`GalaxyAgent` 只有在任一功能开关为 true 时才注册变换器。`kernel=shadow` 与 `kernel=on` 在当前代码里都表示“启用已选功能”，区别只在日志/语义命名；正式启用前请按 [TESTING.md](TESTING.md) 做 A/B。
+`GalaxyAgent` 只有在任一功能开关为 true 时才注册变换器。`kernel=shadow` 与 `kernel=on` 在当前代码里都表示“启用已选功能”，区别只在日志/语义命名；正式启用前请按 [RUNTIME-TEST.md](RUNTIME-TEST.md) 做 A/B。
 
 ## 计划中/未实现
 
@@ -48,7 +48,7 @@
 - 作用：碰撞冲量 NaN/Inf 钳制；转换器改写 com/fs/starfarer/combat/E/A/ooOO 的 applyCollisionImpulse。
 
 
-## 激进默认（0.49）
+## 默认档（0.49.1 回退原默认）
 
-- `profile=all`、`marketDivisor=1`（每帧全量市场）、`parallelThreads=auto`（使用 100% 逻辑核）、`maxWorkers=64`、`minParallelItems=32`、并行粒度 4。
+- `profile=all`、`marketDivisor=4`（默认错峰分片）、`parallelThreads=auto`（60% 逻辑核，保留 2 核，上限 `maxWorkers=24`）、`minParallelItems=256`、并行粒度 8。
 - 可用 `-Dstarsector.galaxy.<key>=...` 覆盖；默认值在 `config/galaxy-kernel.properties` 与核心管理器 `GameConfig.cs` 中保持同步。

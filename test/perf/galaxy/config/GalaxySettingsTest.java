@@ -13,9 +13,9 @@ public final class GalaxySettingsTest {
     private static void defaults() {
         check("all".equals(GalaxySettings.get("profile")), "profile must come from config");
         check("auto".equals(GalaxySettings.get("parallelThreads")), "parallelThreads must come from config");
-        check(GalaxySettings.getInt("marketDivisor", -1) == 1, "marketDivisor must come from config");
-        check(GalaxySettings.getInt("minParallelItems", -1) == 32, "minParallelItems must come from config");
-        check(GalaxySettings.getInt("maxWorkers", -1) == 64, "maxWorkers must come from config");
+        check(GalaxySettings.getInt("marketDivisor", -1) == 4, "marketDivisor must come from config");
+        check(GalaxySettings.getInt("minParallelItems", -1) == 256, "minParallelItems must come from config");
+        check(GalaxySettings.getInt("maxWorkers", -1) == 24, "maxWorkers must come from config");
         check(GalaxySettings.getBoolean("marketCommodityParallel", false), "marketCommodityParallel must come from config");
         check(GalaxySettings.getBoolean("batchCommodityParallel", false), "batchCommodityParallel must come from config");
         check(GalaxySettings.getBoolean("starSystemSchedule", false), "starSystemSchedule must come from config");

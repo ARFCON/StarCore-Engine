@@ -13,13 +13,13 @@ public final class GalaxyParallelTest {
     }
 
     private static void workerPolicy() {
-        check(GalaxyParallel.autoWorkers(20) == 20, "20 logical should use all 20 workers");
-        check(GalaxyParallel.autoWorkers(8) == 8, "8 logical should use 8 workers");
-        check(GalaxyParallel.autoWorkers(4) == 4, "4 logical should use 4 workers");
-        check(GalaxyParallel.autoWorkers(3) == 3, "3 logical should use 3 workers");
+        check(GalaxyParallel.autoWorkers(20) == 12, "20 logical should use 60 percent, 12 workers");
+        check(GalaxyParallel.autoWorkers(8) == 5, "8 logical should use 5 workers");
+        check(GalaxyParallel.autoWorkers(4) == 2, "4 logical should use 2 workers");
+        check(GalaxyParallel.autoWorkers(3) == 1, "3 logical should use 1 worker");
         check(GalaxyParallel.autoWorkers(1) == 1, "1 logical should use 1 worker");
-        check(GalaxyParallel.autoWorkers(64) == 64, "64 logical should cap at 64 workers");
-        check(GalaxyParallel.workers() >= 1 && GalaxyParallel.workers() <= 64, "worker count out of range");
+        check(GalaxyParallel.autoWorkers(64) == 24, "64 logical should cap at configured maxWorkers");
+        check(GalaxyParallel.workers() >= 1 && GalaxyParallel.workers() <= 24, "worker count out of range");
     }
 
     private static void rangeResults() {

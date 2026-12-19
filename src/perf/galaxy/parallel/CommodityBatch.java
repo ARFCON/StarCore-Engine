@@ -14,8 +14,8 @@ import perf.galaxy.config.GalaxySettings;
 
 /** Advances a market's commodity loop; exact vanilla commodities may run on the worker pool. */
 public final class CommodityBatch {
-    private static final int GRANULARITY = 4;
-    private static final int MIN_PARALLEL_ITEMS = GalaxySettings.getInt("minParallelItems", 32);
+    private static final int GRANULARITY = 8;
+    private static final int MIN_PARALLEL_ITEMS = GalaxySettings.getInt("minParallelItems", Integer.MAX_VALUE);
     private static final Map<MarketAPI, Boolean> PRECOMPUTED = new IdentityHashMap<MarketAPI, Boolean>();
 
     private CommodityBatch() {

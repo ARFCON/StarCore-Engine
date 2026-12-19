@@ -9,10 +9,10 @@ import perf.galaxy.config.GalaxySettings;
 
 /** Bounded daemon worker pool with automatic core detection and serial fallback. */
 public final class GalaxyParallel {
-    private static final int MAX_WORKERS = GalaxySettings.getInt("maxWorkers", 64);
-    private static final int RESERVED_CORES = 0;
-    private static final int WORKER_PERCENT = 100;
-    private static final int GRANULARITY = 4;
+    private static final int MAX_WORKERS = GalaxySettings.getInt("maxWorkers", 24);
+    private static final int RESERVED_CORES = 2;
+    private static final int WORKER_PERCENT = 60;
+    private static final int GRANULARITY = 8;
     private static final AtomicInteger THREAD_SEQUENCE = new AtomicInteger();
     private static final int WORKERS = resolveWorkers();
     private static final ForkJoinPool POOL = createPool(WORKERS);

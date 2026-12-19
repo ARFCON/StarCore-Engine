@@ -9,10 +9,10 @@ namespace GalaxyKernelCore
     internal sealed class PerformanceValues
     {
         public string Profile = "all";
-        public int MaxWorkers = 64;
+        public int MaxWorkers = 24;
         public string ParallelThreads = "auto";
-        public int MinParallelItems = 32;
-        public int MarketDivisor = 1;
+        public int MinParallelItems = 256;
+        public int MarketDivisor = 4;
         public bool MarketCommodityParallel = true;
         public bool BatchCommodityParallel = true;
         public bool StarSystemSchedule = true;

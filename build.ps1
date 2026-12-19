@@ -1,5 +1,5 @@
 param(
-    [string]$GameRoot = '<游戏根>',
+    [string]$GameRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) 'Starsector'),
     [string]$JdkHome = '',
     [switch]$SkipTests
 )
@@ -298,7 +298,7 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE -ne 0) { throw ("campaign id map behavior failed: " + ($campaignIdOutput -join ' ')) }
     if (($campaignIdOutput -join [Environment]::NewLine) -notmatch 'CAMPAIGN_ID_MAP_BEHAVIOR_OK') { throw ("campaign id map behavior marker missing: " + ($campaignIdOutput -join ' ')) }
     Write-Output 'CAMPAIGN_ID_MAP_BEHAVIOR_OK'
-    $batchOutput = & $java ("-Dstarsector.galaxy.marketDivisor=1") -cp ("$TestClasses;$Classes;$CoreCp") perf.galaxy.test.MarketBatchBehaviorMain 2>&1
+    $batchOutput = & $java ("-Dstarsector.galaxy.marketDivisor=4") -cp ("$TestClasses;$Classes;$CoreCp") perf.galaxy.test.MarketBatchBehaviorMain 2>&1
     if ($LASTEXITCODE -ne 0) { throw ("market batch behavior failed: " + ($batchOutput -join ' ')) }
     if (($batchOutput -join [Environment]::NewLine) -notmatch 'MARKET_BATCH_BEHAVIOR_OK') { throw ("market batch marker missing: " + ($batchOutput -join ' ')) }
     Write-Output 'MARKET_BATCH_BEHAVIOR_OK'

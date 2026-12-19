@@ -12,7 +12,7 @@ public final class MarketBatchBehaviorMain {
     }
 
     public static void main(String[] args) {
-        check(MarketBatch.divisor() == 1, "expected marketDivisor=1");
+        check(MarketBatch.divisor() == 4, "expected marketDivisor=4");
         int divisor = MarketBatch.divisor();
         List<MarketAPI> markets = new ArrayList<MarketAPI>();
         int[] phases = new int[32];

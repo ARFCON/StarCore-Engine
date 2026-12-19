@@ -1,5 +1,11 @@
 > Stale: 2026-12-19 已复核
 
+## 0.49.1 默认回退（2026-12-19）
+
+- 115 PASS / 0 FAIL；恢复原默认（marketDivisor=4、maxWorkers=24、minParallelItems=256、auto 60%/保留 2 核/上限 24、粒度 8）。
+
+> Stale: 2026-12-19 已复核
+
 ## 0.49 激进默认（2026-12-19）
 
 - 115 PASS / 0 FAIL；自动并行 100% 逻辑核、maxWorkers=64、minParallelItems=32、marketDivisor=1、粒度 4；用户未启动验证。
@@ -54,7 +60,7 @@ pwsh -NoProfile -File <交付包>\build.ps1 -JdkHome <游戏根>\jdk-28+13
 
 ## 验证工具
 
-- JFR 热点分析：[JfrHotspots.java](../tools/JfrHotspots.java)；编译/运行命令见 验证记录。
+- JFR 热点分析：[JfrHotspots.java](../tools/JfrHotspots.java)；编译/运行命令见 [RUNTIME-TEST.md](RUNTIME-TEST.md)。
 - 运行时日志/失配审计：[Check-ShadowLogs.ps1](../scripts/Check-ShadowLogs.ps1)。
 - JFR 工具已在旧 `emodstate-20261206-211736` capture 上验证（Thread-3 samples=3302；SELF 首领 HashMap.getNode 20.29%、BaseLocation.getEntityById 16.75%、Market.advance 7.84%）。
 - 审计脚本已用合成日志验证通过/失败路径（`SHADOW_AUDIT_OK` / exit 1）。

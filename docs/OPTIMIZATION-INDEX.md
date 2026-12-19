@@ -61,9 +61,10 @@
 - FleetData 成员版本桥：`fleetMembership=true`（agent always-on），供后续 FleetCounts/StrengthCache 使用。
 - StatMutationBridge：`statMutation=true`（agent always-on）；CompactStatMap：`compactStatMap=true`。
 
-## 3.9 默认性能档（0.49）
+## 3.9 默认性能档（0.49.1 回退原默认）
 
-- `profile=all`；`marketDivisor=1`；`parallelThreads=auto`（100% 逻辑核）；`maxWorkers=64`；`minParallelItems=32`；并行粒度 4。
+- `profile=all`；`marketDivisor=4`；`parallelThreads=auto`（60% 逻辑核，保留 2 核，上限 maxWorkers=24）；`minParallelItems=256`；并行粒度 8。
+
 
 ## 4. 配置口径
 

@@ -37,7 +37,7 @@ ClassFormatError: Illegal method name "while.super"
 
 ## 其余验证缺口（2026-12-19 更新）
 
-- 已执行：Shadow 0 mismatch；Index-only/Aggressive/Baseline 60 秒 JFR；旧存档在 90+ MOD 下进入生涯；无 agent 基线启动验证。详见 [TESTING.md](TESTING.md)。
+- 已执行：Shadow 0 mismatch；Index-only/Aggressive/Baseline 60 秒 JFR；旧存档在 90+ MOD 下进入生涯；无 agent 基线启动验证。详见 [RUNTIME-TEST.md](RUNTIME-TEST.md)。
 - Shadow 模式会运行 legacy 参考扫描，其 JFR 不代表性能收益；性能对比必须用 `index.shadow=false`。
 - `CampaignEngine.getStarSystem` 已有方法级行为测试；create/remove/setBaseName 失效钩子仍未实际验证。
 - `CommodityOnMarket.reapplyEventMod` 的非零交易修正分支仍只有离线行为测试。
