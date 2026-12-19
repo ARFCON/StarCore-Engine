@@ -1,5 +1,10 @@
 > Stale: 2026-12-19 已复核
 
+## 0.49.2 TLS/AMD 修复（2026-12-19）
+
+- TLS 下载探针：GitHub API 成功；无效域名可读错误；AMD/多 group 合成测试 4/4；Launcher 合成 6/6；Intel host probe 输出 `P=6 E=8`。
+- 未在真实 AMD 硬件/旧 .NET/受限代理或游戏中实测；未做 Adoptium 大文件端到端。
+
 ## 0.49.1 默认回退（2026-12-19）
 
 - 115 PASS / 0 FAIL；恢复原默认（marketDivisor=4、maxWorkers=24、minParallelItems=256、auto 60%/保留 2 核/上限 24、粒度 8）。

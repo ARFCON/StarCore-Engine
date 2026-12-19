@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.IO.Compression;
-using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Forms;
@@ -19,6 +18,7 @@ namespace GalaxyKernelCore
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             bool autoInstall = Array.IndexOf(args, "--auto-install") >= 0;
+            TlsBootstrap.EnsureInitialized();
             Application.Run(new MainForm(PathOptions.Detect(args), autoInstall));
         }
     }
@@ -294,7 +294,9 @@ namespace GalaxyKernelCore
         private void RefreshStatus()
         {
             allCoreLabel.Text = string.Format("全部核心剩余性能：{0:F0}%", CpuStats.RemainingPercent());
-            cpuLabel.Text = "处理器：" + CpuStats.Topology() + "  |  全部核心启用，优先性能核";
+            bool hybrid = CpuTopology.Read().IsHybrid;
+            string cpuPolicy = hybrid ? "全部核心启用，优先性能核" : "统一架构，全部核心启用，自动选择低负载核";
+            cpuLabel.Text = "处理器：" + CpuStats.Topology() + "  |  " + cpuPolicy;
             gameRootBox.Text = paths.GameRoot;
             StringBuilder status = new StringBuilder();
             status.AppendLine("游戏目录：" + paths.GameRoot);
@@ -435,11 +437,11 @@ namespace GalaxyKernelCore
                 "https://api.adoptium.net/v3/binary/latest/28/ga/windows/x64/jdk/hotspot/normal/eclipse",
                 "https://api.adoptium.net/v3/binary/latest/28/ea/windows/x64/jdk/hotspot/normal/eclipse"
             };
-            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+            TlsBootstrap.EnsureInitialized();
             Exception last = null;
             foreach (string url in urls)
             {
-                try { using (WebClient client = new WebClient()) { client.Headers.Add("User-Agent", "GalaxyKernelCore"); client.DownloadFile(url, zip); } last = null; break; }
+                try { TlsBootstrap.DownloadFile(url, zip, 30000, 60000, 2, null); last = null; break; }
                 catch (Exception failure) { last = failure; }
             }
             if (last != null) throw new InvalidOperationException("Java 28 下载失败: " + last.Message);

@@ -1,8 +1,8 @@
-# 星核引擎 · StarCore Engine 0.49.1
+# 星核引擎 · StarCore Engine 0.49.2
 
 内部代号 **Galaxy Kernel**。面向 Starsector 0.98a-RC8 Windows 的星区模拟、战斗与存档读写性能优化工程。
 
-本目录只保留本 `README.md` 一个 Markdown；压缩包：`StarCore-Engine-v0.49.1-final.zip`。
+本目录只保留本 `README.md` 一个 Markdown；压缩包：`StarCore-Engine-v0.49.2-final.zip`。
 
 需要玩家自备正版 Starsector 0.98a-RC8；本包不含游戏本体 JAR、反编译源码或游戏资源。
 
@@ -22,6 +22,12 @@
 - 状态/属性：CompactStatMap、StatMutation 代际、StatIndex 基础设施。
 - 存档与数学：FastUtf8XmlReader / FastUtf8XmlWriter、FastMath、Utils/Misc normalizeAngle。
 - 单一配置源、统一索引与配置开关。
+
+## 0.49.2 修复
+
+- TLS 下载：统一 TLS1.2 + 重试/超时/镜像回退/原子写入，修复“未能创建 SSL/TLS 安全通道”。
+- AMD CPU：新增 CpuTopology，AMD 显示物理核/逻辑核/统一架构，不再套用 Intel P/E；launcher 从全部逻辑核选择低负载核。
+- 115 PASS / 0 FAIL；未在真实 AMD 硬件/旧 .NET/受限代理环境实测。
 
 ## 0.49.1 默认配置回退
 

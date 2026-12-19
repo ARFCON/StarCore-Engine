@@ -86,7 +86,7 @@ namespace GalaxyKernelCore
     {
         public string TitleText = "Galaxy Kernel 核心管理器";
         public string SubtitleText = "全核性能 · 组件烘焙 · 安装与硬件监控";
-        public string VersionText = "v0.49.1";
+        public string VersionText = "v0.49.2";
 
         public HeaderPanel()
         {

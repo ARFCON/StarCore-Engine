@@ -162,23 +162,25 @@ if (Test-Path -LiteralPath $modAgentJar) { Remove-Item -LiteralPath $modAgentJar
 & $jarTool cfm $modAgentJar $combinedManifest -C $agentMerge .
 if ($LASTEXITCODE -ne 0) { throw 'combined agent jar packaging failed' }
 Write-Output ("COMBINED_AGENT_JAR_OK jar=" + $modAgentJar + " bytes=" + (Get-Item -LiteralPath $modAgentJar).Length)
-$launcherSource = Join-Path $Root 'launcher\GalaxyKernelLauncher.cs'
-if (-not (Test-Path -LiteralPath $launcherSource)) { throw "missing launcher source: $launcherSource" }
+$launcherSources = @(Get-ChildItem -LiteralPath (Join-Path $Root 'launcher') -File -Filter '*.cs' | ForEach-Object { $_.FullName })
+if ($launcherSources.Count -eq 0) { throw 'missing launcher sources' }
 $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $csc)) { throw "missing .NET csc.exe: $csc" }
 $launcherExe = Join-Path $Dist 'GalaxyKernelLauncher.exe'
 $launcherSilentExe = Join-Path $Dist 'GalaxyKernelLauncherSilent.exe'
-& $csc /nologo /optimize+ /target:exe /out:$launcherExe $launcherSource
+& $csc /nologo /optimize+ /target:exe /out:$launcherExe @launcherSources
 if ($LASTEXITCODE -ne 0) { throw 'launcher console compile failed' }
-& $csc /nologo /optimize+ /target:winexe /out:$launcherSilentExe $launcherSource
+& $csc /nologo /optimize+ /target:winexe /out:$launcherSilentExe @launcherSources
 if ($LASTEXITCODE -ne 0) { throw 'launcher silent compile failed' }
 Write-Output ("LAUNCHER_EXE_OK exe=" + $launcherExe + " silent=" + $launcherSilentExe)
 $coreExe = Join-Path $Dist 'GalaxyKernelCore.exe'
+$coreSources = @(Get-ChildItem -LiteralPath (Join-Path $Root 'core') -File -Filter '*.cs' | ForEach-Object { $_.FullName })
+if ($coreSources.Count -eq 0) { throw 'missing core sources' }
 $coreRefs = @('/nologo', '/optimize+', '/target:winexe',
     ('/r:' + (Join-Path 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319' 'System.Windows.Forms.dll')),
     ('/r:' + (Join-Path 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319' 'System.Drawing.dll')),
     ('/r:' + (Join-Path 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319' 'System.IO.Compression.FileSystem.dll')),
-    ('/out:' + $coreExe), (Join-Path $Root 'core\GalaxyKernelCore.cs'), (Join-Path $Root 'core\CpuStats.cs'), (Join-Path $Root 'core\GameConfig.cs'), (Join-Path $Root 'core\ComponentManager.cs'), (Join-Path $Root 'core\ComponentTab.cs'), (Join-Path $Root 'core\UiTheme.cs'))
+    ('/out:' + $coreExe)) + $coreSources
 & $csc @coreRefs
 if ($LASTEXITCODE -ne 0) { throw 'core manager compile failed' }
 Write-Output ("CORE_EXE_OK exe=" + $coreExe + " bytes=" + (Get-Item -LiteralPath $coreExe).Length)

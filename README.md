@@ -13,15 +13,15 @@
 
 ## 下载
 
-- 完整发布包（推荐）：[StarCore-Engine-v0.49.1-final.zip](release/StarCore-Engine-v0.49.1-final.zip)  
+- 完整发布包（推荐）：[StarCore-Engine-v0.49.2-final.zip](release/StarCore-Engine-v0.49.2-final.zip)  
   含 `GalaxyKernelCore.exe`、Mod、agent、配置、安装/转换脚本；按上面的「快速使用」安装。
-- 仅 Mod 包：[StarCore-Engine-v0.49.1-mod.zip](release/StarCore-Engine-v0.49.1-mod.zip)  
+- 仅 Mod 包：[StarCore-Engine-v0.49.2-mod.zip](release/StarCore-Engine-v0.49.2-mod.zip)  
   用于论坛/手动安装；完整优化仍需安装器与 GitHub 完整包。
-- GitHub Release：https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.49.1
+- GitHub Release：https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.49.2
 
 > 不要把 Mod 包直接拖进 `mods/` 就当作完整安装；JAR 转换与 agent 需要由完整包的安装器写入。
 
-## 当前状态（0.49.1 · 默认档）
+## 当前状态（0.49.2 · TLS/AMD 修复）
 
 - 离线测试：**115 PASS / 0 FAIL**。
 - 原始 JAR 转换检查：`requiredOk=5/5`，`runtimeHelpers=101`。
@@ -29,6 +29,7 @@
 - 当前 agent jar：`7A959B18875849467174DE0A4BE8F89EE5AB8A511F85808505F1C3AB3F7A7D04`。
 - 默认性能配置：`profile=all`、`marketDivisor=4`、`parallelThreads=auto`（60% 逻辑核，保留 2 核）、`maxWorkers=24`、`minParallelItems=256`、并行粒度 8。
 - 已修复 0.48 的 `CampaignFleet.updateCounts` VerifyError；用户重启日志显示正常退出（`game exit=0`）。
+- 0.49.2：修复 TLS 下载失败（TlsBootstrap，TLS1.2 全局 + 重试/镜像回退/原子写入）；修复 AMD CPU 适配（统一架构显示、GetSystemTimes、全逻辑核选低负载）。
 - 工程侧未启动游戏；完整生涯/战斗 A/B 与全 MOD 回归仍是验证缺口。
 
 ## 已并入的核心能力

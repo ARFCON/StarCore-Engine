@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using Microsoft.Win32;
 
 internal static class GalaxyKernelLauncher
 {
@@ -46,13 +47,13 @@ internal static class GalaxyKernelLauncher
         public int threadId;
     }
 
+    private struct ProcessorNumber { public ushort Group; public byte Number; public byte Reserved; }
+
     private sealed class Selection
     {
-        public int CpuIndex;
-        public int EfficiencyClass;
+        public int CpuIndex, Group, EfficiencyClass, PerformanceCores, EfficiencyCores, PhysicalCores, LogicalCores;
         public double Load;
-        public int PerformanceCores;
-        public int EfficiencyCores;
+        public bool IsAmd;
     }
 
     private static int Main(string[] args)
@@ -62,7 +63,10 @@ internal static class GalaxyKernelLauncher
             Options options = ParseOptions(args);
             ConfigureLog(options.GameRoot);
             Selection selection = CpuSelector.Select();
-            Log(string.Format("selected cpu={0} efficiency={1} load={2:F3} P={3} E={4}", selection.CpuIndex, selection.EfficiencyClass, selection.Load, selection.PerformanceCores, selection.EfficiencyCores));
+            if (selection.IsAmd)
+                Log(string.Format("selected cpu={0} group={1} load={2:F3} AMD unified physical={3} logical={4}", selection.CpuIndex, selection.Group, selection.Load, selection.PhysicalCores, selection.LogicalCores));
+            else
+                Log(string.Format("selected cpu={0} efficiency={1} load={2:F3} P={3} E={4}{5}", selection.CpuIndex, selection.EfficiencyClass, selection.Load, selection.PerformanceCores, selection.EfficiencyCores, selection.Group == 0 ? string.Empty : " group=" + selection.Group));
             if (options.Probe)
             {
                 return 0;
@@ -139,7 +143,7 @@ internal static class GalaxyKernelLauncher
         string jcmd = Path.Combine(Path.GetDirectoryName(options.Java), "jcmd.exe");
         ProcessInformation process = StartSuspended(options.Java, "@\"" + options.ArgFile + "\"", options.Cwd);
         ApplyPriority(process.process, options.Priority);
-        ThreadPin.PinMainThread(process.processId, selection.CpuIndex, jcmd);
+        ThreadPin.PinMainThread(process.processId, selection, jcmd);
         uint exitCode = WaitFor(process.process, 0xFFFFFFFF);
         CloseHandle(process.process);
         Log("game exit=" + exitCode);
@@ -177,36 +181,50 @@ internal static class GalaxyKernelLauncher
         return process;
     }
 
+    private sealed class LogicalCpu { public int Group, Number, GlobalIndex; public double Load; }
     private sealed class CpuSelector
     {
-        private sealed class Core
-        {
-            public int Efficiency;
-            public long Mask;
-        }
-
+        private sealed class Core { public int Efficiency; public readonly List<LogicalCpu> Threads = new List<LogicalCpu>(); }
         public static Selection Select()
         {
             List<Core> cores = ReadCores();
-            double[] loads = ReadLoads();
-            int pClass = SelectPerformanceClass(cores);
+            List<LogicalCpu> allCpus = new List<LogicalCpu>();
+            foreach (Core core in cores) allCpus.AddRange(core.Threads);
+            if (allCpus.Count == 0) throw new InvalidOperationException("no logical processor found");
+            ApplyLoads(allCpus);
+            if (CpuInfo.IsAmd()) return SelectUnified(cores.Count, allCpus);
+            return SelectPerformanceClass(cores, allCpus);
+        }
+        private static Selection SelectUnified(int physical, List<LogicalCpu> allCpus)
+        {
             Selection best = null;
-            int pCount = 0, eCount = 0;
+            foreach (LogicalCpu cpu in allCpus)
+            {
+                if (best != null && cpu.Load >= best.Load) continue;
+                Selection candidate = new Selection(); candidate.CpuIndex = cpu.Number; candidate.Group = cpu.Group; candidate.Load = cpu.Load;
+                candidate.IsAmd = true; candidate.PhysicalCores = physical; candidate.LogicalCores = allCpus.Count;
+                best = candidate;
+            }
+            if (best == null) throw new InvalidOperationException("no logical processor found");
+            best.PerformanceCores = physical;
+            return best;
+        }
+        private static Selection SelectPerformanceClass(List<Core> cores, List<LogicalCpu> allCpus)
+        {
+            int pClass = FindPerformanceClass(cores); Selection best = null; int pCount = 0, eCount = 0;
             foreach (Core core in cores)
             {
                 if (core.Efficiency == pClass) pCount++; else eCount++;
                 if (core.Efficiency != pClass) continue;
-                Selection candidate = BestThread(core, loads, cores);
-                candidate.PerformanceCores = 0;
+                Selection candidate = BestThread(core);
                 if (best == null || candidate.Load < best.Load) best = candidate;
             }
             if (best == null) throw new InvalidOperationException("no performance core found");
-            best.PerformanceCores = pCount;
-            best.EfficiencyCores = eCount;
+            best.PerformanceCores = pCount; best.EfficiencyCores = eCount;
+            best.PhysicalCores = cores.Count; best.LogicalCores = allCpus.Count;
             return best;
         }
-
-        private static int SelectPerformanceClass(List<Core> cores)
+        private static int FindPerformanceClass(List<Core> cores)
         {
             int bestClass = 0;
             double bestThreads = -1.0;
@@ -217,8 +235,7 @@ internal static class GalaxyKernelLauncher
                 foreach (Core core in cores)
                 {
                     if (core.Efficiency != klass) continue;
-                    count++;
-                    bits += BitCount(core.Mask);
+                    count++; bits += core.Threads.Count;
                 }
                 if (count == 0) continue;
                 double threadsPerCore = (double)bits / count;
@@ -226,127 +243,189 @@ internal static class GalaxyKernelLauncher
             }
             return bestClass;
         }
-
-        private static int BitCount(long mask)
-        {
-            int count = 0;
-            for (int cpu = 0; cpu < 64; cpu++) if ((mask & (1L << cpu)) != 0) count++;
-            return count;
-        }
-
-        private static Selection BestThread(Core core, double[] loads, List<Core> all)
+        private static Selection BestThread(Core core)
         {
             Selection best = null;
-            for (int cpu = 0; cpu < 64; cpu++)
+            foreach (LogicalCpu cpu in core.Threads)
             {
-                if ((core.Mask & (1L << cpu)) == 0) continue;
-                Selection candidate = new Selection();
-                candidate.CpuIndex = cpu;
-                candidate.Load = cpu < loads.Length ? loads[cpu] : 0.0;
+                if (best != null && cpu.Load >= best.Load) continue;
+                Selection candidate = new Selection(); candidate.CpuIndex = cpu.Number; candidate.Group = cpu.Group; candidate.Load = cpu.Load;
                 candidate.EfficiencyClass = core.Efficiency;
-                if (best == null || candidate.Load < best.Load) best = candidate;
+                best = candidate;
             }
             if (best == null) throw new InvalidOperationException("empty core mask");
             return best;
         }
-
         private static List<Core> ReadCores()
         {
-            uint size = 0;
-            GetLogicalProcessorInformationEx(0, IntPtr.Zero, ref size);
-            IntPtr buffer = Marshal.AllocHGlobal((int)size);
+            List<Core> cores = new List<Core>();
             try
             {
-                if (!GetLogicalProcessorInformationEx(0, buffer, ref size)) throw new InvalidOperationException("GetLogicalProcessorInformationEx failed");
-                List<Core> cores = new List<Core>();
-                int offset = 0;
-                while (offset < size)
-                {
-                    int recordSize = Marshal.ReadInt32(buffer, offset + 4);
-                    if (recordSize <= 0) break;
-                    Core core = new Core();
-                    core.Efficiency = Marshal.ReadByte(buffer, offset + 9);
-                    core.Mask = Marshal.ReadInt64(buffer, offset + 32);
-                    cores.Add(core);
-                    offset += recordSize;
-                }
-                return cores;
+                uint size = 0;
+                GetLogicalProcessorInformationEx(0, IntPtr.Zero, ref size);
+                IntPtr buffer = size > 0 ? Marshal.AllocHGlobal((int)size) : IntPtr.Zero;
+                try { if (buffer != IntPtr.Zero && GetLogicalProcessorInformationEx(0, buffer, ref size)) ParseCores(buffer, (int)size, cores); }
+                finally { if (buffer != IntPtr.Zero) Marshal.FreeHGlobal(buffer); }
             }
-            finally
-            {
-                Marshal.FreeHGlobal(buffer);
-            }
+            catch { cores.Clear(); }
+            return cores.Count == 0 ? FallbackCores() : cores;
         }
-
-        private static double[] ReadLoads()
+        private static List<Core> FallbackCores()
         {
-            int count = Environment.ProcessorCount;
-            long[] first = ReadTimes(count);
-            Thread.Sleep(350);
-            long[] second = ReadTimes(count);
-            double[] loads = new double[count];
+            List<Core> cores = new List<Core>();
+            int count = Math.Max(Environment.ProcessorCount, 1);
             for (int cpu = 0; cpu < count; cpu++)
             {
-                long idle = second[cpu * 3] - first[cpu * 3];
-                long total = (second[cpu * 3 + 1] - first[cpu * 3 + 1]) + (second[cpu * 3 + 2] - first[cpu * 3 + 2]);
-                loads[cpu] = total > 0 ? Math.Max(0.0, Math.Min(1.0, 1.0 - (double)idle / total)) : 0.0;
+                Core core = new Core();
+                LogicalCpu logical = new LogicalCpu();
+                logical.Number = cpu; logical.GlobalIndex = cpu;
+                core.Threads.Add(logical); cores.Add(core);
             }
-            return loads;
+            return cores;
         }
-
+        private static void ParseCores(IntPtr buffer, int total, List<Core> cores)
+        {
+            int offset = 0;
+            while (offset + 8 <= total)
+            {
+                if (Marshal.ReadInt32(buffer, offset) != 0) break;
+                int recordSize = Marshal.ReadInt32(buffer, offset + 4);
+                if (recordSize < 32 || offset + recordSize > total) break;
+                Core core = new Core(); core.Efficiency = Marshal.ReadByte(buffer, offset + 9);
+                int groupCount = Math.Max((int)(ushort)Marshal.ReadInt16(buffer, offset + 30), 1);
+                for (int g = 0; g < groupCount; g++)
+                {
+                    int maskOffset = offset + 32 + g * GroupMaskStride();
+                    if (maskOffset + GroupMaskStride() > offset + recordSize) break;
+                    if (maskOffset + GroupMaskStride() > total) break;
+                    long mask = ReadMask(buffer, maskOffset);
+                    int group = (int)(ushort)Marshal.ReadInt16(buffer, maskOffset + GroupOffsetInMask());
+                    AddThreads(core, mask, group);
+                }
+                if (core.Threads.Count > 0) cores.Add(core);
+                offset += recordSize;
+            }
+        }
+        private static void AddThreads(Core core, long mask, int group)
+        {
+            for (int bit = 0; bit < 64; bit++)
+            {
+                if ((mask & (1L << bit)) == 0) continue;
+                LogicalCpu logical = new LogicalCpu();
+                logical.Group = group; logical.Number = bit; logical.GlobalIndex = group * 64 + bit; core.Threads.Add(logical);
+            }
+        }
+        private static int GroupMaskStride() { return IntPtr.Size == 8 ? 16 : 12; }
+        private static int GroupOffsetInMask() { return IntPtr.Size == 8 ? 8 : 4; }
+        private static long ReadMask(IntPtr buffer, int offset) { return IntPtr.Size == 8 ? Marshal.ReadInt64(buffer, offset) : (long)(uint)Marshal.ReadInt32(buffer, offset); }
+        private static double[] ReadLoads()
+        {
+            try
+            {
+                int count = Math.Max(Environment.ProcessorCount, 1);
+                long[] first = ReadTimes(count); Thread.Sleep(350); long[] second = ReadTimes(count);
+                int entries = Math.Min(first.Length, second.Length) / 3;
+                double[] loads = new double[entries];
+                for (int cpu = 0; cpu < entries; cpu++)
+                {
+                    long idle = second[cpu * 3] - first[cpu * 3];
+                    long total = (second[cpu * 3 + 1] - first[cpu * 3 + 1]) + (second[cpu * 3 + 2] - first[cpu * 3 + 2]);
+                    loads[cpu] = total > 0 ? Math.Max(0.0, Math.Min(1.0, 1.0 - (double)idle / total)) : 0.0;
+                }
+                return loads;
+            }
+            catch { return null; }
+        }
+        private static void ApplyLoads(List<LogicalCpu> cpus)
+        {
+            double[] loads = ReadLoads();
+            if (loads == null) Log("cpu load sampling failed; falling back to lowest-index logical core");
+            foreach (LogicalCpu cpu in cpus)
+            {
+                double load = 0.0;
+                if (loads != null)
+                {
+                    int index = cpu.GlobalIndex;
+                    if (index >= 0 && index < loads.Length) load = loads[index];
+                    else if (cpu.Group == 0 && cpu.Number >= 0 && cpu.Number < loads.Length) load = loads[cpu.Number];
+                    else load = 1.0;
+                }
+                cpu.Load = load;
+            }
+        }
         private static long[] ReadTimes(int count)
         {
-            int size = count * 48;
-            IntPtr buffer = Marshal.AllocHGlobal(size);
+            const int entrySize = 48;
+            int bytes = Math.Max(count, 1) * entrySize;
+            int returned = 0;
+            IntPtr buffer = IntPtr.Zero;
             try
             {
-                int returned = 0;
-                int status = NtQuerySystemInformation(ProcessorPerformanceClass, buffer, size, ref returned);
-                if (status != 0) throw new InvalidOperationException("NtQuerySystemInformation failed: " + status);
-                long[] values = new long[count * 3];
-                for (int cpu = 0; cpu < count; cpu++)
+                buffer = Marshal.AllocHGlobal(bytes);
+                int status = NtQuerySystemInformation(ProcessorPerformanceClass, buffer, bytes, ref returned);
+                if (status != 0 && returned > bytes)
                 {
-                    int offset = cpu * 48;
-                    values[cpu * 3] = Marshal.ReadInt64(buffer, offset);
-                    values[cpu * 3 + 1] = Marshal.ReadInt64(buffer, offset + 8);
-                    values[cpu * 3 + 2] = Marshal.ReadInt64(buffer, offset + 16);
+                    Marshal.FreeHGlobal(buffer); bytes = returned; buffer = Marshal.AllocHGlobal(bytes); returned = 0;
+                    status = NtQuerySystemInformation(ProcessorPerformanceClass, buffer, bytes, ref returned);
                 }
-                return values;
+                if (status != 0) throw new InvalidOperationException("NtQuerySystemInformation failed: " + status);
+                int entries = bytes / entrySize;
+                if (returned > 0 && returned <= bytes) entries = returned / entrySize;
+                if (entries <= 0) entries = bytes / entrySize;
+                return ToTimeValues(buffer, entries);
             }
-            finally
+            finally { if (buffer != IntPtr.Zero) Marshal.FreeHGlobal(buffer); }
+        }
+        private static long[] ToTimeValues(IntPtr buffer, int entries)
+        {
+            long[] values = new long[entries * 3];
+            for (int cpu = 0; cpu < entries; cpu++)
             {
-                Marshal.FreeHGlobal(buffer);
+                int offset = cpu * 48;
+                values[cpu * 3] = Marshal.ReadInt64(buffer, offset);
+                values[cpu * 3 + 1] = Marshal.ReadInt64(buffer, offset + 8);
+                values[cpu * 3 + 2] = Marshal.ReadInt64(buffer, offset + 16);
             }
+            return values;
         }
     }
-
     private static class ThreadPin
     {
-        public static void PinMainThread(int processId, int cpu, string jcmd)
+        public static void PinMainThread(int processId, Selection selection, string jcmd)
         {
             int threadId;
-            if (!TryFindMain(processId, jcmd, out threadId))
-            {
-                Log("main thread not found; affinity unchanged");
-                return;
-            }
+            if (!TryFindMain(processId, jcmd, out threadId)) { Log("main thread not found; affinity unchanged"); return; }
             IntPtr handle = OpenThread(ThreadSetInformation | ThreadQueryInformation, false, (uint)threadId);
-            if (handle == IntPtr.Zero)
-            {
-                Log("OpenThread failed for main nid=" + threadId);
-                return;
-            }
+            if (handle == IntPtr.Zero) { Log("OpenThread failed for main nid=" + threadId); return; }
             try
             {
-                uint previous = SetThreadIdealProcessor(handle, (uint)cpu);
-                Log(previous == 0xFFFFFFFFU ? "SetThreadIdealProcessor failed nid=" + threadId : "main ideal nid=" + threadId + " cpu=" + cpu + " (all cores enabled)");
+                if (TrySetIdealProcessorEx(handle, selection.Group, selection.CpuIndex))
+                {
+                    string groupText = selection.Group == 0 ? string.Empty : " group=" + selection.Group;
+                    Log("main ideal nid=" + threadId + " cpu=" + selection.CpuIndex + groupText + " (all cores enabled)");
+                    return;
+                }
+                if (selection.Group == 0)
+                {
+                    uint previous = SetThreadIdealProcessor(handle, (uint)selection.CpuIndex);
+                    Log(previous == 0xFFFFFFFFU ? "SetThreadIdealProcessor failed nid=" + threadId : "main ideal nid=" + threadId + " cpu=" + selection.CpuIndex + " (all cores enabled)");
+                }
+                else Log("SetThreadIdealProcessorEx failed group=" + selection.Group + " cpu=" + selection.CpuIndex + " nid=" + threadId + "; affinity unchanged");
             }
-            finally
-            {
-                CloseHandle(handle);
-            }
+            finally { CloseHandle(handle); }
         }
-
+        private static bool TrySetIdealProcessorEx(IntPtr handle, int group, int cpu)
+        {
+            try
+            {
+                ProcessorNumber ideal = new ProcessorNumber();
+                ideal.Group = (ushort)group; ideal.Number = (byte)cpu;
+                ProcessorNumber previous;
+                return SetThreadIdealProcessorEx(handle, ref ideal, out previous);
+            }
+            catch (EntryPointNotFoundException) { return false; }
+            catch (DllNotFoundException) { return false; }
+        }
         private static bool TryFindMain(int processId, string jcmd, out int threadId)
         {
             threadId = 0;
@@ -360,7 +439,6 @@ internal static class GalaxyKernelLauncher
             }
             return false;
         }
-
         private static string RunJcmd(string jcmd, int processId)
         {
             try
@@ -383,13 +461,33 @@ internal static class GalaxyKernelLauncher
             }
         }
     }
-
+    private static class CpuInfo
+    {
+        private const string ProcessorKey = @"HARDWARE\DESCRIPTION\System\CentralProcessor\0";
+        private static bool detected;
+        private static bool amd;
+        public static bool IsAmd()
+        {
+            if (!detected) { amd = DetectAmd(); detected = true; }
+            return amd;
+        }
+        private static bool DetectAmd()
+        {
+            string combined = ((ReadRegistry("VendorIdentifier") ?? string.Empty) + " "
+                    + (ReadRegistry("ProcessorNameString") ?? string.Empty) + " "
+                    + (Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER") ?? string.Empty)).ToUpperInvariant();
+            return combined.Contains("AMD") || combined.Contains("RYZEN") || combined.Contains("EPYC") || combined.Contains("ATHLON")
+                    || combined.Contains("THREADRIPPER") || combined.Contains("SEMPRON") || combined.Contains("OPTERON");
+        }
+        private static string ReadRegistry(string name)
+        { try { object value = Registry.GetValue(@"HKEY_LOCAL_MACHINE\" + ProcessorKey, name, null); return value as string; } catch { return null; } }
+    }
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetLogicalProcessorInformationEx(int relationType, IntPtr buffer, ref uint size);
-
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetThreadIdealProcessorEx(IntPtr thread, ref ProcessorNumber idealProcessor, out ProcessorNumber previousIdealProcessor);
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CreateProcess(string application, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes, bool inherit, uint flags, IntPtr environment, string currentDirectory, ref StartupInfo startup, out ProcessInformation process);
-
     [DllImport("kernel32.dll")] private static extern uint ResumeThread(IntPtr thread);
     [DllImport("kernel32.dll")] private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
     [DllImport("kernel32.dll")] private static extern bool GetExitCodeProcess(IntPtr process, out uint code);

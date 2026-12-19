@@ -51,10 +51,8 @@ namespace GalaxyKernelCore
 
         private static string GetText(string url)
         {
-            HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
-            request.UserAgent = "GalaxyKernelCore"; request.Timeout = 15000; request.ReadWriteTimeout = 15000;
-            using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
-            using (StreamReader reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8)) return reader.ReadToEnd();
+            try { return TlsBootstrap.GetText(url, 15000, 3); }
+            catch (Exception failure) { throw new InvalidOperationException("GitHub API 请求失败: " + failure.Message, failure); }
         }
 
         public static string InstalledFr(PathOptions paths)
@@ -130,15 +128,25 @@ namespace GalaxyKernelCore
             if (best == null) best = url;
             Report("使用下载源: " + best, 8);
             try { Download(best, destination); return new DownloadResult(best, true, null); }
-            catch (Exception failure) { if (best != url) { Download(url, destination); return new DownloadResult(url, true, failure.Message); } throw; }
+            catch (Exception failure)
+            {
+                if (best != url)
+                {
+                    try { Download(url, destination); return new DownloadResult(url, true, failure.Message); }
+                    catch (Exception direct)
+                    {
+                        throw new InvalidOperationException("下载失败（镜像与直连均失败）。镜像: " + failure.Message + "；直连: " + direct.Message);
+                    }
+                }
+                throw;
+            }
         }
 
         private static double Probe(string url)
         {
             try
             {
-                HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
-                request.UserAgent = "GalaxyKernelCore"; request.Timeout = 6000; request.ReadWriteTimeout = 6000;
+                HttpWebRequest request = TlsBootstrap.CreateRequest(url, 6000, 6000);
                 request.AddRange(0, 1048575);
                 Stopwatch watch = Stopwatch.StartNew();
                 using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
@@ -155,20 +163,11 @@ namespace GalaxyKernelCore
 
         private static void Download(string url, string destination)
         {
-            HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
-            request.UserAgent = "GalaxyKernelCore"; request.Timeout = 30000; request.ReadWriteTimeout = 60000;
-            using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
-            using (Stream input = response.GetResponseStream())
-            using (FileStream output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None))
+            TlsBootstrap.DownloadFile(url, destination, 30000, 60000, 2, delegate(long done, long total)
             {
-                long total = response.ContentLength; long done = 0; byte[] buffer = new byte[65536]; int read;
-                while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
-                {
-                    output.Write(buffer, 0, read); done += read;
-                    int percent = total > 0 ? (int)(done * 80 / total) + 10 : 30;
-                    Report("下载中 " + (done / 1048576).ToString("F1") + "/" + (total > 0 ? (total / 1048576).ToString("F1") : "?") + " MB", Math.Min(90, percent));
-                }
-            }
+                int percent = total > 0 ? (int)(done * 80 / total) + 10 : 30;
+                Report("下载中 " + (done / 1048576).ToString("F1") + "/" + (total > 0 ? (total / 1048576).ToString("F1") : "?") + " MB", Math.Min(90, percent));
+            });
         }
 
         public static void InstallFr(PathOptions paths, ReleaseInfo release)
