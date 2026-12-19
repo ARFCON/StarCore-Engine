@@ -67,3 +67,13 @@ parallelThreads=auto（60% 逻辑核，保留 2 核，上限 24）
 - Starsector Combat Turbo 0.9.3：MIT（yaoshi / Starsector Combat Turbo Contributors）
 - SSOptimizer：MIT（KasumiNova）
 - ASM 9.11.1 声明随 Mod 分发
+
+## 支持作者
+
+**本项目完全免费！**
+
+下面为请我喝一瓶可乐的方式：
+
+| 支付宝 | 微信支付 |
+|:---:|:---:|
+| <img src="docs/assets/donate-alipay.jpg" width="260" alt="支付宝"> | <img src="docs/assets/donate-wechat.png" width="260" alt="微信支付"> |
