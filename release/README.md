@@ -1,73 +1,69 @@
-# 星核引擎 · StarCore Engine 0.49.2
+# 星核引擎 · StarCore Engine 0.50
 
-内部代号 **Galaxy Kernel**。面向 Starsector 0.98a-RC8 Windows 的星区模拟、战斗与存档读写性能优化工程。
+内部代号 **Galaxy Kernel**。面向 Starsector 0.98a-RC8 Windows 的终端风格可视化性能控制台。
 
-本目录只保留本 `README.md` 一个 Markdown；压缩包：`StarCore-Engine-v0.49.2-final.zip`。
+本项目完全免费；GitHub README 提供请作者喝一瓶饮料的方式。
 
-需要玩家自备正版 Starsector 0.98a-RC8；本包不含游戏本体 JAR、反编译源码或游戏资源。
+## 安装
 
-## 一键安装
+1. 解压完整包到任意目录。
+2. 运行 `GalaxyKernelCore.exe`，选择包含 `starsector-core` 的游戏根目录。
+3. 点击「一键安装 / 修复」，完成后点「启动游戏」或「优先启动」。
 
-1. 运行 `GalaxyKernelCore.exe`。
-2. 「状态 / 安装」→「选择游戏目录」，选择包含 `starsector-core` 的 Starsector 根目录（会记住路径）。
-3. 点击「一键安装 / 修复」；缺少 JDK 28 时自动从 Adoptium 下载安装，并写入 live JAR、Mod、agent、启动器。
-4. 安装完成后点「启动游戏」或「优先启动（高优先级）」；也可直接运行游戏根目录的 `GalaxyKernelLauncher.exe`。
+不要直接运行 `starsector.exe`；它不会加载 JDK28/Miko 参数、agent 和转换后的 live JAR。安装/更新前请关闭游戏与启动器。
 
-> 不要直接运行 `starsector.exe`：它不会使用 JDK28/Miko 参数、agent 和已转换的 live JAR。
+## 0.50 新控制台
 
-## 本版核心优化
+- 终端风格现代暗色界面（GUI，按钮/表单/鼠标操作，不是命令行终端）
+- 无边框窗口，自绘最小化、全屏、默认、退出按钮
+- 总览 / 安装与修复 / 烘焙工作台 / Mod 管理器 / 游戏配置 / 备份与回滚 / 高级
+- 首页只保留：选目录、一键安装/修复、启动、优先启动
 
-- 碰撞 BVH 与碰撞冲量钳制；战斗容器 `ObjectRepositoryBatch` / `LayeredRendererIndex` / `CombatEngineFastMembership`。
-- 舰队与星区缓存：FleetData 成员版本、UpdateCounts/TravelSpeed、Fleet Strength、HullVariant/DModManager 缓存。
-- 状态/属性：CompactStatMap、StatMutation 代际、StatIndex 基础设施。
-- 存档与数学：FastUtf8XmlReader / FastUtf8XmlWriter、FastMath、Utils/Misc normalizeAngle。
-- 单一配置源、统一索引与配置开关。
+## 烘焙与组件
 
-## 0.49.2 修复
+- FR、Hypernova、Miko/JDK28、VramOptimizer 的下载/安装/状态检查
+- 烘焙进度、阶段日志、取消、重试，失败时恢复启动配置与 enabled_mods
+- VramOptimizer 仍是外部交互式 `DDSCreator.exe`；exe 提供启动入口，不宣称无头自动烘焙
 
-- TLS 下载：统一 TLS1.2 + 重试/超时/镜像回退/原子写入，修复“未能创建 SSL/TLS 安全通道”。
-- AMD CPU：新增 CpuTopology，AMD 显示物理核/逻辑核/统一架构，不再套用 Intel P/E；launcher 从全部逻辑核选择低负载核。
-- 115 PASS / 0 FAIL；未在真实 AMD 硬件/旧 .NET/受限代理环境实测。
+## Mod 管理器与预设
 
-## 0.49.1 默认配置回退
+- 勾选启用/禁用，保存前检查兼容性；错误/警告确认后可继续
+- 写入前备份 `enabled_mods.json`，按官方规则按名称排序
+- 预设新建/重命名/删除/应用
+- 应用预设恢复：启用列表、性能配置、游戏设置安全快照
+- 兼容性提示：游戏版本、缺失依赖、依赖未启用、冲突、重复 ID
 
-- 恢复原默认：`marketDivisor=4`、`maxWorkers=24`、`minParallelItems=256`。
-- `parallelThreads=auto` 使用 60% 逻辑核、保留 2 核、上限 24；并行粒度 8。
-- 115 PASS / 0 FAIL。
+## 游戏配置与备份
 
-## 0.48.1 热修复
+- 全部 17 个 `gameplaySettings` 键、显示设置、完整按键 JSON
+- 修改前 diff 预览；应用前备份 Java Preferences；失败自动回滚；可回滚历史备份
+- 备份与回滚页：文件/状态备份、偏好备份、JAR 恢复
 
-- 修复 `CampaignFleet.updateCounts` 的 `VerifyError`（stackmap/描述符不一致）。
+## 默认性能配置
 
-## 可选组件
+```text
+profile=all
+marketDivisor=4
+maxWorkers=24
+minParallelItems=256
+parallelThreads=auto（60% 逻辑核，保留 2 核，上限 24）
+并行粒度=8
+```
 
-在「优化组件 / 烘焙」中按需下载安装：
+高级页可调整，但默认保持保守档。
 
-- FR / Fast Rendering（含资源缓存）
-- Hypernova Infinite Engine
-- Miko / Mikohime + JDK 28
-- VramOptimizer（DDS 贴图烘焙）
+## 验证与限制
 
-烘焙质量可选安全 / 均衡 / 极限（`safe` / `aggressive` / `all`）；「开始烘焙」只安装校验，不启动游戏。
+- 离线 Java 测试：115 PASS / 0 FAIL；C# 夹具：51 PASS / 0 FAIL。
+- 已在临时游戏副本完成 fresh patch → 覆盖安装（restore→patch）→ restore，恢复哈希一致。
+- 未在真实 AMD 硬件、旧 .NET、受限代理、真实注册表写入后游戏读取环境做端到端验证。
+- 组件二进制文件未自动回滚；VramOptimizer 无公开无头 CLI；旧独立 Combat Turbo 请勿同时启用。
+- 发布包不含游戏本体 JAR、反编译源码或游戏资源；请自备正版游戏。
 
-## 常见问题
+## 来源与许可
 
-- **启动报错/进不去**：确认从 `GalaxyKernelLauncher.exe` 或核心管理器启动；把 `starsector.log` 末尾或弹窗文字反馈即可定位。
-- **想回滚 live JAR**：使用 `scripts/Convert-GalaxyKernel.ps1 -Action restore` 或核心管理器的修复流程。
-- **是否需要单独装 FR/Hypernova**：不需要，按需在「优化组件 / 烘焙」中开启。
-
-## 官方来源
-
-- FR: https://github.com/Halke1986/starsector-render
-- Hypernova: https://github.com/f25h-233/Hypernova-Infinite-Engine
-- Miko: https://github.com/GaiusCassiusL/Starsector_Mikohime-Unofficial-Java28-Configurator
-- VramOptimizer: https://github.com/DeCEll-1/VramOptimizer
-- JDK 28: https://adoptium.net/
-
-## 许可与署名
-
-- 自有代码：星核引擎（StarCore Engine，内部代号 Galaxy Kernel）。
-- 借鉴/并入的 SSOptimizer 优化保留 MIT 署名（KasumiNova, 2026）。
-- 上游 Combat Turbo 0.9.3 类按 MIT 合并；ASM 9.11.1 重定位声明随 `mod/galaxy-kernel/` 分发。
-- FR、Hypernova、Miko、VramOptimizer 为可选外部组件，由用户通过官方来源下载，许可归原作者。
-- 发布前请确认遵守 Fractal Softworks 的分发/使用条款；本包不含游戏本体资源。
+- GitHub: https://github.com/ARFCON/StarCore-Engine
+- 自有代码 MIT，Copyright (c) 2026 ARFCON
+- Starsector Combat Turbo 0.9.3：MIT（yaoshi / Starsector Combat Turbo Contributors）
+- SSOptimizer：MIT（KasumiNova）
+- ASM 9.11.1 声明随 Mod 分发

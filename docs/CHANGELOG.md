@@ -1,0 +1,42 @@
+> Stale: 2026-12-19 已复核
+
+### 0.50.0 正式发布
+
+- 按用户明确指示应用到本机游戏目录并打包发布。
+- 发布产物：完整包 `StarCore-Engine-v0.50.0-final.zip` SHA256 `27B215AC8EAD3027DB045B312803A66BF2DE3D1D4E819370A05F49B0E51F3476`；仅 Mod 包 `StarCore-Engine-v0.50.0-mod.zip` SHA256 `BF6413038E17CE9E08EE2551DB36FC3D90F5C9A21072DCACC3993B69308A36A6`。
+- 部署后 live=`75B6342CD7AFE525F85F493E1CE5D1104DAEC88077BC083434E445D6B78DFEA7`；agent=`0C856EC1B09ADC972A06CD9618BF5E6622A05F23969C19EBE865E4C8CD351C1E`；core=`3BC79AF8B357A6315DAE5CBD2C94B1DA2C2F0C6D3035714237D5D1540FD2F75D`；launcher=`D49A86A14E398C8D60E9C9C3271ACD7F3E9B91C7FA6B0CCA8ACC893D0F1EDEA4`。
+- 0.50 控制台 UI（终端风格可视化 GUI）：唯一入口 ConsoleShell；无边框自绘窗口（最小化/全屏/默认/退出）；旧 UI 已删除。
+- 烘焙工作台、Mod 管理/预设/完整恢复、17 个 gameplaySettings+显示+按键、diff/备份/应用/回滚、统一备份中心。
+- 本地构建 115 PASS；C# 夹具 51 PASS；UI 全页冒烟 0；临时游戏副本更新/回滚哈希一致。
+
+### 0.50 大版本（实现记录）
+
+- 目标：现代暗色控制台 UI；小白一键 + 高级菜单；烘焙工作台；Mod 管理/预设/兼容性；游戏配置/按键；备份回滚；性能/架构/文档精简。
+- 已冻结架构与索引：`docs/ARCHITECTURE-V2.md`、`docs/IMPLEMENTATION-INDEX.md`。
+- 构建脚本 C# 源列表改为递归通配 `core/**/*.cs`、`launcher/**/*.cs`，支持新分层目录。
+- 新增基础设施：`Json`、`PathLayout`、`FileTransaction`（原子写）、`BackupStore`（清单/恢复）、`JobLog`、`ConsoleTheme`。
+- C# 基础设施夹具：6 PASS / 0 FAIL（JSON 中文往返、原子写、备份恢复、manifest、JobLog）。
+- Mod/预设后端：`core/Game` 5 文件（ModInfo/ModRegistry/EnabledModsStore/CompatibilityChecker/PresetStore）+ `LooseJson`；官方 JSON 方言支持；C# 夹具 13 PASS / 0 FAIL。
+- 官方规则审计：`docs/MOD-MANAGER.md`（版本枚举/自动移除/enabled_mods 按 name 重建）；`docs/GAME-CONFIG.md`（设置/按键存 HKCU Java Preferences，非 JSON）。
+- 烘焙/组件后端：ComponentCatalog/BakeProfile/BakeJob/VramOptimizerBridge 等 8 文件 + docs/BAKING.md；审计结论：VramOptimizer 只有交互 GUI（DDSCreator.exe），无公开无头 CLI，桥标注 ExternalInteractiveGui、SupportsAutomatedBake=false，不伪称内置。
+- 未构建、未部署、未发布；任何构建/发布须先征得用户同意。
+
+### 0.49.3 覆盖更新修复
+
+- `Install-GalaxyKernel.ps1`：已有 JAR state 时不再直接跳过，改为 `restore -> patch`，确保新版本的转换器/配置/helper 生效；Mod 目录先完整移除再复制，避免旧文件残留；`-DryRun` 输出 `WOULD_RESTORE_AND_REPATCH_GAME_JAR`。
+- 公开完整包可直接解压覆盖旧目录后运行 `GalaxyKernelCore.exe` 一键安装/修复，完成替换更新；旧存档/Mod 不迁移。
+- 115 PASS；未在旧版本实机存档上做覆盖更新 A/B（脚本 dry-run 已验证路径）。
+
+### 0.49.2 TLS 下载修复 + AMD CPU 适配
+
+- TLS：新增 `core/TlsBootstrap.cs`，所有 GitHub API / Release / 镜像 / Adoptium 下载统一走 TLS1.2（TLS1.3 按运行时保护），保留重试/超时/镜像回退/Content-Length 校验与原子替换；修复“请求被中止: 未能创建 SSL/TLS 安全通道”。
+- AMD：新增 `core/CpuTopology.cs`，识别 AMD 后不再按 Intel P/E 分类，显示物理核/逻辑核/统一架构；launcher 在 AMD 上从全部逻辑核（含多 group/64 核边界）选择最低负载核；`CpuStats.RemainingPercent` 改用 GetSystemTimes。
+- 结构：C# 构建改为 `core/*.cs`、`launcher/*.cs` 通配；CpuStats/CpuTopology/Launcher 均在 500 行内。
+- 115 PASS / 0 FAIL；Intel 主机 launcher probe：`selected cpu=1 efficiency=1 load=0.000 P=6 E=8`；未启动游戏。
+
+### 0.49.1 默认配置回退原档
+
+- 撤回 0.49 激进默认：恢复 `marketDivisor=4`、`maxWorkers=24`、`minParallelItems=256`；`parallelThreads=auto` 恢复 60% 逻辑核、保留 2 核、上限 24；并行粒度恢复 8。
+- 115 PASS / 0 FAIL；live/agent 重新部署；GitHub/公开包后续同步 0.49.1。
+
+> Stale: 2026-12-19 已复核
