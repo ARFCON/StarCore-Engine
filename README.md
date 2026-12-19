@@ -1,8 +1,8 @@
 # 星核引擎 · StarCore Engine
 
-**版本：0.50.4** ｜ 内部代号 Galaxy Kernel ｜ 面向 Starsector 0.98a-RC8 Windows
+**版本：0.50.5** ｜ 内部代号 Galaxy Kernel ｜ 面向 Starsector 0.98a-RC8 Windows
 
-[![版本](https://img.shields.io/badge/版本-0.50.4-7AA2F7?style=flat-square)](#)
+[![版本](https://img.shields.io/badge/版本-0.50.5-7AA2F7?style=flat-square)](#)
 [![更新进程](https://img.shields.io/badge/更新进程-查看人话版更新日志-2F81F7?style=for-the-badge)](docs/CHANGELOG-HUMAN.md)
 [![下载](https://img.shields.io/badge/下载-最新完整包-2F81F7?style=for-the-badge)](https://github.com/ARFCON/StarCore-Engine/releases/latest)
 [![平台](https://img.shields.io/badge/平台-Windows-6E7681?style=flat-square)](#)
@@ -93,8 +93,8 @@
 ### 下载
 
 - [GitHub Releases](https://github.com/ARFCON/StarCore-Engine/releases)
-- 最新完整包（推荐）：[StarCore-Engine-v0.50.4-final.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.50.4/StarCore-Engine-v0.50.4-final.zip)
-- 仅 Mod 包：[StarCore-Engine-v0.50.4-mod.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.50.4/StarCore-Engine-v0.50.4-mod.zip)
+- 最新完整包（推荐）：[StarCore-Engine-v0.50.5-final.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.50.5/StarCore-Engine-v0.50.5-final.zip)
+- 仅 Mod 包：[StarCore-Engine-v0.50.5-mod.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.50.5/StarCore-Engine-v0.50.5-mod.zip)
 
 ### 安装步骤
 
