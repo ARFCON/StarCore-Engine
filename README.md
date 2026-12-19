@@ -11,7 +11,15 @@
 3. 安装完成后点「启动游戏」；或直接运行游戏根目录的 `GalaxyKernelLauncher.exe`。
 4. 如需重置/回滚 live JAR：核心管理器运行安装器，或使用 `scripts/Convert-GalaxyKernel.ps1 -Action restore`。
 
-> 公开版位于 `public\`，压缩包为 `public\StarCore-Engine-v0.49.zip`。公开版根目录只保留一个 Markdown 说明文件。
+## 下载
+
+- 完整发布包（推荐）：[StarCore-Engine-v0.49.1-final.zip](release/StarCore-Engine-v0.49.1-final.zip)  
+  含 `GalaxyKernelCore.exe`、Mod、agent、配置、安装/转换脚本；按上面的「快速使用」安装。
+- 仅 Mod 包：[StarCore-Engine-v0.49.1-mod.zip](release/StarCore-Engine-v0.49.1-mod.zip)  
+  用于论坛/手动安装；完整优化仍需安装器与 GitHub 完整包。
+- GitHub Release：https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.49.1
+
+> 不要把 Mod 包直接拖进 `mods/` 就当作完整安装；JAR 转换与 agent 需要由完整包的安装器写入。
 
 ## 当前状态（0.49.1 · 默认档）
 
