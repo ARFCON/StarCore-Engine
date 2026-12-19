@@ -22,6 +22,7 @@
 | [MOD-PACKAGING.md](MOD-PACKAGING.md) | Mod/agent/JAR 打包、ASM/JDK28 兼容 |
 | [COMPLIANCE.md](COMPLIANCE.md) | 许可、分发边界与第三方组件 |
 | [LIMITATIONS.md](LIMITATIONS.md) | 已知限制与验证边界 |
+| [CHANGELOG-HUMAN.md](CHANGELOG-HUMAN.md) | 人话版更新日志（GitHub README 蓝色按钮入口） |
 | [CHANGELOG.md](CHANGELOG.md) | 版本变更记录 |
 | [../README.md](../README.md) | 项目入口、构建与交付 |
 
