@@ -1,0 +1,13 @@
+build/
+dist/
+runtime/
+converter/
+public/
+docs/archive/
+*.log
+*.bak*
+mod/galaxy-kernel/jars/
+mod/galaxy-kernel/agent/
+.idea/
+.DS_Store
+Thumbs.db

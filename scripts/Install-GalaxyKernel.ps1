@@ -1,0 +1,105 @@
+param(
+    [string]$GameRoot = '',
+    [switch]$SkipJarPatch,
+    [switch]$NoEnable,
+    [switch]$DryRun
+)
+$ErrorActionPreference = 'Stop'
+$packageRoot = Split-Path -Parent $PSScriptRoot
+$modSource = Join-Path $packageRoot 'mod\galaxy-kernel'
+if (-not (Test-Path -LiteralPath $modSource)) { throw "mod source not found: $modSource" }
+if (-not $GameRoot) {
+    $sibling = Join-Path (Split-Path -Parent $packageRoot) 'Starsector'
+    if (Test-Path -LiteralPath (Join-Path $sibling 'starsector-core\starfarer_obf.jar')) { $GameRoot = $sibling }
+}
+if (-not $GameRoot) { throw 'Game root not found; pass -GameRoot <Starsector directory>' }
+$core = Join-Path $GameRoot 'starsector-core'
+if (-not (Test-Path -LiteralPath (Join-Path $core 'starfarer_obf.jar'))) { throw "not a Starsector root: $GameRoot" }
+$mods = Join-Path $GameRoot 'mods'
+if (-not (Test-Path -LiteralPath $mods)) { throw "mods directory not found: $mods" }
+$modTarget = Join-Path $mods 'galaxy-kernel'
+$agentLine = '-javaagent:../mods/galaxy-kernel/agent/galaxy-kernel-agent.jar=../mods/galaxy-kernel/config/combat_turbo.properties'
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+function Write-Info([string]$text) { Write-Output ('GK|' + $text) }
+function Write-Utf8([string]$path, [string]$text) { [System.IO.File]::WriteAllText($path, $text, (New-Object System.Text.UTF8Encoding($false))) }
+function Add-AgentLine([string]$path) {
+    $lines = @([System.IO.File]::ReadAllLines($path))
+    $newAgentCount = @($lines | Where-Object { $_ -match 'galaxy-kernel-agent\.jar' }).Count
+    $oldAgentCount = @($lines | Where-Object { $_ -match 'combat-turbo-agent\.jar' }).Count
+    if ($newAgentCount -eq 1 -and $oldAgentCount -eq 0) { Write-Info ('AGENT_ALREADY ' + (Split-Path -Leaf $path)); return }
+    $lines = @($lines | Where-Object { $_ -notmatch '(combat-turbo-agent|galaxy-kernel-agent)\.jar' })
+    $target = -1
+    if ((Split-Path -Leaf $path) -like '*.vmparams' -or (Split-Path -Leaf $path) -eq 'vmparams') { $target = 0 }
+    else {
+        for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\s*-javaagent') { $target = $i; break } }
+        if ($target -lt 0) { for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\s*(-classpath|-cp|--class-path)\b') { $target = $i; break } } }
+        if ($target -lt 0) { for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match 'com\.fs\.starfarer\.StarfarerLauncher') { $target = $i; break } } }
+    }
+    if ($target -lt 0) { throw "cannot find JVM argument insertion point: $path" }
+    if ($DryRun) { Write-Info ('WOULD_PATCH ' + (Split-Path -Leaf $path) + ' at ' + ($target + 1)); return }
+    $backup = $path + '.bak-galaxykernel-' + $stamp
+    Copy-Item -LiteralPath $path -Destination $backup -Force
+    $newLines = @()
+    for ($i = 0; $i -lt $target; $i++) { $newLines += $lines[$i] }
+    $newLines += $agentLine
+    for ($i = $target; $i -lt $lines.Count; $i++) { $newLines += $lines[$i] }
+    Write-Utf8 $path (($newLines -join [Environment]::NewLine) + [Environment]::NewLine)
+    Write-Info ('PATCHED_AGENT ' + (Split-Path -Leaf $path) + ' backup=' + (Split-Path -Leaf $backup))
+}
+Write-Info ('GAME_ROOT ' + (Resolve-Path -LiteralPath $GameRoot).Path)
+if ($DryRun) { Write-Info ('WOULD_COPY_MOD ' + $modSource + ' -> ' + $modTarget) }
+else {
+    New-Item -ItemType Directory -Force -Path $modTarget | Out-Null
+    Remove-Item -LiteralPath (Join-Path $modTarget 'agent\combat-turbo-agent.jar'),(Join-Path $modTarget 'jars\combat-turbo-mod.jar') -Force -ErrorAction SilentlyContinue
+    Copy-Item -Path (Join-Path $modSource '*') -Destination $modTarget -Recurse -Force
+    Write-Info ('COPIED_MOD ' + $modTarget)
+    $launcherDist = Join-Path $packageRoot 'dist'
+    foreach ($launcherName in @('GalaxyKernelLauncher.exe', 'GalaxyKernelLauncherSilent.exe', 'GalaxyKernelCore.exe')) {
+        $launcherSource = Join-Path $launcherDist $launcherName
+        if (Test-Path -LiteralPath $launcherSource) {
+            Copy-Item -LiteralPath $launcherSource -Destination (Join-Path $GameRoot $launcherName) -Force
+            Write-Info ('COPIED_LAUNCHER ' + $launcherName)
+        }
+    }
+}
+$launchFiles = @()
+foreach ($name in @('vmparams', 'fr.vmparams', 'Miko_Simple.txt', 'Miko_Lite.txt')) {
+    $p = Join-Path $GameRoot $name
+    if (Test-Path -LiteralPath $p) { $launchFiles += $p }
+}
+Get-ChildItem -LiteralPath $GameRoot -File -Filter '*.txt' | ForEach-Object {
+    if ($launchFiles -notcontains $_.FullName) {
+        $text = [System.IO.File]::ReadAllText($_.FullName)
+        if ($text -match 'StarfarerLauncher' -and $text -match '(-classpath|-cp|--class-path)') { $launchFiles += $_.FullName }
+    }
+}
+$launchFiles = @($launchFiles | Select-Object -Unique)
+foreach ($launch in $launchFiles) { Add-AgentLine $launch }
+if (-not $NoEnable) {
+    $enabledPath = Join-Path $mods 'enabled_mods.json'
+    if (Test-Path -LiteralPath $enabledPath) {
+        $json = Get-Content -LiteralPath $enabledPath -Raw | ConvertFrom-Json
+        $list = @($json.enabledMods)
+        if ($list -notcontains 'galaxy_kernel') {
+            if ($DryRun) { Write-Info 'WOULD_ENABLE_MOD galaxy_kernel' }
+            else {
+                $backup = $enabledPath + '.bak-galaxykernel-' + $stamp
+                Copy-Item -LiteralPath $enabledPath -Destination $backup -Force
+                $json.enabledMods = @($list + 'galaxy_kernel')
+                Write-Utf8 $enabledPath (($json | ConvertTo-Json -Depth 10) + [Environment]::NewLine)
+                Write-Info ('ENABLED_MOD galaxy_kernel backup=' + (Split-Path -Leaf $backup))
+            }
+        } else { Write-Info 'MOD_ALREADY_ENABLED galaxy_kernel' }
+    } else { Write-Info 'ENABLED_MODS_MISSING (enable galaxy_kernel in launcher)' }
+}
+if (-not $SkipJarPatch) {
+    $state = Join-Path $core 'starfarer_obf.jar.galaxy-kernel.state'
+    if (Test-Path -LiteralPath $state) { Write-Info 'JAR_PATCH_ALREADY_APPLIED' }
+    elseif ($DryRun) { Write-Info 'WOULD_PATCH_GAME_JAR profile=all' }
+    else {
+        & pwsh -NoProfile -File (Join-Path $packageRoot 'scripts\Convert-GalaxyKernel.ps1') -Action patch -GameRoot $GameRoot
+        if ($LASTEXITCODE -ne 0) { throw 'converter patch failed' }
+        Write-Info 'PATCHED_GAME_JAR profile=all'
+    }
+}
+Write-Info 'INSTALL_DONE'
