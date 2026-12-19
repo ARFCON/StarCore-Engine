@@ -13,6 +13,7 @@ namespace GalaxyKernelCore.UI
         private CheckedListBox modsListBox;
         private ComboBox presetBox;
         private Label modStatusLabel;
+        private Label modDetailLabel;
         private readonly List<ModInfo> modList = new List<ModInfo>();
         private readonly List<ModPreset> presetList = new List<ModPreset>();
         private ModRegistry currentRegistry;
@@ -20,7 +21,7 @@ namespace GalaxyKernelCore.UI
 
         private void BuildModsControls(Panel page)
         {
-            modsListBox = new CheckedListBox(); modsListBox.Font = ConsoleTheme.MonoSmall; modsListBox.BackColor = ConsoleTheme.Panel; modsListBox.ForeColor = ConsoleTheme.Text; modsListBox.BorderStyle = BorderStyle.FixedSingle; modsListBox.CheckOnClick = true; modsListBox.Location = new Point(24, 88); modsListBox.Size = new Size(440, 330); page.Controls.Add(modsListBox);
+            modsListBox = new CheckedListBox(); modsListBox.Font = ConsoleTheme.MonoSmall; modsListBox.BackColor = ConsoleTheme.Panel; modsListBox.ForeColor = ConsoleTheme.Text; modsListBox.BorderStyle = BorderStyle.FixedSingle; modsListBox.CheckOnClick = true; modsListBox.DrawMode = DrawMode.OwnerDrawFixed; modsListBox.ItemHeight = 24; modsListBox.Location = new Point(24, 88); modsListBox.Size = new Size(440, 330); modsListBox.DrawItem += DrawModItem; modsListBox.SelectedIndexChanged += delegate { ShowSelectedMod(); }; page.Controls.Add(modsListBox);
             modCompatibilityLabel = new Label(); modCompatibilityLabel.Font = ConsoleTheme.MonoSmall; modCompatibilityLabel.ForeColor = ConsoleTheme.Text; modCompatibilityLabel.Location = new Point(484, 88); modCompatibilityLabel.Size = new Size(440, 330); modCompatibilityLabel.AutoSize = false; page.Controls.Add(modCompatibilityLabel);
             AddAction(page, "保存启用状态", 24, 436, SaveModSelection).Width = 170;
             AddAction(page, "刷新 Mod 列表", 204, 436, LoadMods).Width = 150;
@@ -30,6 +31,7 @@ namespace GalaxyKernelCore.UI
             AddAction(page, "新建预设", 510, 486, CreatePresetFromCurrent).Width = 120;
             AddAction(page, "重命名", 640, 486, RenameSelectedPreset).Width = 100;
             AddAction(page, "删除", 750, 486, DeleteSelectedPreset).Width = 80;
+            modDetailLabel = new Label(); modDetailLabel.Font = ConsoleTheme.MonoSmall; modDetailLabel.ForeColor = ConsoleTheme.Text; modDetailLabel.Location = new Point(484, 424); modDetailLabel.Size = new Size(440, 40); modDetailLabel.AutoSize = false; page.Controls.Add(modDetailLabel);
             modStatusLabel = new Label(); modStatusLabel.Font = ConsoleTheme.MonoSmall; modStatusLabel.ForeColor = ConsoleTheme.Muted; modStatusLabel.Location = new Point(24, 540); modStatusLabel.Size = new Size(820, 60); modStatusLabel.AutoSize = false; page.Controls.Add(modStatusLabel);
             AddHint(page, 24, 610, "兼容性规则", "游戏版本、缺失依赖、依赖未启用、冲突声明、重复 ID；错误/警告可确认后继续。写入前自动备份 enabled_mods.json；官方启动器可能按名称重排 Mod。应用预设会恢复启用列表、性能配置与游戏设置（快照内的安全字段），写入前自动备份。");
         }
@@ -48,6 +50,8 @@ namespace GalaxyKernelCore.UI
                 foreach (ModInfo mod in ordered) { modList.Add(mod); modsListBox.Items.Add(mod.Id + "  //  " + mod.Name + "  " + mod.Version, enabled.Contains(mod.Id)); }
                 UpdateModCompatibility(CheckedModIds());
                 RefreshPresets(service);
+                if (modsListBox.Items.Count > 0) modsListBox.SelectedIndex = 0;
+                ShowSelectedMod();
                 SetLabel(modStatusLabel, "Mods: " + currentRegistry.Mods.Count + "  / enabled: " + currentEnabled.Count + "（勾选后点保存；写入前备份）");
             }
             catch (Exception error) { SetLabel(modStatusLabel, "读取 Mod 失败: " + error.Message); }
@@ -58,6 +62,30 @@ namespace GalaxyKernelCore.UI
             List<string> ids = new List<string>();
             for (int i = 0; i < modList.Count && i < modsListBox.Items.Count; i++) if (modsListBox.GetItemChecked(i)) ids.Add(modList[i].Id);
             return ids;
+        }
+
+        private void DrawModItem(object sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= modsListBox.Items.Count) return;
+            bool selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+            bool check = modsListBox.GetItemChecked(e.Index);
+            Color bg = selected ? ConsoleTheme.PanelAlt : ConsoleTheme.Panel;
+            using (SolidBrush brush = new SolidBrush(bg)) e.Graphics.FillRectangle(brush, e.Bounds);
+            string text = (check ? "[x] " : "[ ] ") + Convert.ToString(modsListBox.Items[e.Index]);
+            Color fg = check ? ConsoleTheme.Accent : ConsoleTheme.Text;
+            TextRenderer.DrawText(e.Graphics, text, ConsoleTheme.MonoSmall, e.Bounds, fg, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        }
+
+        private void ShowSelectedMod()
+        {
+            if (modsListBox == null || modDetailLabel == null) return;
+            int index = modsListBox.SelectedIndex;
+            if (index < 0 || index >= modList.Count) { SetLabel(modDetailLabel, "选择 Mod 查看详情"); return; }
+            ModInfo mod = modList[index];
+            string deps = mod.Dependencies.Count == 0 ? "无" : "";
+            foreach (ModDependency dep in mod.Dependencies) deps += dep.Id + " ";
+            string conflicts = mod.Conflicts.Count == 0 ? "无" : string.Join(", ", mod.Conflicts.ToArray());
+            SetLabel(modDetailLabel, "ID: " + mod.Id + "  /  v" + mod.Version + "\r\nGame: " + mod.GameVersion + "  /  依赖: " + deps.Trim() + "  /  冲突: " + conflicts);
         }
 
         private void UpdateModCompatibility(List<string> ids)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -35,6 +36,8 @@ namespace GalaxyKernelCore.UI
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.None;
             MaximizeBox = false; MinimizeBox = false;
+            Padding = new Padding(6);
+            AutoScaleMode = AutoScaleMode.Dpi;
             BackColor = ConsoleTheme.Background;
             ForeColor = ConsoleTheme.Text;
             Font = ConsoleTheme.Body;
@@ -56,6 +59,12 @@ namespace GalaxyKernelCore.UI
                     smokeTimer.Start();
                 }
             };
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            using (LinearGradientBrush brush = new LinearGradientBrush(ClientRectangle, ConsoleTheme.BackgroundTop, ConsoleTheme.BackgroundBottom, 55F)) e.Graphics.FillRectangle(brush, ClientRectangle);
+            using (Pen border = new Pen(ConsoleTheme.Border, 1F)) e.Graphics.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
         }
 
         private void AddWindowButton(FlowLayoutPanel host, string text, string tip, Action action)
@@ -82,7 +91,7 @@ namespace GalaxyKernelCore.UI
             if (m.Msg == 0x84 && WindowState == FormWindowState.Normal)
             {
                 long value = m.LParam.ToInt64(); int x = (short)(value & 0xFFFF); int y = (short)((value >> 16) & 0xFFFF);
-                Point point = PointToClient(new Point(x, y)); const int edge = 6;
+                Point point = PointToClient(new Point(x, y)); const int edge = 7;
                 bool left = point.X <= edge; bool right = point.X >= ClientSize.Width - edge; bool top = point.Y <= edge; bool bottom = point.Y >= ClientSize.Height - edge;
                 if (top && left) { m.Result = (IntPtr)13; return; }
                 if (top && right) { m.Result = (IntPtr)14; return; }
@@ -102,8 +111,8 @@ namespace GalaxyKernelCore.UI
         private void BuildShell()
         {
             Panel header = new Panel();
-            header.Dock = DockStyle.Top; header.Height = 62; header.BackColor = ConsoleTheme.Panel; header.Paint += delegate(object s, PaintEventArgs e) { using (Pen p = new Pen(ConsoleTheme.Border)) e.Graphics.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1); };
-            Label title = new Label(); title.Text = "STARCORE ENGINE // 0.50"; title.Font = ConsoleTheme.Title; title.ForeColor = ConsoleTheme.Accent; title.AutoSize = true; title.Location = new Point(18, 12); header.Controls.Add(title);
+            header.Dock = DockStyle.Top; header.Height = 62; header.BackColor = ConsoleTheme.Panel; header.Paint += delegate(object s, PaintEventArgs e) { using (LinearGradientBrush b = new LinearGradientBrush(header.ClientRectangle, Color.FromArgb(240, 30, 36, 54), Color.FromArgb(235, 17, 21, 31), 90F)) e.Graphics.FillRectangle(b, header.ClientRectangle); using (Pen p = new Pen(ConsoleTheme.Border)) e.Graphics.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1); using (Pen glow = new Pen(Color.FromArgb(90, ConsoleTheme.Accent))) e.Graphics.DrawLine(glow, 0, header.Height - 2, header.Width, header.Height - 2); };
+            Label title = new Label(); title.Text = "STARCORE ENGINE // 0.50.1"; title.Font = ConsoleTheme.Title; title.ForeColor = ConsoleTheme.Accent; title.AutoSize = true; title.Location = new Point(18, 12); header.Controls.Add(title);
             Label subtitle = new Label(); subtitle.Text = "Starsector 0.98a-RC8  //  terminal-style control panel (GUI)"; subtitle.Font = ConsoleTheme.MonoSmall; subtitle.ForeColor = ConsoleTheme.Muted; subtitle.AutoSize = true; subtitle.Location = new Point(20, 38); header.Controls.Add(subtitle);
             headerStatus.Font = ConsoleTheme.MonoSmall; headerStatus.ForeColor = ConsoleTheme.Muted; headerStatus.AutoSize = false; headerStatus.TextAlign = ContentAlignment.MiddleRight; headerStatus.Dock = DockStyle.Right; headerStatus.Width = 380; headerStatus.Padding = new Padding(0, 0, 12, 0); header.Controls.Add(headerStatus);
             FlowLayoutPanel windowButtons = new FlowLayoutPanel(); windowButtons.Dock = DockStyle.Right; windowButtons.Width = 168; windowButtons.FlowDirection = FlowDirection.LeftToRight; windowButtons.WrapContents = false; windowButtons.Padding = new Padding(4, 14, 4, 0); windowButtons.BackColor = ConsoleTheme.Panel;
@@ -114,7 +123,7 @@ namespace GalaxyKernelCore.UI
             header.Controls.Add(windowButtons);
             header.MouseDown += HeaderMouseDown;
 
-            Panel side = new Panel(); side.Dock = DockStyle.Left; side.Width = 188; side.BackColor = ConsoleTheme.Panel; side.Paint += delegate(object s, PaintEventArgs e) { using (Pen p = new Pen(ConsoleTheme.Border)) e.Graphics.DrawLine(p, side.Width - 1, 0, side.Width - 1, side.Height); };
+            Panel side = new Panel(); side.Dock = DockStyle.Left; side.Width = 188; side.BackColor = ConsoleTheme.Panel; side.Paint += delegate(object s, PaintEventArgs e) { using (LinearGradientBrush b = new LinearGradientBrush(side.ClientRectangle, Color.FromArgb(235, 22, 27, 40), Color.FromArgb(235, 13, 16, 24), 90F)) e.Graphics.FillRectangle(b, side.ClientRectangle); using (Pen p = new Pen(ConsoleTheme.Border)) e.Graphics.DrawLine(p, side.Width - 1, 0, side.Width - 1, side.Height); };
             FlowLayoutPanel navHost = new FlowLayoutPanel(); navHost.Dock = DockStyle.Fill; navHost.FlowDirection = FlowDirection.TopDown; navHost.WrapContents = false; navHost.Padding = new Padding(12, 14, 12, 12); side.Controls.Add(navHost);
             AddNav(navHost, "dashboard", "> 总览");
             AddNav(navHost, "install", "+ 安装与修复");
@@ -124,7 +133,7 @@ namespace GalaxyKernelCore.UI
             AddNav(navHost, "backup", "& 备份与回滚");
             AddNav(navHost, "advanced", "! 高级");
 
-            Panel logPanel = new Panel(); logPanel.Dock = DockStyle.Bottom; logPanel.Height = 168; logPanel.BackColor = ConsoleTheme.Background; logPanel.Padding = new Padding(12, 24, 12, 8); logPanel.Paint += delegate(object s, PaintEventArgs e) { using (Pen p = new Pen(ConsoleTheme.Border)) { e.Graphics.DrawLine(p, 0, 0, logPanel.Width, 0); } using (SolidBrush b = new SolidBrush(ConsoleTheme.Muted)) e.Graphics.DrawString("LOG // live output", ConsoleTheme.MonoSmall, b, 12, 5); };
+            Panel logPanel = new Panel(); logPanel.Dock = DockStyle.Bottom; logPanel.Height = 168; logPanel.BackColor = ConsoleTheme.Background; logPanel.Padding = new Padding(12, 24, 12, 8); logPanel.Paint += delegate(object s, PaintEventArgs e) { using (LinearGradientBrush bg = new LinearGradientBrush(logPanel.ClientRectangle, Color.FromArgb(235, 17, 20, 30), Color.FromArgb(238, 11, 13, 20), 90F)) e.Graphics.FillRectangle(bg, logPanel.ClientRectangle); using (Pen p = new Pen(ConsoleTheme.Border)) { e.Graphics.DrawLine(p, 0, 0, logPanel.Width, 0); } using (SolidBrush b = new SolidBrush(ConsoleTheme.Muted)) e.Graphics.DrawString("LOG // live output", ConsoleTheme.MonoSmall, b, 12, 5); };
             logView = new ConsoleLogView(log); logView.Dock = DockStyle.Fill; logPanel.Controls.Add(logView);
 
             content = new Panel(); content.Dock = DockStyle.Fill; content.BackColor = ConsoleTheme.Background; content.Padding = new Padding(16);

@@ -1,5 +1,17 @@
 > Stale: 2026-12-19 已复核
 
+### 0.50.1 UI 可读性修复 + 玻璃 UI 正式发布
+
+- 去掉窗口系统边框后仍可边缘拖拽：Form Padding 6px + NCHITTEST 7px 边缘；自绘最小化/全屏/默认/退出保留。
+- 字体模糊：嵌入 DPI aware/per-monitor V2 manifest；字体改 Consolas + Microsoft YaHei UI；AutoScaleMode=Dpi。
+- 配色改为 Tokyo Night 深蓝紫：背景 #101218、面板 #171A24、强调 #7AA2F7、成功 #9ECE6A、警告 #E0AF68、危险 #F7768E。
+- 程序化玻璃 UI：GlassPanel 圆角半透明渐变面板/网格、页面玻璃层、表单面板渐变、圆角渐变按钮、Mod 列表 owner-draw + 详情面板、Tokyo Night 深蓝紫配色。
+- 按用户明确指示构建、应用到游戏目录并发布 0.50.1。
+- 程序化玻璃 UI：GlassPanel 圆角半透明渐变面板/网格、页面玻璃层、表单面板渐变、圆角渐变按钮、Mod 列表 owner-draw + 详情面板、Tokyo Night 深蓝紫配色。
+- 验证：C# 0 错 0 警；全页 UI 冒烟 0；docs=17。
+- 发布产物：完整包 `StarCore-Engine-v0.50.1-final.zip` SHA256 `0657C54DD483E7ED36E76983E7869EC189E5904724A500B0782296A39C51A93F`；仅 Mod 包 `StarCore-Engine-v0.50.1-mod.zip` SHA256 `BE0EFA12FD69DBE30A315B9287AA4561F3379A248EFA82E0E90B79B9B9F50D46`。
+- 部署后：live=`EE4206A0BC3A2A0994B97CFDC9285C1777DDE7FD9BF5F773EBEE1BC1A3DEEFAB`；agent=`D01839ADFDBBCEABC2213821F34F470B8C3578C92B7C2DEC1B6A22828A0F3DB1`；core=`70DE875581F57DC7BA759CCD5D0018858CCC258A5F8E4D2D6BDA397E3D582A99`；launcher=`9E2A2761C7E902FC71FFD1975A0C52AD06F0CC641E8C0E2C7678F118D359C645`。
+
 ### 0.50.0 正式发布
 
 - 按用户明确指示应用到本机游戏目录并打包发布。

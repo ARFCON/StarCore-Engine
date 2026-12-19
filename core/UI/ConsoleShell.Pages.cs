@@ -71,7 +71,7 @@ namespace GalaxyKernelCore.UI
 
         private Panel NewPage(string title, string subtitle)
         {
-            Panel page = new Panel(); page.Dock = DockStyle.Fill; page.BackColor = ConsoleTheme.Background; page.AutoScroll = true;
+            GlassPanel page = new GlassPanel(); page.Dock = DockStyle.Fill; page.CornerRadius = 16; page.ShowGrid = true; page.AutoScroll = true;
             Label heading = new Label(); heading.Text = title; heading.Font = ConsoleTheme.Title; heading.ForeColor = ConsoleTheme.Accent; heading.AutoSize = true; heading.Location = new Point(24, 16); page.Controls.Add(heading);
             Label sub = new Label(); sub.Text = subtitle; sub.Font = ConsoleTheme.MonoSmall; sub.ForeColor = ConsoleTheme.Muted; sub.AutoSize = false; sub.Location = new Point(24, 50); sub.Size = new Size(860, 30); page.Controls.Add(sub);
             return page;

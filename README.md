@@ -1,6 +1,6 @@
-# 星核引擎 · StarCore Engine 0.50
+# 星核引擎 · StarCore Engine 0.50.1
 
-> 2026-12-19 已发布 ｜ 内部代号 Galaxy Kernel ｜ Starsector 0.98a-RC8 Windows
+> 2026-12-19 已发布 0.50.1 ｜ 内部代号 Galaxy Kernel ｜ Starsector 0.98a-RC8 Windows
 
 终端风格可视化性能控制台：JAR 转换器 + Java agent/ASM + 统一 Mod + 新版控制台。
 
@@ -10,9 +10,9 @@
 2. 选择游戏根目录（包含 `starsector-core`）。
 3. 「一键安装 / 修复」后启动游戏。
 
-## 0.50.0 内容
+## 0.50.1 内容
 
-- 唯一入口 `ConsoleShell`：终端风格 GUI、无边框自绘窗口（最小化/全屏/默认/退出）
+- 唯一入口 `ConsoleShell`：终端风格 GUI、无边框自绘窗口（最小化/全屏/默认/退出）、DPI 感知、圆角玻璃面板/渐变按钮/梯度背景、Mod owner-draw 列表
 - 烘焙工作台：组件管理 + BakeJobRunner 进度/取消/重试/配置回滚
 - Mod 管理：启停、预设 CRUD、完整恢复（启用列表+性能+游戏设置）、兼容性提示
 - 游戏配置：17 个 gameplaySettings + 显示 + 按键完整 JSON，diff/备份/应用/回滚

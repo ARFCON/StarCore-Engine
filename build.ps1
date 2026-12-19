@@ -181,6 +181,7 @@ $coreRefs = @('/nologo', '/optimize+', '/target:winexe',
     ('/r:' + (Join-Path 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319' 'System.Drawing.dll')),
     ('/r:' + (Join-Path 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319' 'System.IO.Compression.FileSystem.dll')),
     ('/r:' + (Join-Path 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319' 'System.Web.Extensions.dll')),
+    ('/win32manifest:' + (Join-Path $Root 'app.manifest')),
     ('/out:' + $coreExe)) + $coreSources
 & $csc @coreRefs
 if ($LASTEXITCODE -ne 0) { throw 'core manager compile failed' }
