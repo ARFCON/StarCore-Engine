@@ -1,6 +1,8 @@
 > Stale: 2026-12-19 已复核
 
-### 0.50.3 UI 布局修复（已发布）
+### 0.50.3 UI 布局修复（已发布 + 安装器热修）
+
+- 安装器热修：一键安装/修复时不再因覆盖正在运行的 GalaxyKernelCore.exe 失败；同哈希跳过（SAME_LAUNCHER），不同哈希且被占用时写为 `.new`（STAGED_LAUNCHER_UPDATE）并继续完成 Mod/JAR/agent 安装。
 
 - 文档热修：恢复 README「支持作者 / 请我喝一瓶可乐」支付宝/微信二维码区块，二维码资源恢复至 `docs/assets/`；完整包重新打包并替换 GitHub Release 附件（新 SHA256 `D9E0E9304C562077D2C5711D020B6A9D3E9BD9ECC370241C808646240FE9B84F`）；Mod 包不变。
 

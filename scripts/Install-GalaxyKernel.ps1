@@ -57,8 +57,24 @@ else {
     foreach ($launcherName in @('GalaxyKernelLauncher.exe', 'GalaxyKernelLauncherSilent.exe', 'GalaxyKernelCore.exe')) {
         $launcherSource = Join-Path $launcherDist $launcherName
         if (Test-Path -LiteralPath $launcherSource) {
-            Copy-Item -LiteralPath $launcherSource -Destination (Join-Path $GameRoot $launcherName) -Force
-            Write-Info ('COPIED_LAUNCHER ' + $launcherName)
+            $launcherDest = Join-Path $GameRoot $launcherName
+            $sameLauncher = $false
+            if (Test-Path -LiteralPath $launcherDest) {
+                try { $sameLauncher = ((Get-FileHash -LiteralPath $launcherSource -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $launcherDest -Algorithm SHA256).Hash) } catch { }
+            }
+            if ($sameLauncher) {
+                Write-Info ('SAME_LAUNCHER ' + $launcherName)
+                continue
+            }
+            try {
+                Copy-Item -LiteralPath $launcherSource -Destination $launcherDest -Force -ErrorAction Stop
+                Write-Info ('COPIED_LAUNCHER ' + $launcherName)
+            } catch {
+                $staged = $launcherDest + '.new'
+                Copy-Item -LiteralPath $launcherSource -Destination $staged -Force -ErrorAction Stop
+                Write-Info ('STAGED_LAUNCHER_UPDATE ' + $launcherName + ' -> ' + (Split-Path -Leaf $staged))
+                Write-Info ('CLOSE_CONSOLE_AND_REPLACE ' + $launcherName + ' is currently in use')
+            }
         }
     }
 }
