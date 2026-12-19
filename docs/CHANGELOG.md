@@ -1,5 +1,14 @@
 > Stale: 2026-12-19 已复核
 
+### 0.50.2 UI 升级（已发布）
+
+- 按钮触感：弹性缩放下沉、按下渐变、点击涟漪、悬停光晕/描边，15ms 帧驱动；纯视觉，无音效。
+- 高级玻璃：GlassPanel 圆角半透明渐变/高光/网格/标题栏；页面、顶栏、侧栏、日志、Mod 卡片多层玻璃；保持 Tokyo Night 深蓝紫。
+- Mod 配置菜单：左侧 Mod 列表（owner-draw）；右侧 MOD DETAIL 完整信息（ID/名称/版本/Game/作者/描述/依赖/冲突/Jars/Plugin/启用状态）+ 该 Mod 兼容性提示；下方 COMPATIBILITY // ALL。
+- 保留 17 键设置、烘焙、预设、备份中心；未做键盘/音效交互。
+- 发布产物：完整包 `StarCore-Engine-v0.50.2-final.zip` SHA256 `04BA3E4F45EBEB8A8D4CB0D28A7DE6287BE95500E91E8D5F6BEADAEE1D003147`；仅 Mod 包 `StarCore-Engine-v0.50.2-mod.zip` SHA256 `4DCEB39B390E84BA7311054E82109FE0676EFB707B36C9BEF0911E4E0C53EEA2`。
+- 部署后：live=`6C3C262E63E63DB3682D8D08380D396731B89A228EDA7D63BFF0C3DF0CA3DF5F`；agent=`C90824ED1DA815AFC6DF0F382C155B4EC78D5862D53660875451F1A817CCBB40`；core=`96643733944FBEA69D950C1229F34974F592B13DB8D15433C94FBD8243079A96`；launcher=`9240ECBC4814193CEE3F4140CEA843E65BF83050DFBEE8CC3741C5FFA8D66146`。
+
 ### 0.50.1 UI 可读性修复 + 玻璃 UI 正式发布
 
 - 去掉窗口系统边框后仍可边缘拖拽：Form Padding 6px + NCHITTEST 7px 边缘；自绘最小化/全屏/默认/退出保留。

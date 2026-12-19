@@ -56,3 +56,4 @@ pwsh -NoProfile -File scripts\Install-GalaxyKernel.ps1 -GameRoot <游戏根>
 - 上游实验性渲染合批等可选开关默认关闭；不会修改画面/显卡设置。
 - 已知不兼容：`StarsectorParallel`、`SSOptimizer`；与 `BoxUtil`、`AITweaks` 等的组合按上游文档执行。
 - 完整说明（上游）：`README-UPSTREAM.md`、`CHANGELOG-UPSTREAM.md`。
+

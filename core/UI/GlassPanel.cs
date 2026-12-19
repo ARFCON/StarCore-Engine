@@ -9,6 +9,8 @@ namespace GalaxyKernelCore.UI
     {
         public int CornerRadius = 14;
         public bool ShowGrid = false;
+        public string TitleText = string.Empty;
+        public int TitleHeight = 30;
         public Color TopColor = ConsoleTheme.GlassTop;
         public Color BottomColor = ConsoleTheme.GlassBottom;
 
@@ -32,6 +34,13 @@ namespace GalaxyKernelCore.UI
                 using (Pen highlight = new Pen(Color.FromArgb(55, 255, 255, 255), 1F)) g.DrawLine(highlight, CornerRadius, 1, Width - CornerRadius, 1);
             }
             if (ShowGrid) DrawGrid(g);
+            if (!string.IsNullOrEmpty(TitleText))
+            {
+                using (SolidBrush titleBg = new SolidBrush(Color.FromArgb(70, 12, 15, 24))) g.FillRectangle(titleBg, 1, 1, Width - 2, TitleHeight);
+                using (SolidBrush accent = new SolidBrush(ConsoleTheme.Accent)) g.FillRectangle(accent, 10, 11, 3, 10);
+                TextRenderer.DrawText(g, TitleText, ConsoleTheme.MonoSmall, new Rectangle(20, 2, Width - 32, TitleHeight - 2), ConsoleTheme.Accent, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                using (Pen line = new Pen(ConsoleTheme.GlassBorder)) g.DrawLine(line, 1, TitleHeight + 1, Width - 2, TitleHeight + 1);
+            }
         }
 
         private void DrawGrid(Graphics g)

@@ -20,6 +20,9 @@ namespace GalaxyKernelCore.Game
         public string Version { get; set; }
         public string GameVersion { get; set; }
         public string Author { get; set; }
+        public string Description { get; set; }
+        public string ModPlugin { get; set; }
+        public List<string> Jars { get; set; }
         public string Directory { get; set; }
         public string InfoPath { get; set; }
         public List<ModDependency> Dependencies { get; set; }
@@ -29,6 +32,7 @@ namespace GalaxyKernelCore.Game
         {
             Dependencies = new List<ModDependency>();
             Conflicts = new List<string>();
+            Jars = new List<string>();
         }
 
         public static ModInfo Load(string infoPath)
@@ -44,6 +48,9 @@ namespace GalaxyKernelCore.Game
             info.Version = Text(data, "version");
             info.GameVersion = Text(data, "gameVersion");
             info.Author = Text(data, "author");
+            info.Description = Text(data, "description");
+            info.ModPlugin = Text(data, "modPlugin");
+            ParseStringList(data, "jars", info.Jars);
             ParseDependencies(data, info.Dependencies);
             ParseStringList(data, "conflicts", info.Conflicts);
             ParseStringList(data, "incompatible", info.Conflicts);
