@@ -4,6 +4,9 @@ param(
     [switch]$RestoreJar
 )
 $ErrorActionPreference = 'Stop'
+$converterHost = $null
+try { $converterHost = (Get-Process -Id $PID -ErrorAction Stop).Path } catch { }
+if (-not $converterHost -or -not (Test-Path -LiteralPath $converterHost)) { $converterHost = 'powershell.exe' }
 $packageRoot = Split-Path -Parent $PSScriptRoot
 if (-not $GameRoot) {
     $sibling = Join-Path (Split-Path -Parent $packageRoot) 'Starsector'
@@ -44,7 +47,7 @@ if ($RemoveModFolder) {
     if (Test-Path -LiteralPath $modTarget) { Remove-Item -LiteralPath $modTarget -Recurse -Force; Write-Info 'REMOVED_MOD_FOLDER' }
 }
 if ($RestoreJar) {
-    & pwsh -NoProfile -File (Join-Path $packageRoot 'scripts\Convert-GalaxyKernel.ps1') -Action restore -GameRoot $GameRoot
+    & $converterHost -NoProfile -ExecutionPolicy Bypass -File (Join-Path $packageRoot 'scripts\Convert-GalaxyKernel.ps1') -Action restore -GameRoot $GameRoot
     if ($LASTEXITCODE -ne 0) { throw 'converter restore failed' }
     Write-Info 'RESTORED_GAME_JAR'
 }

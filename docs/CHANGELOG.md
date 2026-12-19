@@ -1,5 +1,11 @@
 > Stale: 2026-12-19 已复核
 
+### 0.50.5 找不到 pwsh 的安装修复（待发布）
+
+- 修复部分用户点一键安装/修复到 90% 报「系统找不到指定的文件」：此前 C# 硬编码启动 `pwsh.exe`（PowerShell 7），未安装时直接 Win32Exception；现优先使用系统内置 Windows PowerShell 5.1，缺失时回退 pwsh。
+- 安装器/卸载器调用转换器改为当前宿主 PowerShell；新增转换脚本、galaxy-converter.jar、Java 预检，给出明确缺失项。
+- Windows PowerShell 5.1 已实测：安装器在隔离游戏目录 exit=0，PATCHED_GAME_JAR / INSTALL_DONE；脚本 PS5 解析 0 错。
+
 ### 0.50.4 安装器热修正式发布
 
 - 安装器：SAME_LAUNCHER 跳过同哈希、STAGED_LAUNCHER_UPDATE 占用时写 .new、继续完成 Mod/JAR/agent 安装；解决一键安装/修复 exit 1。

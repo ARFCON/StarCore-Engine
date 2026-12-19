@@ -28,14 +28,15 @@ namespace GalaxyKernelCore.UI
         private void RunInstaller()
         {
             if (!File.Exists(paths.Installer)) throw new FileNotFoundException("安装器缺失", paths.Installer);
-            ProcessStartInfo info = new ProcessStartInfo("pwsh.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + paths.Installer + "\" -GameRoot \"" + paths.GameRoot + "\"");
+            ProcessStartInfo info = new ProcessStartInfo(PowerShellLocator.Resolve(), "-NoProfile -ExecutionPolicy Bypass -File \"" + paths.Installer + "\" -GameRoot \"" + paths.GameRoot + "\"");
             info.WorkingDirectory = paths.PackageRoot; info.UseShellExecute = false; info.RedirectStandardOutput = true; info.RedirectStandardError = true; info.CreateNoWindow = true;
             using (Process process = new Process())
             {
                 process.StartInfo = info;
                 process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e) { if (!string.IsNullOrEmpty(e.Data)) log.Info(e.Data); };
                 process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e) { if (!string.IsNullOrEmpty(e.Data)) log.Warn(e.Data); };
-                process.Start(); process.BeginOutputReadLine(); process.BeginErrorReadLine();
+                try { process.Start(); } catch (Exception startError) { throw new InvalidOperationException("无法启动安装器（PowerShell 缺失或被系统拦截）: " + startError.Message, startError); }
+                process.BeginOutputReadLine(); process.BeginErrorReadLine();
                 if (!process.WaitForExit(240000)) { try { process.Kill(); } catch { } throw new TimeoutException("安装器超时（240s）"); }
                 process.WaitForExit();
                 if (process.ExitCode != 0) throw new InvalidOperationException("安装器退出码 " + process.ExitCode);

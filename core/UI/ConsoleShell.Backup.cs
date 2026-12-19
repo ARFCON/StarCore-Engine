@@ -83,7 +83,7 @@ namespace GalaxyKernelCore.UI
             {
                 string script = Path.Combine(paths.PackageRoot, "scripts", "Convert-GalaxyKernel.ps1");
                 if (!File.Exists(script)) throw new FileNotFoundException("转换脚本缺失", script);
-                ProcessStartInfo info = new ProcessStartInfo("pwsh.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" -Action restore -GameRoot \"" + paths.GameRoot + "\"");
+                ProcessStartInfo info = new ProcessStartInfo(PowerShellLocator.Resolve(), "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" -Action restore -GameRoot \"" + paths.GameRoot + "\"");
                 info.UseShellExecute = false; info.RedirectStandardOutput = true; info.RedirectStandardError = true; info.CreateNoWindow = true;
                 using (Process process = Process.Start(info))
                 {

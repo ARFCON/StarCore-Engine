@@ -5,6 +5,9 @@ param(
     [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
+$converterHost = $null
+try { $converterHost = (Get-Process -Id $PID -ErrorAction Stop).Path } catch { }
+if (-not $converterHost -or -not (Test-Path -LiteralPath $converterHost)) { $converterHost = 'powershell.exe' }
 $packageRoot = Split-Path -Parent $PSScriptRoot
 $modSource = Join-Path $packageRoot 'mod\galaxy-kernel'
 if (-not (Test-Path -LiteralPath $modSource)) { throw "mod source not found: $modSource" }
@@ -15,6 +18,13 @@ if (-not $GameRoot) {
 if (-not $GameRoot) { throw 'Game root not found; pass -GameRoot <Starsector directory>' }
 $core = Join-Path $GameRoot 'starsector-core'
 if (-not (Test-Path -LiteralPath (Join-Path $core 'starfarer_obf.jar'))) { throw "not a Starsector root: $GameRoot" }
+$converterScript = Join-Path $packageRoot 'scripts\Convert-GalaxyKernel.ps1'
+if (-not (Test-Path -LiteralPath $converterScript)) { throw "converter script not found: $converterScript" }
+$converterJarFound = $false
+foreach ($cj in @((Join-Path $packageRoot 'scripts\galaxy-converter.jar'), (Join-Path $packageRoot 'dist\galaxy-converter.jar'), (Join-Path $packageRoot 'lib\galaxy-converter.jar'))) { if (Test-Path -LiteralPath $cj) { $converterJarFound = $true; break } }
+if (-not $converterJarFound) { throw 'galaxy-converter.jar not found in package (scripts/dist/lib)' }
+$javaFound = (Test-Path -LiteralPath (Join-Path $GameRoot 'jdk-28+13\bin\java.exe')) -or (Test-Path -LiteralPath (Join-Path $GameRoot 'jre\bin\java.exe')) -or (Test-Path -LiteralPath (Join-Path $GameRoot 'starsector-core\jre\bin\java.exe')) -or ($env:JAVA_HOME -and (Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin\java.exe'))) -or [bool](Get-Command java.exe -ErrorAction SilentlyContinue)
+if (-not $javaFound) { throw 'Java 17+ not found; install/repair Java 28 first' }
 $mods = Join-Path $GameRoot 'mods'
 if (-not (Test-Path -LiteralPath $mods)) { throw "mods directory not found: $mods" }
 $modTarget = Join-Path $mods 'galaxy-kernel'
@@ -116,11 +126,11 @@ if (-not $SkipJarPatch) {
     }
     else {
         if (Test-Path -LiteralPath $state) {
-            & pwsh -NoProfile -File (Join-Path $packageRoot 'scripts\Convert-GalaxyKernel.ps1') -Action restore -GameRoot $GameRoot
+            & $converterHost -NoProfile -ExecutionPolicy Bypass -File $converterScript -Action restore -GameRoot $GameRoot
             if ($LASTEXITCODE -ne 0) { throw 'converter restore failed before update' }
             Write-Info 'RESTORED_GAME_JAR_FOR_UPDATE'
         }
-        & pwsh -NoProfile -File (Join-Path $packageRoot 'scripts\Convert-GalaxyKernel.ps1') -Action patch -GameRoot $GameRoot
+        & $converterHost -NoProfile -ExecutionPolicy Bypass -File $converterScript -Action patch -GameRoot $GameRoot
         if ($LASTEXITCODE -ne 0) { throw 'converter patch failed' }
         Write-Info 'PATCHED_GAME_JAR profile=all'
     }
