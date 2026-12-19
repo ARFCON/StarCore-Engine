@@ -13,7 +13,7 @@
 
 ## 下载
 
-- 完整发布包（推荐）：[StarCore-Engine-v0.49.2-final.zip](release/StarCore-Engine-v0.49.2-final.zip)  
+- 完整发布包（推荐）：[StarCore-Engine-v0.49.3-final.zip](release/StarCore-Engine-v0.49.2-final.zip)  
   含 `GalaxyKernelCore.exe`、Mod、agent、配置、安装/转换脚本；按上面的「快速使用」安装。
 - 仅 Mod 包：[StarCore-Engine-v0.49.2-mod.zip](release/StarCore-Engine-v0.49.2-mod.zip)  
   用于论坛/手动安装；完整优化仍需安装器与 GitHub 完整包。

@@ -49,8 +49,8 @@ function Add-AgentLine([string]$path) {
 Write-Info ('GAME_ROOT ' + (Resolve-Path -LiteralPath $GameRoot).Path)
 if ($DryRun) { Write-Info ('WOULD_COPY_MOD ' + $modSource + ' -> ' + $modTarget) }
 else {
+    if (Test-Path -LiteralPath $modTarget) { Remove-Item -LiteralPath $modTarget -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $modTarget | Out-Null
-    Remove-Item -LiteralPath (Join-Path $modTarget 'agent\combat-turbo-agent.jar'),(Join-Path $modTarget 'jars\combat-turbo-mod.jar') -Force -ErrorAction SilentlyContinue
     Copy-Item -Path (Join-Path $modSource '*') -Destination $modTarget -Recurse -Force
     Write-Info ('COPIED_MOD ' + $modTarget)
     $launcherDist = Join-Path $packageRoot 'dist'
@@ -94,9 +94,16 @@ if (-not $NoEnable) {
 }
 if (-not $SkipJarPatch) {
     $state = Join-Path $core 'starfarer_obf.jar.galaxy-kernel.state'
-    if (Test-Path -LiteralPath $state) { Write-Info 'JAR_PATCH_ALREADY_APPLIED' }
-    elseif ($DryRun) { Write-Info 'WOULD_PATCH_GAME_JAR profile=all' }
+    if ($DryRun) {
+        if (Test-Path -LiteralPath $state) { Write-Info 'WOULD_RESTORE_AND_REPATCH_GAME_JAR profile=all' }
+        else { Write-Info 'WOULD_PATCH_GAME_JAR profile=all' }
+    }
     else {
+        if (Test-Path -LiteralPath $state) {
+            & pwsh -NoProfile -File (Join-Path $packageRoot 'scripts\Convert-GalaxyKernel.ps1') -Action restore -GameRoot $GameRoot
+            if ($LASTEXITCODE -ne 0) { throw 'converter restore failed before update' }
+            Write-Info 'RESTORED_GAME_JAR_FOR_UPDATE'
+        }
         & pwsh -NoProfile -File (Join-Path $packageRoot 'scripts\Convert-GalaxyKernel.ps1') -Action patch -GameRoot $GameRoot
         if ($LASTEXITCODE -ne 0) { throw 'converter patch failed' }
         Write-Info 'PATCHED_GAME_JAR profile=all'

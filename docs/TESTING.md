@@ -1,5 +1,9 @@
 > Stale: 2026-12-19 已复核
 
+## 0.49.3 覆盖更新（2026-12-19）
+
+- 115 PASS / 0 FAIL；Install-GalaxyKernel.ps1 -DryRun 输出 WOULD_RESTORE_AND_REPATCH_GAME_JAR；待真实覆盖更新验证。
+
 ## 0.49.2 TLS/AMD 修复（2026-12-19）
 
 - TLS 下载探针：GitHub API 成功；无效域名可读错误；AMD/多 group 合成测试 4/4；Launcher 合成 6/6；Intel host probe 输出 `P=6 E=8`。
