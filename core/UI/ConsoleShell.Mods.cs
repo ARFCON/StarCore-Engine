@@ -32,14 +32,14 @@ namespace GalaxyKernelCore.UI
             modCompatibilityLabel = new Label(); modCompatibilityLabel.Font = ConsoleTheme.MonoSmall; modCompatibilityLabel.ForeColor = ConsoleTheme.Text; modCompatibilityLabel.Location = new Point(14, 38); modCompatibilityLabel.Size = new Size(472, 122); modCompatibilityLabel.AutoSize = false; modCompatibilityLabel.BackColor = Color.Transparent; compatCard.Controls.Add(modCompatibilityLabel);
             AddAction(page, "保存启用状态", 24, 502, SaveModSelection).Width = 170;
             AddAction(page, "刷新 Mod 列表", 204, 502, LoadMods).Width = 150;
-            Label pl = new Label(); pl.Text = "预设"; pl.Font = ConsoleTheme.MonoSmall; pl.ForeColor = ConsoleTheme.Text; pl.AutoSize = true; pl.BackColor = Color.Transparent; pl.Location = new Point(24, 556); page.Controls.Add(pl);
-            presetBox = new ComboBox(); presetBox.DropDownStyle = ComboBoxStyle.DropDownList; presetBox.Font = ConsoleTheme.MonoSmall; presetBox.Location = new Point(80, 552); presetBox.Width = 280; page.Controls.Add(presetBox);
-            AddAction(page, "应用预设", 380, 550, ApplySelectedPreset).Width = 120;
-            AddAction(page, "新建预设", 510, 550, CreatePresetFromCurrent).Width = 120;
-            AddAction(page, "重命名", 640, 550, RenameSelectedPreset).Width = 100;
-            AddAction(page, "删除", 750, 550, DeleteSelectedPreset).Width = 80;
-            modStatusLabel = new Label(); modStatusLabel.Font = ConsoleTheme.MonoSmall; modStatusLabel.ForeColor = ConsoleTheme.Muted; modStatusLabel.Location = new Point(24, 604); modStatusLabel.Size = new Size(820, 44); modStatusLabel.AutoSize = false; modStatusLabel.BackColor = Color.Transparent; page.Controls.Add(modStatusLabel);
-            AddHint(page, 24, 664, "兼容性规则", "游戏版本、缺失依赖、依赖未启用、冲突声明、重复 ID；错误/警告可确认后继续。写入前自动备份 enabled_mods.json；官方启动器可能按名称重排 Mod。应用预设会恢复启用列表、性能配置与游戏设置快照。");
+            Label pl = new Label(); pl.Text = "预设"; pl.Font = ConsoleTheme.MonoSmall; pl.ForeColor = ConsoleTheme.Text; pl.AutoSize = true; pl.BackColor = Color.Transparent; pl.Location = new Point(24, 594); page.Controls.Add(pl);
+            presetBox = new ComboBox(); presetBox.DropDownStyle = ComboBoxStyle.DropDownList; presetBox.Font = ConsoleTheme.MonoSmall; presetBox.Location = new Point(80, 590); presetBox.Width = 280; page.Controls.Add(presetBox);
+            AddAction(page, "应用预设", 380, 588, ApplySelectedPreset).Width = 120;
+            AddAction(page, "新建预设", 510, 588, CreatePresetFromCurrent).Width = 120;
+            AddAction(page, "重命名", 640, 588, RenameSelectedPreset).Width = 100;
+            AddAction(page, "删除", 750, 588, DeleteSelectedPreset).Width = 80;
+            modStatusLabel = new Label(); modStatusLabel.Font = ConsoleTheme.MonoSmall; modStatusLabel.ForeColor = ConsoleTheme.Muted; modStatusLabel.Location = new Point(24, 642); modStatusLabel.Size = new Size(820, 44); modStatusLabel.AutoSize = false; modStatusLabel.BackColor = Color.Transparent; page.Controls.Add(modStatusLabel);
+            AddHint(page, 24, 704, "兼容性规则", "游戏版本、缺失依赖、依赖未启用、冲突声明、重复 ID；错误/警告可确认后继续。写入前自动备份 enabled_mods.json；官方启动器可能按名称重排 Mod。应用预设会恢复启用列表、性能配置与游戏设置快照。");
         }
 
         private void LoadMods()
@@ -92,7 +92,7 @@ namespace GalaxyKernelCore.UI
             foreach (ModDependency dep in mod.Dependencies) deps += dep.Id + " ";
             string conflicts = mod.Conflicts.Count == 0 ? "无" : string.Join(", ", mod.Conflicts.ToArray());
             string description = string.IsNullOrEmpty(mod.Description) ? "(无描述)" : mod.Description.Replace("\r", " ").Replace("\n", " ");
-            if (description.Length > 180) description = description.Substring(0, 180) + "...";
+            if (description.Length > 96) description = description.Substring(0, 96) + "...";
             string info = "ID: " + mod.Id + "   /   " + (enabled ? "已启用" : "未启用") + "\r\n名称: " + mod.Name + "  /  版本: " + mod.Version + "\r\nGame: " + mod.GameVersion + "  /  作者: " + mod.Author + "\r\n依赖: " + deps.Trim() + "\r\n冲突: " + conflicts + "\r\nJars: " + mod.Jars.Count + "  /  Plugin: " + (string.IsNullOrEmpty(mod.ModPlugin) ? "无" : mod.ModPlugin) + "\r\n描述: " + description;
             SetLabel(modDetailLabel, info);
             StringBuilder compat = new StringBuilder();
