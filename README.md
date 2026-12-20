@@ -1,8 +1,8 @@
 # 星核引擎 · StarCore Engine
 
-**版本：0.50.5** ｜ 内部代号 Galaxy Kernel ｜ 面向 Starsector 0.98a-RC8 Windows
+**版本：0.60.0** ｜ 内部代号 Galaxy Kernel ｜ 面向 Starsector 0.98a-RC8 Windows
 
-[![版本](https://img.shields.io/badge/版本-0.50.5-7AA2F7?style=flat-square)](#)
+[![版本](https://img.shields.io/badge/版本-0.60.0-7AA2F7?style=flat-square)](#)
 [![更新进程](https://img.shields.io/badge/更新进程-查看人话版更新日志-2F81F7?style=for-the-badge)](docs/CHANGELOG-HUMAN.md)
 [![下载](https://img.shields.io/badge/下载-最新完整包-2F81F7?style=for-the-badge)](https://github.com/ARFCON/StarCore-Engine/releases/latest)
 [![平台](https://img.shields.io/badge/平台-Windows-6E7681?style=flat-square)](#)
@@ -37,13 +37,14 @@
 
 ## 功能一览
 
-### 1. 总览 / 一键安装与修复
+### 1. 总览 / 一键安装、更新与选择性卸载
 
 - 自动定位游戏目录、Java 28、Live JAR 和 agent。
 - 显示 CPU 拓扑与推荐策略。
-- 新手只需要四步：选游戏目录 → 一键安装/修复 → 启动游戏 → 优先启动。
+- 新手只需要：选游戏目录 → 一键安装（已有旧版用一键更新）→ 启动游戏 → 优先启动。
+- 需要清理时点总览页「一键卸载」，打开选择性卸载对话框，可勾选星核引擎本体、恢复游戏 JAR 原始备份、删除星核生成的 Miko 文件、FR、Hypernova、Mikohime / JDK 28、VramOptimizer；默认保留 saves 与 starcore-data 备份，用户自己的 Miko 文件不会被删除。
 - 启动参数优先级：`Miko_Simple.txt` → `Miko_Lite.txt` → 其他含 `StarfarerLauncher` 的 `Miko_*.txt`；若游戏根目录没有任何 Miko 参数文件，会明确提示先安装 Miko 前置，不会只报 `argfile not found`。
-- 安装前请确认游戏已安装 Miko 前置（存在 `Miko_Simple.txt`）；没有时可在组件页安装 Miko/JDK28，或启动时会收到明确提示。
+- 缺少 Miko 启动参数但存在 `vmparams` 时，安装器会尝试自动生成 `Miko_Simple.txt` / `Miko_Rouge.bat`；也可以在组件页安装 Miko/JDK28。
 - 不要直接运行 `starsector.exe`，否则不会加载 JDK28/Miko、agent 和转换后的 JAR。
 
 ### 2. 烘焙工作台
@@ -94,32 +95,34 @@
 ### 下载
 
 - [GitHub Releases](https://github.com/ARFCON/StarCore-Engine/releases)
-- 最新完整包（推荐）：[StarCore-Engine-v0.50.5-final.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.50.5/StarCore-Engine-v0.50.5-final.zip)
-- 仅 Mod 包：[StarCore-Engine-v0.50.5-mod.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.50.5/StarCore-Engine-v0.50.5-mod.zip)
+- 最新完整包（推荐）：[StarCore-Engine-v0.60.0-final.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.60.0/StarCore-Engine-v0.60.0-final.zip)
+- 仅 Mod 包：[StarCore-Engine-v0.60.0-mod.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.60.0/StarCore-Engine-v0.60.0-mod.zip)
 
 ### 安装步骤
 
 1. 解压完整包到任意目录。
 2. 运行 `GalaxyKernelCore.exe`。
 3. 选择包含 `starsector-core` 的游戏根目录。
-4. 点击「一键安装 / 修复」。
-5. 安装完成后点「启动游戏」或「优先启动」。
+4. 首次使用点「一键安装」；已有旧版本点「一键更新」。
+5. 安装完成后点「启动游戏」或「优先启动（高优先级）」。
+6. 需要清理时点「一键卸载」并勾选要清理的项目。
 
 安装器会完整替换 `mods\galaxy-kernel`、写入 agent、必要时执行 `restore → patch` 更新 live JAR。
 
 ## 首次使用建议
 
 1. 先看「总览」确认游戏目录、Java 28 和 Live JAR 状态。
-2. 点「一键安装 / 修复」。
+2. 点「一键安装」；已有旧版本点「一键更新」。
 3. 想启用/禁用 Mod，进「Mod 管理器」，保存前确认兼容性提示。
 4. 改了显示/音量/按键，先在「游戏配置」生成 diff，再应用；不满意可以在「备份与回滚」恢复。
 5. 想换性能参数，在「高级」里改；记得先关闭游戏。
 
 ## 验证与限制
 
-- 本地离线测试：Java 115 PASS / 0 FAIL；C# 编译 0 错 0 警；UI 全页冒烟 0。
+- 本地离线测试：Java 151 PASS / 0 FAIL（TEST 61）；UI 全页冒烟 0；AGENT_*_SMOKE_OK。
 - 临时游戏副本验证：fresh patch → 覆盖安装（restore→patch）→ restore，恢复哈希一致。
-- 未在真实 AMD 硬件、旧 .NET、受限代理环境做实机验证。
+- 尚未完成 92 个启用 Mod、旧存档、800 规模生涯战斗、4K/截图像素等价与真实硬件性能全量实机回归；未在真实 AMD 硬件、旧 .NET、受限代理环境做实机验证。
+- 内置预置包中的 Mikohime 在 GitHub 上许可为 NOASSERTION（未声明）；公开再分发内置副本前请复核并取得许可，否则只提供外链或本地自用。
 - 未执行真实注册表写入后由游戏读取的端到端验证。
 - 组件二进制文件不自动回滚；VramOptimizer 无公开无头 CLI。
 - 官方启动器对部分 Mod 的自动移除行为只做说明；本工具警告后允许继续。

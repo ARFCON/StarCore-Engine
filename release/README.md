@@ -1,43 +1,26 @@
-# 星核引擎 · StarCore Engine 0.50.5
+# 星核引擎 · StarCore Engine 0.60.0
 
-内部代号 **Galaxy Kernel**。面向 Starsector 0.98a-RC8 Windows 的终端风格可视化性能控制台。
+内部代号 **Galaxy Kernel**。面向 Starsector 0.98a-RC8 Windows 的终端风格可视化性能控制台与优化整合包。
 
 本项目完全免费；GitHub README 提供请作者喝一瓶饮料的方式。
 
-## 安装
+## 安装 / 更新 / 卸载
 
-1. 解压完整包到任意目录。
-2. 运行 `GalaxyKernelCore.exe`，选择包含 `starsector-core` 的游戏根目录。
-3. 点击「一键安装 / 修复」，完成后点「启动游戏」或「优先启动」。
+1. 解压完整包到一个任意目录，运行 `GalaxyKernelCore.exe`。
+2. 在「总览」选择包含 `starsector-core` 的游戏根目录。
+3. 首次使用点击「一键安装」；已有旧版本点击「一键更新」。
+4. 完成后点击「启动游戏」或「优先启动（高优先级）」，也可以运行游戏根目录的 `GalaxyKernelLauncher.exe`。
+5. 需要清理时在总览页点击「一键卸载」，打开选择性卸载对话框，勾选要清理的项目（星核引擎本体、恢复游戏 JAR 原始备份、删除星核生成的 Miko 文件、FR、Hypernova、Mikohime + JDK 28、VramOptimizer）。默认保留 `saves` 与 `starcore-data` 备份，用户自己的 Miko 文件不会被删除。
 
 不要直接运行 `starsector.exe`；它不会加载 JDK28/Miko 参数、agent 和转换后的 live JAR。安装/更新前请关闭游戏与启动器。
 
-## 0.50.5 新控制台（玻璃 UI + 弹性按钮）
+## 0.60.0 主要变化
 
-- 终端风格现代暗色界面（GUI，按钮/表单/鼠标操作，不是命令行终端）
-- 无边框窗口，自绘最小化、全屏、默认、退出按钮；DPI 感知清晰字体；圆角玻璃面板、渐变背景、圆角渐变按钮；按钮悬停发光、按下回弹与点击涟漪；Mod 列表自定义绘制 + 右侧详情面板
-- 总览 / 安装与修复 / 烘焙工作台 / Mod 管理器 / 游戏配置 / 备份与回滚 / 高级
-- 首页只保留：选目录、一键安装/修复、启动、优先启动
-
-## 烘焙与组件
-
-- FR、Hypernova、Miko/JDK28、VramOptimizer 的下载/安装/状态检查
-- 烘焙进度、阶段日志、取消、重试，失败时恢复启动配置与 enabled_mods
-- VramOptimizer 仍是外部交互式 `DDSCreator.exe`；exe 提供启动入口，不宣称无头自动烘焙
-
-## Mod 管理器与预设
-
-- 勾选启用/禁用，保存前检查兼容性；错误/警告确认后可继续
-- 写入前备份 `enabled_mods.json`，按官方规则按名称排序
-- 预设新建/重命名/删除/应用
-- 应用预设恢复：启用列表、性能配置、游戏设置安全快照
-- 兼容性提示：游戏版本、缺失依赖、依赖未启用、冲突、重复 ID
-
-## 游戏配置与备份
-
-- 全部 17 个 `gameplaySettings` 键、显示设置、完整按键 JSON
-- 修改前 diff 预览；应用前备份 Java Preferences；失败自动回滚；可回滚历史备份
-- 备份与回滚页：文件/状态备份、偏好备份、JAR 恢复
+- 总览页新增「一键安装」「一键更新」「一键卸载」；一键卸载为选择性清理，Bake 页不再保留重复卸载入口。
+- 安装/更新更稳：缺少 Miko 启动参数但存在 `vmparams` 时自动生成 `Miko_Simple.txt` / `Miko_Rouge.bat`；启动器被占用时使用 `.new` 暂存并排队替换；重复安装的 JAR 哈希稳定；JDK 28 安装前校验；安装/卸载/烘焙加操作锁；配置写入失败自动回滚。
+- 控制台 UI 重设计并适配高 DPI/4K；组件页专注组件安装/烘焙；Mod 管理器、游戏配置与备份回滚保留。
+- 性能层继续保留 Combat Turbo 0.9.3、SSOptimizer 部分纯 Java 优化、碰撞查询 BVH、Fleet/容器缓存、FastXml/FastMath、normalizeAngle 等。
+- 本次还包含 `LocationEntityMap` 的 `cacheUsed` 优化与清缓存时释放 stale 引用。
 
 ## 默认性能配置
 
@@ -46,18 +29,18 @@ profile=all
 marketDivisor=4
 maxWorkers=24
 minParallelItems=256
-parallelThreads=auto（60% 逻辑核，保留 2 核，上限 24）
-并行粒度=8
+parallelThreads=auto（当前实现按逻辑核数 − 1、上限 24）
 ```
 
-高级页可调整，但默认保持保守档。
+高级页可调整；默认保持保守档。遇到卡顿或异常请恢复默认并关闭总览页的「激进并行（实验）」开关。
 
 ## 验证与限制
 
-- 离线 Java 测试：115 PASS / 0 FAIL；C# 夹具：51 PASS / 0 FAIL。
-- 已在临时游戏副本完成 fresh patch → 覆盖安装（restore→patch）→ restore，恢复哈希一致。
-- 未在真实 AMD 硬件、旧 .NET、受限代理、真实注册表写入后游戏读取环境做端到端验证。
-- 组件二进制文件未自动回滚；VramOptimizer 无公开无头 CLI；旧独立 Combat Turbo 请勿同时启用。
+- 离线 Java 测试：151 PASS / 0 FAIL（TEST 61）；AGENT_*_SMOKE_OK；UI smoke exit=0。
+- 尚未完成 92 个启用 Mod、旧存档、800 规模生涯战斗、4K/截图等价与真实硬件性能全量实机回归；请先备份存档。
+- 组件二进制文件删除后不自动回滚；VramOptimizer 无公开无头 CLI；旧独立 Combat Turbo 请勿同时启用。
+- MixinFR 1.2.5 未合并；FR 0.9.5 与当前 FR 1.0.8/VramOptimizer 存在冲突风险，不建议同时启用；SSOptimizer 未做同装验证。
+- 内置预置包中的 Mikohime 在 GitHub 上的许可为 NOASSERTION（未声明）；公开再分发内置副本前请先复核并取得许可，否则只提供外链或本地自用。
 - 发布包不含游戏本体 JAR、反编译源码或游戏资源；请自备正版游戏。
 
 ## 来源与许可
@@ -70,9 +53,7 @@ parallelThreads=auto（60% 逻辑核，保留 2 核，上限 24）
 
 ## 支持作者
 
-**本项目完全免费！**
-
-下面为请我喝一瓶可乐的方式：
+**本项目完全免费！** 下面为请我喝一瓶可乐的方式：
 
 | 支付宝 | 微信支付 |
 |:---:|:---:|
