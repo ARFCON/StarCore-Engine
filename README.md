@@ -1,8 +1,8 @@
 # 星核引擎 · StarCore Engine
 
-**版本：0.61.2** ｜ 内部代号 Galaxy Kernel ｜ 面向 Starsector 0.98a-RC8 Windows
+**版本：0.61.3** ｜ 内部代号 Galaxy Kernel ｜ 面向 Starsector 0.98a-RC8 Windows
 
-[![版本](https://img.shields.io/badge/版本-0.61.2-7AA2F7?style=flat-square)](#)
+[![版本](https://img.shields.io/badge/版本-0.61.3-7AA2F7?style=flat-square)](#)
 [![更新进程](https://img.shields.io/badge/更新进程-查看人话版更新日志-2F81F7?style=for-the-badge)](docs/CHANGELOG-HUMAN.md)
 [![下载](https://img.shields.io/badge/下载-最新完整包-2F81F7?style=for-the-badge)](https://github.com/ARFCON/StarCore-Engine/releases/latest)
 [![平台](https://img.shields.io/badge/平台-Windows-6E7681?style=flat-square)](#)
@@ -37,6 +37,7 @@
 
 ## 最近更新
 
+- **0.61.3**：修复激进并行（实验）异常崩溃并保留功能（worker/主线程重试失败隔离跳过，写入 `starsector-core/aggressive-errors.log`）；扩展 JDK 28 旧 JVM 参数过滤（`UseXMMForArrayCopy`、`UseVectorStubs`、`UseXMMForArrayCopyStub`、`AlwaysCompileLoopMethods`、`UseCompressedClassPointers`），修复 `Unrecognized VM option 'UseXMMForArrayCopy'`。
 - **0.61.2（补包）**：完整包补回内置组件（FR / Hypernova / Mikohime / VramOptimizer）与内置 JDK 28（`bundled/jdk28.zip`），首次安装可离线完成；修复 0.61.1 完整包漏打 `bundled/` 的问题。为把完整包压到 200MB 以内，内置 JDK 28 去除了 `lib/src.zip` 与多余 CDS 存档（`classes_*.jsa`），保留完整运行时、`java`、`javac` 与默认 `classes.jsa`。
 - **0.61.1**：UI 重排、组件工坊更名、窗口大小记忆、`-noverify` 兼容。
 
@@ -100,8 +101,8 @@
 ### 下载
 
 - [GitHub Releases](https://github.com/ARFCON/StarCore-Engine/releases)
-- 最新完整包（推荐）：[StarCore-Engine-v0.61.2-final.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.2/StarCore-Engine-v0.61.2-final.zip)
-- 仅 Mod 包：[StarCore-Engine-v0.61.2-mod.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.2/StarCore-Engine-v0.61.2-mod.zip)
+- 最新完整包（推荐）：[StarCore-Engine-v0.61.3-final.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.3/StarCore-Engine-v0.61.3-final.zip)
+- 仅 Mod 包：[StarCore-Engine-v0.61.3-mod.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.3/StarCore-Engine-v0.61.3-mod.zip)
 
 ### 安装步骤
 
