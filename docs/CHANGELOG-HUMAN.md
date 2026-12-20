@@ -4,7 +4,7 @@
 
 这里不讲技术黑话，只说每个版本改了什么、对你有什么影响。
 
-## 0.50.6（最新）
+## 0.60（待发布）
 
 - 修复启动器报「argfile not found」：现在会自动找游戏目录，并依次尝试 Miko_Simple/Miko_Lite 等 Miko 参数文件；找不到 Miko 前置时会直接说清楚要先装 Miko，而不是只报 argfile not found。
 

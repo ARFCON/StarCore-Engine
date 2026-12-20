@@ -1,6 +1,6 @@
 > Stale: 2026-12-19 已复核
 
-### 0.50.6 启动器找不到 argfile 的修复（待发布）
+### 0.60 启动器 argfile 修复（待发布，随 0.60 一起发布）
 
 - 修复直接运行完整包根目录/`dist` 的 `GalaxyKernelLauncher.exe` 或游戏缺 Miko 参数时只报 `launcher failed: argfile not found`：启动器现在会自动在自身/上级目录、`galaxy-kernel-game-root.txt`、`Starsector*` 目录定位游戏根，并记录解析出的 root/argfile。
 - 参数文件回退链：`Miko_Simple.txt` → `Miko_Lite.txt` → 含 `StarfarerLauncher` 的 `Miko_*.txt`；缺少 Miko 前置或游戏根无效时给出明确中文提示。
