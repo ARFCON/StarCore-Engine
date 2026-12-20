@@ -37,7 +37,7 @@
 
 ## 最近更新
 
-- **0.61.2（补包）**：完整包补回内置组件（FR / Hypernova / Mikohime / VramOptimizer）与内置 JDK 28（`bundled/jdk28.zip`），首次安装可离线完成；修复 0.61.1 完整包漏打 `bundled/` 的问题。
+- **0.61.2（补包）**：完整包补回内置组件（FR / Hypernova / Mikohime / VramOptimizer）与内置 JDK 28（`bundled/jdk28.zip`），首次安装可离线完成；修复 0.61.1 完整包漏打 `bundled/` 的问题。为把完整包压到 200MB 以内，内置 JDK 28 去除了 `lib/src.zip` 与多余 CDS 存档（`classes_*.jsa`），保留完整运行时、`java`、`javac` 与默认 `classes.jsa`。
 - **0.61.1**：UI 重排、组件工坊更名、窗口大小记忆、`-noverify` 兼容。
 
 ## 功能一览
@@ -105,7 +105,7 @@
 
 ### 安装步骤
 
-1. 解压完整包到任意目录（完整包含内部 `bundled/`：四个组件 zip + 内置 JDK 28；约 224MB）。
+1. 解压完整包到任意目录（完整包含内部 `bundled/`：四个组件 zip + 内置 JDK 28；约 141MB）。
 2. 运行 `GalaxyKernelCore.exe`。
 3. 选择包含 `starsector-core` 的游戏根目录。
 4. 首次使用点「一键安装」；已有旧版本点「一键更新」。
