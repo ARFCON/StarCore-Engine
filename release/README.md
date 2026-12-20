@@ -6,20 +6,26 @@
 
 ## 安装 / 更新 / 卸载
 
-1. 解压完整包到一个任意目录，运行 `GalaxyKernelCore.exe`。
+1. 解压完整包到一个任意目录（完整包含 `bundled/` 目录，请勿单独删除；首次安装可离线使用内置 JDK 28 与组件），运行 `GalaxyKernelCore.exe`。
 2. 在「总览」选择包含 `starsector-core` 的游戏根目录。
 3. 首次使用点击「一键安装」；已有旧版本点击「一键更新」。
 4. 完成后点击「启动游戏」或「优先启动（高优先级）」，也可以运行游戏根目录的 `GalaxyKernelLauncher.exe`。
 5. 需要清理时在总览页点击「一键卸载」，打开选择性卸载对话框，勾选要清理的项目（星核引擎本体、恢复游戏 JAR 原始备份、删除星核生成的 Miko 文件、FR、Hypernova、Mikohime + JDK 28、VramOptimizer）。默认保留 `saves` 与 `starcore-data` 备份，用户自己的 Miko 文件不会被删除。
 
+## 下载
+
+- 完整包（内置 JDK 28 + 四个组件，约 224MB）：[StarCore-Engine-v0.61.2-final.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.2/StarCore-Engine-v0.61.2-final.zip)
+- 仅 Mod 包（不含 Java/组件，约 1.3MB）：[StarCore-Engine-v0.61.2-mod.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.2/StarCore-Engine-v0.61.2-mod.zip)
+
 不要直接运行 `starsector.exe`；它不会加载 JDK28/Miko 参数、agent 和转换后的 live JAR。安装/更新前请关闭游戏与启动器。
 
-## 0.61.2 主要变化（UI 修复 + 启动兼容）
+## 0.61.2 主要变化（补全内置组件与 JDK 28 + UI 修复）
 
-- **0.61.2**：控制台 UI 重排（修复标题/卡片/状态区遮挡与按钮截断）；「烘焙工作台」更名为「组件工坊」，组件状态改为完整多行卡片并移除重复安装按钮；新增窗口大小/最大化记忆；Launcher 启动前自动过滤 JDK28 不支持的 `-noverify` / `-Xverify:none`，安装器生成回退 Miko 参数时同步过滤；高级页提示修正为 `logical-1`。
+- **0.61.2**：完整包补全内置预置组件（FR / Hypernova / Mikohime / VramOptimizer）和内置 **JDK 28**（`bundled/jdk28.zip`，Adoptium `jdk-28+13`）；安装器与组件工坊优先离线解压内置 JDK 28/组件，缺失时才联网下载。完整包约 **224MB**，这是内置 Java 28 与组件后的正常大小。
+- **0.61.1**：控制台 UI 重排（修复标题/卡片/状态区遮挡与按钮截断）；「烘焙工作台」更名为「组件工坊」，组件状态改为完整多行卡片并移除重复安装按钮；新增窗口大小/最大化记忆；Launcher 启动前自动过滤 JDK28 不支持的 `-noverify` / `-Xverify:none`，安装器生成回退 Miko 参数时同步过滤；高级页提示修正为 `logical-1`。
 - 总览页新增「一键安装」「一键更新」「一键卸载」；一键卸载为选择性清理，Bake 页不再保留重复卸载入口。
-- 安装/更新更稳：缺少 Miko 启动参数但存在 `vmparams` 时自动生成 `Miko_Simple.txt` / `Miko_Rouge.bat`；启动器被占用时使用 `.new` 暂存并排队替换；重复安装的 JAR 哈希稳定；JDK 28 安装前校验；安装/卸载/烘焙加操作锁；配置写入失败自动回滚。
-- 控制台 UI 重设计并适配高 DPI/4K；组件页专注组件安装/烘焙；Mod 管理器、游戏配置与备份回滚保留。
+- 安装/更新更稳：缺少 Miko 启动参数但存在 `vmparams` 时自动生成 `Miko_Simple.txt` / `Miko_Rouge.bat`；启动器被占用时使用 `.new` 暂存并排队替换；重复安装的 JAR 哈希稳定；JDK 28 安装前校验；安装/卸载/组件工坊加操作锁；配置写入失败自动回滚。
+- 控制台 UI 重设计并适配高 DPI/4K；组件工坊专注组件安装/校验；Mod 管理器、游戏配置与备份回滚保留。
 - 性能层继续保留 Combat Turbo 0.9.3、SSOptimizer 部分纯 Java 优化、碰撞查询 BVH、Fleet/容器缓存、FastXml/FastMath、normalizeAngle 等。
 - 本次还包含 `LocationEntityMap` 的 `cacheUsed` 优化与清缓存时释放 stale 引用。
 

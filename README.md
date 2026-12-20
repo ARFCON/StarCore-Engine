@@ -35,6 +35,11 @@
 - 弹性按钮：悬停发光、按下缩放下沉、松开回弹、点击涟漪；纯视觉反馈，不带音效。
 - 配色：Tokyo Night 深蓝紫；主色 #7AA2F7，背景 #0E1017。
 
+## 最近更新
+
+- **0.61.2（补包）**：完整包补回内置组件（FR / Hypernova / Mikohime / VramOptimizer）与内置 JDK 28（`bundled/jdk28.zip`），首次安装可离线完成；修复 0.61.1 完整包漏打 `bundled/` 的问题。
+- **0.61.1**：UI 重排、组件工坊更名、窗口大小记忆、`-noverify` 兼容。
+
 ## 功能一览
 
 ### 1. 总览 / 一键安装、更新与选择性卸载
@@ -50,10 +55,10 @@
 ### 2. 组件工坊
 
 - 组件：FR、Hypernova、Miko/JDK28、VramOptimizer；**完整包内置 `bundled/`（四个组件 zip + `jdk28.zip`）**，首次安装可离线使用。
-- 检查最新版本、下载并安装选中组件、刷新状态。
+- 检查最新版本、安装选中组件、刷新状态；运行时显示进度条、阶段日志、取消/重试。
 - 进度条、阶段日志、取消、重试；失败或取消时恢复启动配置和 `enabled_mods.json`。
 - 组件二进制本身不自动回滚；需要时使用组件自带的备份或重新安装。
-- VramOptimizer 的 DDS 烘焙仍通过官方 `DDSCreator.exe` 界面执行，exe 内只提供启动入口。
+- VramOptimizer 的 DDS 转换仍通过官方 `DDSCreator.exe` 界面执行，exe 内只提供启动入口。
 
 ### 3. Mod 管理与预设
 
@@ -100,14 +105,14 @@
 
 ### 安装步骤
 
-1. 解压完整包到任意目录。
+1. 解压完整包到任意目录（完整包含内部 `bundled/`：四个组件 zip + 内置 JDK 28；约 224MB）。
 2. 运行 `GalaxyKernelCore.exe`。
 3. 选择包含 `starsector-core` 的游戏根目录。
 4. 首次使用点「一键安装」；已有旧版本点「一键更新」。
 5. 安装完成后点「启动游戏」或「优先启动（高优先级）」。
 6. 需要清理时点「一键卸载」并勾选要清理的项目。
 
-安装器会完整替换 `mods\galaxy-kernel`、写入 agent、必要时执行 `restore → patch` 更新 live JAR。
+安装器会完整替换 `mods\galaxy-kernel`、写入 agent、必要时执行 `restore → patch` 更新 live JAR；游戏根缺少 Java 时优先解压 `bundled/jdk28.zip` 到 `jdk-28+13`，再继续安装。
 
 ## 首次使用建议
 
@@ -122,7 +127,7 @@
 - 本地离线测试：Java 151 PASS / 0 FAIL（TEST 61）；UI 全页冒烟 0；AGENT_*_SMOKE_OK。
 - 临时游戏副本验证：fresh patch → 覆盖安装（restore→patch）→ restore，恢复哈希一致。
 - 尚未完成 92 个启用 Mod、旧存档、800 规模生涯战斗、4K/截图像素等价与真实硬件性能全量实机回归；未在真实 AMD 硬件、旧 .NET、受限代理环境做实机验证。
-- 内置预置包中的 Mikohime 在 GitHub 上许可为 NOASSERTION（未声明）；公开再分发内置副本前请复核并取得许可，否则只提供外链或本地自用。
+- 内置预置包中的 Mikohime 在 GitHub 上许可为 NOASSERTION（未声明）；公开再分发内置副本前请复核并取得许可，否则只提供外链或本地自用。完整包含 Adoptium OpenJDK 28（`jdk28.zip`，GPLv2 + Classpath Exception，随包保留 `legal/` 与 NOTICE）。
 - 未执行真实注册表写入后由游戏读取的端到端验证。
 - 组件二进制文件不自动回滚；VramOptimizer 无公开无头 CLI。
 - 官方启动器对部分 Mod 的自动移除行为只做说明；本工具警告后允许继续。
