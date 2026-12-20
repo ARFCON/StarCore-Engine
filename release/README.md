@@ -1,4 +1,4 @@
-# 星核引擎 · StarCore Engine 0.61.4
+# 星核引擎 · StarCore Engine 0.61.5
 
 内部代号 **Galaxy Kernel**。面向 Starsector 0.98a-RC8 Windows 的终端风格可视化性能控制台与优化整合包。
 
@@ -14,13 +14,14 @@
 
 ## 下载
 
-- 完整包（内置 JDK 28 + 四个组件，约 141MB）：[StarCore-Engine-v0.61.4-final.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.4/StarCore-Engine-v0.61.4-final.zip)
-- 仅 Mod 包（不含 Java/组件，约 1.3MB）：[StarCore-Engine-v0.61.4-mod.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.4/StarCore-Engine-v0.61.4-mod.zip)
+- 完整包（内置 JDK 28 + 四个组件，约 141MB）：[StarCore-Engine-v0.61.5-final.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.5/StarCore-Engine-v0.61.5-final.zip)
+- 仅 Mod 包（不含 Java/组件，约 1.3MB）：[StarCore-Engine-v0.61.5-mod.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.5/StarCore-Engine-v0.61.5-mod.zip)
 
 不要直接运行 `starsector.exe`；它不会加载 JDK28/Miko 参数、agent 和转换后的 live JAR。安装/更新前请关闭游戏与启动器。
 
-## 0.61.4 主要变化（极端情况保底 + 自动回退 + 防漏更新）
+## 0.61.5 主要变化（极端情况保底 + 自动回退 + 防漏更新）
 
+- **0.61.5**：总览新增「更新软件」按钮——读取 GitHub 最新 Release，对 GitHub 直连与 8 个国内镜像并行 4MB 探测测速（校验 ZIP 响应、9 秒总超时），使用最快源多线程分块下载（最多 6 线程、失败自动切换源、校验大小/SHA256/ZIP 内容），下载后自动解压并由 `Apply-SelfUpdate.ps1` 在旧控制台退出后更新 package/游戏安装（保留用户配置）并重启新版控制台；
 - **0.61.4**：极端情况保底加固——① Launcher 与 Core 共享动态 JVM 参数净化：启动前探测本机 JDK 28 的 `-XX:+PrintFlagsFinal`，自动移除任何不支持的旧/未知 `-XX` 参数（覆盖 `UseXMMForArrayCopy`、`UseVectorStubs`、`ParallelRefProcEnabled`、`AlwaysAtomicAccesses` 及未来删除项），探测失败时回退静态列表；② 控制台启动游戏时先生成净化 argfile 并通过 `--argfile` 传给启动器，优先直接调用 `GalaxyKernelLauncher.exe`（绕过旧 `Miko_Rouge.bat` 直接调 Java），并在发现游戏根目录启动器与包内不一致时自动替换/使用包内新版，覆盖更新不完整或旧文件残留；③ 安装器对三个 exe 做安装后 SHA256 校验，检测旧版 `Miko_Rouge.bat` 并提示；④ 激进并行增加按阶段自动回退（worker/主线程重试失败后该阶段 60 秒内走原版主线程，自动恢复，记录 `aggressive-errors.log`），保留激进并行功能；⑤ 总览状态行读取 GitHub Releases 最新版本（GitHub latest），落后时提示发现新版本；⑥ 激进并行阶段回退、或控制台检测到旧 JVM 参数/旧启动器回退时弹出提醒窗口。
 - **0.61.3**：修复激进并行（实验）在新开档/切换战役时的异常崩溃风险：worker 或主线程重试失败不再穿透到 `CombatMain`，失败项本帧跳过并写入 `starsector-core/aggressive-errors.log`，**保留激进并行功能**；同时扩展 JDK 28 旧 JVM 参数过滤，自动移除 `-XX:+UseXMMForArrayCopy`、`-XX:+UseVectorStubs`、`-XX:+UseXMMForArrayCopyStub`、`-XX:+AlwaysCompileLoopMethods`、`-XX:+UseCompressedClassPointers`，修复 `Unrecognized VM option 'UseXMMForArrayCopy'`。
 - **0.61.2**：完整包补全内置预置组件（FR / Hypernova / Mikohime / VramOptimizer）和内置 **JDK 28**（`bundled/jdk28.zip`，Adoptium `jdk-28+13`）；安装器与组件工坊优先离线解压内置 JDK 28/组件，缺失时才联网下载。完整包约 **141MB**（内置 JDK 28 为减小体积去除了 `lib/src.zip` 与多余 CDS 存档，保留完整运行时、`java`、`javac` 与默认 `classes.jsa`），这是内置 Java 28 与组件后的正常大小。
