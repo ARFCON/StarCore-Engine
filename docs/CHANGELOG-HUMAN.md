@@ -4,7 +4,11 @@
 
 这里不讲技术黑话，只说每个版本改了什么、对你有什么影响。
 
-## 0.50.5（最新）
+## 0.50.6（最新）
+
+- 修复启动器报「argfile not found」：现在会自动找游戏目录，并依次尝试 Miko_Simple/Miko_Lite 等 Miko 参数文件；找不到 Miko 前置时会直接说清楚要先装 Miko，而不是只报 argfile not found。
+
+## 0.50.5
 
 - 修复：没装 PowerShell 7（pwsh）的电脑点一键安装会报「系统找不到指定的文件」；现在优先用 Windows 自带的 Windows PowerShell，脚本/转换器调用也一起改了。
 

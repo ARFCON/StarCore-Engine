@@ -42,7 +42,8 @@
 - 自动定位游戏目录、Java 28、Live JAR 和 agent。
 - 显示 CPU 拓扑与推荐策略。
 - 新手只需要四步：选游戏目录 → 一键安装/修复 → 启动游戏 → 优先启动。
-- 启动优先使用 `Miko_Simple.txt` 参数；找不到时回退官方启动器。
+- 启动参数优先级：`Miko_Simple.txt` → `Miko_Lite.txt` → 其他含 `StarfarerLauncher` 的 `Miko_*.txt`；若游戏根目录没有任何 Miko 参数文件，会明确提示先安装 Miko 前置，不会只报 `argfile not found`。
+- 安装前请确认游戏已安装 Miko 前置（存在 `Miko_Simple.txt`）；没有时可在组件页安装 Miko/JDK28，或启动时会收到明确提示。
 - 不要直接运行 `starsector.exe`，否则不会加载 JDK28/Miko、agent 和转换后的 JAR。
 
 ### 2. 烘焙工作台

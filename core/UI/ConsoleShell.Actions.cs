@@ -60,6 +60,7 @@ namespace GalaxyKernelCore.UI
             try
             {
                 if (!File.Exists(paths.JavaExe)) { log.Error("Java 28 尚未安装，请先点一键安装/修复"); return; }
+                if (!HasMikoArgFile(paths.GameRoot)) { log.Error("未找到 Miko 启动参数（Miko_Simple.txt / Miko_Lite.txt）；请先安装 Miko 前置，或检查游戏目录: " + paths.GameRoot); return; }
                 string bat = Path.Combine(paths.GameRoot, "Miko_Rouge.bat");
                 if (File.Exists(bat)) { Process.Start(new ProcessStartInfo { FileName = bat, WorkingDirectory = paths.GameRoot, UseShellExecute = true }); log.Info("已启动 Miko_Rouge.bat"); return; }
                 string launcher = Path.Combine(paths.GameRoot, "GalaxyKernelLauncher.exe");
@@ -75,12 +76,27 @@ namespace GalaxyKernelCore.UI
             try
             {
                 if (!File.Exists(paths.JavaExe)) { log.Error("Java 28 尚未安装，请先点一键安装/修复"); return; }
+                if (!HasMikoArgFile(paths.GameRoot)) { log.Error("未找到 Miko 启动参数（Miko_Simple.txt / Miko_Lite.txt）；请先安装 Miko 前置，或检查游戏目录: " + paths.GameRoot); return; }
                 string launcher = Path.Combine(paths.GameRoot, "GalaxyKernelLauncher.exe");
                 if (!File.Exists(launcher)) { log.Error("启动器缺失: " + launcher); return; }
                 Process.Start(new ProcessStartInfo { FileName = launcher, Arguments = "--game-root \"" + paths.GameRoot + "\" --priority high", WorkingDirectory = paths.GameRoot, UseShellExecute = true });
                 log.Info("已优先启动 GalaxyKernelLauncher（high priority）");
             }
             catch (Exception error) { log.Error("优先启动失败: " + error.Message); }
+        }
+
+        private static bool HasMikoArgFile(string gameRoot)
+        {
+            if (File.Exists(Path.Combine(gameRoot, "Miko_Simple.txt")) || File.Exists(Path.Combine(gameRoot, "Miko_Lite.txt"))) return true;
+            try
+            {
+                foreach (string file in Directory.GetFiles(gameRoot, "Miko_*.txt"))
+                {
+                    try { if (File.ReadAllText(file).Contains("StarfarerLauncher")) return true; } catch { }
+                }
+            }
+            catch { }
+            return false;
         }
 
         private void ChooseGameRoot()

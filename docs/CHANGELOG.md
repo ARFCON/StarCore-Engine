@@ -1,5 +1,12 @@
 > Stale: 2026-12-19 已复核
 
+### 0.50.6 启动器找不到 argfile 的修复（待发布）
+
+- 修复直接运行完整包根目录/`dist` 的 `GalaxyKernelLauncher.exe` 或游戏缺 Miko 参数时只报 `launcher failed: argfile not found`：启动器现在会自动在自身/上级目录、`galaxy-kernel-game-root.txt`、`Starsector*` 目录定位游戏根，并记录解析出的 root/argfile。
+- 参数文件回退链：`Miko_Simple.txt` → `Miko_Lite.txt` → 含 `StarfarerLauncher` 的 `Miko_*.txt`；缺少 Miko 前置或游戏根无效时给出明确中文提示。
+- 控制台启动/优先启动前检查 Miko 参数；安装器在缺少 Miko 参数时输出 `WARN_MIKO_ARGFILE_MISSING`；完整包根目录不再放启动器（只留控制台），启动器仅由安装器放到游戏根。
+- 待验证后构建发布。
+
 ### 0.50.5 找不到 pwsh 的安装修复（已发布）
 
 - 发布产物：完整包 `StarCore-Engine-v0.50.5-final.zip` SHA256 `0632AB73297D79D6E4B35373633141C8AD9ACA8C632737C4CC1FB846CC06EA27`；仅 Mod 包 SHA256 `988FD4D3668815D0F7643C43FDE74CAB507E3D430DE45474F263E24C08415792`。

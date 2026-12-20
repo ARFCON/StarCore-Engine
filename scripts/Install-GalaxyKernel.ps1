@@ -100,6 +100,8 @@ Get-ChildItem -LiteralPath $GameRoot -File -Filter '*.txt' | ForEach-Object {
     }
 }
 $launchFiles = @($launchFiles | Select-Object -Unique)
+$mikoArgFiles = @($launchFiles | Where-Object { (Split-Path -Leaf $_) -like 'Miko_*.txt' })
+if ($mikoArgFiles.Count -eq 0) { Write-Info 'WARN_MIKO_ARGFILE_MISSING no Miko_Simple.txt/Miko_Lite.txt; install Miko prerequisite before launching' }
 foreach ($launch in $launchFiles) { Add-AgentLine $launch }
 if (-not $NoEnable) {
     $enabledPath = Join-Path $mods 'enabled_mods.json'

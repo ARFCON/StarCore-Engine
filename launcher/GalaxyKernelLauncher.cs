@@ -26,6 +26,7 @@ internal static class GalaxyKernelLauncher
         public bool Silent;
         public bool Probe;
         public string Priority;
+        public bool GameRootExplicit;
     }
 
     private struct StartupInfo
@@ -62,6 +63,7 @@ internal static class GalaxyKernelLauncher
         {
             Options options = ParseOptions(args);
             ConfigureLog(options.GameRoot);
+            Log("root=" + options.GameRoot + " argfile=" + options.ArgFile);
             Selection selection = CpuSelector.Select();
             if (selection.IsAmd)
                 Log(string.Format("selected cpu={0} group={1} load={2:F3} AMD unified physical={3} logical={4}", selection.CpuIndex, selection.Group, selection.Load, selection.PhysicalCores, selection.LogicalCores));
@@ -89,17 +91,70 @@ internal static class GalaxyKernelLauncher
             string arg = args[index];
             if (arg == "--silent") options.Silent = true;
             else if (arg == "--probe") options.Probe = true;
-            else if (arg == "--game-root") options.GameRoot = Next(args, ref index);
+            else if (arg == "--game-root") { options.GameRoot = Next(args, ref index); options.GameRootExplicit = true; }
             else if (arg == "--java") options.Java = Next(args, ref index);
             else if (arg == "--argfile") options.ArgFile = Next(args, ref index);
             else if (arg == "--cwd") options.Cwd = Next(args, ref index);
             else if (arg == "--priority") options.Priority = Next(args, ref index);
         }
         options.GameRoot = Path.GetFullPath(CleanPath(options.GameRoot));
+        if (!options.GameRootExplicit) options.GameRoot = LocateGameRoot(options.GameRoot);
         if (options.Java == null) options.Java = Path.Combine(options.GameRoot, "jdk-28+13", "bin", options.Silent ? "javaw.exe" : "java.exe");
-        if (options.ArgFile == null) options.ArgFile = Path.Combine(options.GameRoot, "Miko_Simple.txt");
+        if (options.ArgFile == null) options.ArgFile = FindArgFile(options.GameRoot);
         if (options.Cwd == null) options.Cwd = Path.Combine(options.GameRoot, "starsector-core");
         return options;
+    }
+
+    private static string LocateGameRoot(string startDir)
+    {
+        List<string> candidates = new List<string>();
+        string start = Path.GetFullPath(startDir);
+        DirectoryInfo current = new DirectoryInfo(start);
+        for (int level = 0; current != null && level < 6; level++)
+        {
+            string saved = Path.Combine(current.FullName, "galaxy-kernel-game-root.txt");
+            if (File.Exists(saved))
+            {
+                try { string root = File.ReadAllText(saved).Trim().Trim('"'); if (root.Length > 0) candidates.Add(root); } catch { }
+            }
+            candidates.Add(current.FullName);
+            if (level < 4)
+            {
+                candidates.Add(Path.Combine(current.FullName, "Starsector"));
+                candidates.Add(Path.Combine(current.FullName, "starsector"));
+                try { foreach (string directory in Directory.GetDirectories(current.FullName, "Starsector*")) candidates.Add(directory); } catch { }
+            }
+            current = current.Parent;
+        }
+        candidates.Add(Path.GetFullPath(Path.Combine(start, "..", "Starsector")));
+        string fallback = null;
+        foreach (string candidate in candidates)
+        {
+            if (string.IsNullOrEmpty(candidate)) continue;
+            string full;
+            try { full = Path.GetFullPath(candidate); } catch { continue; }
+            if (!File.Exists(Path.Combine(full, "starsector-core", "starfarer_obf.jar"))) continue;
+            if (File.Exists(FindArgFile(full))) return full;
+            if (fallback == null) fallback = full;
+        }
+        return fallback ?? start;
+    }
+
+    private static string FindArgFile(string gameRoot)
+    {
+        string simple = Path.Combine(gameRoot, "Miko_Simple.txt");
+        if (File.Exists(simple)) return simple;
+        string lite = Path.Combine(gameRoot, "Miko_Lite.txt");
+        if (File.Exists(lite)) return lite;
+        try
+        {
+            foreach (string file in Directory.GetFiles(gameRoot, "Miko_*.txt"))
+            {
+                try { if (File.ReadAllText(file).IndexOf("StarfarerLauncher", StringComparison.Ordinal) >= 0) return file; } catch { }
+            }
+        }
+        catch { }
+        return simple;
     }
 
     private static string CleanPath(string value)
@@ -137,8 +192,9 @@ internal static class GalaxyKernelLauncher
 
     private static int Launch(Options options, Selection selection)
     {
-        if (!File.Exists(options.Java)) throw new FileNotFoundException("java not found", options.Java);
-        if (!File.Exists(options.ArgFile)) throw new FileNotFoundException("argfile not found", options.ArgFile);
+        if (!File.Exists(Path.Combine(options.GameRoot, "starsector-core", "starfarer_obf.jar"))) throw new DirectoryNotFoundException("game root not found: " + options.GameRoot + " (run GalaxyKernelCore.exe, choose Starsector root, or launch from game root)");
+        if (!File.Exists(options.Java)) throw new FileNotFoundException("java not found: " + options.Java, options.Java);
+        if (!File.Exists(options.ArgFile)) throw new FileNotFoundException("argfile not found: " + options.ArgFile + " (install Miko prerequisite or check --game-root)", options.ArgFile);
         if (!Directory.Exists(options.Cwd)) throw new DirectoryNotFoundException(options.Cwd);
         string jcmd = Path.Combine(Path.GetDirectoryName(options.Java), "jcmd.exe");
         ProcessInformation process = StartSuspended(options.Java, "@\"" + options.ArgFile + "\"", options.Cwd);
