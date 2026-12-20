@@ -37,7 +37,7 @@
 
 ## 最近更新
 
-- **0.61.4**：极端情况保底——动态探测本机 JDK 28 支持的 JVM 参数并净化旧/未知选项（`UseXMMForArrayCopy`/`UseVectorStubs`/`ParallelRefProcEnabled` 等）；控制台启动先生成净化 argfile、直接调用并自动修复旧版 Launcher（绕过旧 Miko_Rouge.bat）；安装器对 exe 做 SHA256 校验并提示旧 bat；激进并行按阶段自动回退主线程 60 秒并自动恢复，保留功能。
+- **0.61.4**：极端情况保底——动态探测本机 JDK 28 支持的 JVM 参数并净化旧/未知选项（`UseXMMForArrayCopy`/`UseVectorStubs`/`ParallelRefProcEnabled` 等）；控制台启动先生成净化 argfile、直接调用并自动修复旧版 Launcher（绕过旧 Miko_Rouge.bat）；安装器对 exe 做 SHA256 校验并提示旧 bat；激进并行按阶段自动回退主线程 60 秒并自动恢复，保留功能；总览状态行读取 GitHub 最新版本，落后时提示发现新版本；回退时弹窗提醒。
 - **0.61.3**：修复激进并行（实验）异常崩溃并保留功能（worker/主线程重试失败隔离跳过，写入 `starsector-core/aggressive-errors.log`）；扩展 JDK 28 旧 JVM 参数过滤（`UseXMMForArrayCopy`、`UseVectorStubs`、`UseXMMForArrayCopyStub`、`AlwaysCompileLoopMethods`、`UseCompressedClassPointers`），修复 `Unrecognized VM option 'UseXMMForArrayCopy'`。
 - **0.61.2（补包）**：完整包补回内置组件（FR / Hypernova / Mikohime / VramOptimizer）与内置 JDK 28（`bundled/jdk28.zip`），首次安装可离线完成；修复 0.61.1 完整包漏打 `bundled/` 的问题。为把完整包压到 200MB 以内，内置 JDK 28 去除了 `lib/src.zip` 与多余 CDS 存档（`classes_*.jsa`），保留完整运行时、`java`、`javac` 与默认 `classes.jsa`。
 - **0.61.1**：UI 重排、组件工坊更名、窗口大小记忆、`-noverify` 兼容。
