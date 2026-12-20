@@ -1,4 +1,4 @@
-# 星核引擎 · StarCore Engine 0.60.0
+# 星核引擎 · StarCore Engine 0.61.0
 
 内部代号 **Galaxy Kernel**。面向 Starsector 0.98a-RC8 Windows 的终端风格可视化性能控制台与优化整合包。
 
@@ -14,7 +14,7 @@
 
 不要直接运行 `starsector.exe`；它不会加载 JDK28/Miko 参数、agent 和转换后的 live JAR。安装/更新前请关闭游戏与启动器。
 
-## 0.60.0 主要变化
+## 0.61.0 主要变化（含 0.60 系列改进）
 
 - 总览页新增「一键安装」「一键更新」「一键卸载」；一键卸载为选择性清理，Bake 页不再保留重复卸载入口。
 - 安装/更新更稳：缺少 Miko 启动参数但存在 `vmparams` 时自动生成 `Miko_Simple.txt` / `Miko_Rouge.bat`；启动器被占用时使用 `.new` 暂存并排队替换；重复安装的 JAR 哈希稳定；JDK 28 安装前校验；安装/卸载/烘焙加操作锁；配置写入失败自动回滚。
