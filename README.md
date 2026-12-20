@@ -1,8 +1,8 @@
 # 星核引擎 · StarCore Engine
 
-**版本：0.61.0** ｜ 内部代号 Galaxy Kernel ｜ 面向 Starsector 0.98a-RC8 Windows
+**版本：0.61.1** ｜ 内部代号 Galaxy Kernel ｜ 面向 Starsector 0.98a-RC8 Windows
 
-[![版本](https://img.shields.io/badge/版本-0.61.0-7AA2F7?style=flat-square)](#)
+[![版本](https://img.shields.io/badge/版本-0.61.1-7AA2F7?style=flat-square)](#)
 [![更新进程](https://img.shields.io/badge/更新进程-查看人话版更新日志-2F81F7?style=for-the-badge)](docs/CHANGELOG-HUMAN.md)
 [![下载](https://img.shields.io/badge/下载-最新完整包-2F81F7?style=for-the-badge)](https://github.com/ARFCON/StarCore-Engine/releases/latest)
 [![平台](https://img.shields.io/badge/平台-Windows-6E7681?style=flat-square)](#)
@@ -47,7 +47,7 @@
 - 缺少 Miko 启动参数但存在 `vmparams` 时，安装器会尝试自动生成 `Miko_Simple.txt` / `Miko_Rouge.bat`；也可以在组件页安装 Miko/JDK28。
 - 不要直接运行 `starsector.exe`，否则不会加载 JDK28/Miko、agent 和转换后的 JAR。
 
-### 2. 烘焙工作台
+### 2. 组件工坊
 
 - 组件：FR、Hypernova、Miko/JDK28、VramOptimizer。
 - 检查最新版本、下载并安装选中组件、刷新状态。
@@ -95,8 +95,8 @@
 ### 下载
 
 - [GitHub Releases](https://github.com/ARFCON/StarCore-Engine/releases)
-- 最新完整包（推荐）：[StarCore-Engine-v0.61.0-final.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.0/StarCore-Engine-v0.61.0-final.zip)
-- 仅 Mod 包：[StarCore-Engine-v0.61.0-mod.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.0/StarCore-Engine-v0.61.0-mod.zip)
+- 最新完整包（推荐）：[StarCore-Engine-v0.61.1-final.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.1/StarCore-Engine-v0.61.1-final.zip)
+- 仅 Mod 包：[StarCore-Engine-v0.61.1-mod.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.1/StarCore-Engine-v0.61.1-mod.zip)
 
 ### 安装步骤
 
