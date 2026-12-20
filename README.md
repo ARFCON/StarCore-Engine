@@ -1,8 +1,8 @@
 # 星核引擎 · StarCore Engine
 
-**版本：0.61.1** ｜ 内部代号 Galaxy Kernel ｜ 面向 Starsector 0.98a-RC8 Windows
+**版本：0.61.2** ｜ 内部代号 Galaxy Kernel ｜ 面向 Starsector 0.98a-RC8 Windows
 
-[![版本](https://img.shields.io/badge/版本-0.61.1-7AA2F7?style=flat-square)](#)
+[![版本](https://img.shields.io/badge/版本-0.61.2-7AA2F7?style=flat-square)](#)
 [![更新进程](https://img.shields.io/badge/更新进程-查看人话版更新日志-2F81F7?style=for-the-badge)](docs/CHANGELOG-HUMAN.md)
 [![下载](https://img.shields.io/badge/下载-最新完整包-2F81F7?style=for-the-badge)](https://github.com/ARFCON/StarCore-Engine/releases/latest)
 [![平台](https://img.shields.io/badge/平台-Windows-6E7681?style=flat-square)](#)
@@ -49,7 +49,7 @@
 
 ### 2. 组件工坊
 
-- 组件：FR、Hypernova、Miko/JDK28、VramOptimizer。
+- 组件：FR、Hypernova、Miko/JDK28、VramOptimizer；**完整包内置 `bundled/`（四个组件 zip + `jdk28.zip`）**，首次安装可离线使用。
 - 检查最新版本、下载并安装选中组件、刷新状态。
 - 进度条、阶段日志、取消、重试；失败或取消时恢复启动配置和 `enabled_mods.json`。
 - 组件二进制本身不自动回滚；需要时使用组件自带的备份或重新安装。
@@ -95,8 +95,8 @@
 ### 下载
 
 - [GitHub Releases](https://github.com/ARFCON/StarCore-Engine/releases)
-- 最新完整包（推荐）：[StarCore-Engine-v0.61.1-final.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.1/StarCore-Engine-v0.61.1-final.zip)
-- 仅 Mod 包：[StarCore-Engine-v0.61.1-mod.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.1/StarCore-Engine-v0.61.1-mod.zip)
+- 最新完整包（推荐）：[StarCore-Engine-v0.61.2-final.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.2/StarCore-Engine-v0.61.2-final.zip)
+- 仅 Mod 包：[StarCore-Engine-v0.61.2-mod.zip](https://github.com/ARFCON/StarCore-Engine/releases/download/v0.61.2/StarCore-Engine-v0.61.2-mod.zip)
 
 ### 安装步骤
 

@@ -11,3 +11,4 @@ mod/galaxy-kernel/agent/
 .idea/
 .DS_Store
 Thumbs.db
+release/*.zip
