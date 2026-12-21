@@ -10,6 +10,10 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.WeakHashMap;
+import perf.galaxy.campaign.AggressiveFleetBatch;
+import perf.galaxy.campaign.AggressiveMarketBatch;
+import perf.galaxy.campaign.AggressiveEntityBatch;
+import perf.galaxy.batch.FrameBatch;
 
 /** Replaces the normal-path full star-system scan with a 60-slot due scheduler. */
 public final class StarSystemSchedule {
@@ -32,19 +36,25 @@ public final class StarSystemSchedule {
             BaseLocation current = engine.getCurrentLocation();
             State state = state(engine);
             clearPrevious(state, current, systems);
-            List<BaseLocation> due = new ArrayList<BaseLocation>();
+            List<BaseLocation> due = state.due;
+            due.clear();
             int start = startIndex(frame);
             for (int index = start; index < systems.size(); index += PERIOD) {
                 BaseLocation location = systems.get(index);
-                if (location == current) {
-                    continue;
-                }
+                if (location == current) continue;
                 location.setActiveThisFrame(true);
                 due.add(location);
-                invoke(advanceEvenIfPausedMethod, location, frameTime * PERIOD, newArg);
-                if (!engine.isPaused()) {
-                    invoke(advanceMethod, location, frameTime * PERIOD, null);
-                }
+            }
+            for (BaseLocation location : due) invoke(advanceEvenIfPausedMethod, location, frameTime * PERIOD, newArg);
+            boolean unpaused = !engine.isPaused();
+            if (unpaused) AggressiveFleetBatch.preAdvanceDue(due, frameTime * PERIOD);
+            if (unpaused) AggressiveMarketBatch.preAdvanceDueLocationsAuto(due, frameTime * PERIOD);
+            if (unpaused) AggressiveEntityBatch.preAdvanceDueLocations(due, frameTime * PERIOD);
+            if (unpaused) FrameBatch.commitDueLocations();
+            try {
+                if (unpaused) for (BaseLocation location : due) invoke(advanceMethod, location, frameTime * PERIOD, null);
+            } finally {
+                if (unpaused) { AggressiveFleetBatch.finishDue(); AggressiveMarketBatch.finishDueAuto(); AggressiveEntityBatch.finishDueLocations(); }
             }
             state.due = due;
             state.current = current instanceof StarSystem ? current : null;

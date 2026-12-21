@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.ArrayDeque;
 import java.util.Iterator;
 import java.util.List;
 
@@ -18,6 +19,7 @@ import java.util.List;
  */
 public final class CollisionGridBvh {
     private static final int QUERY_COLLECTION_INITIAL_CAPACITY = 16;
+    private static final ThreadLocal<ArrayDeque<QueryScratch>> QUERY_SCRATCH = ThreadLocal.withInitial(ArrayDeque::new);
     private static final ThreadLocal<int[]> TRAVERSAL_STACK = new ThreadLocal<>();
     private static volatile CollisionGridPrimaryStack primaryTraversalStack;
     private static final ClassValue<Boolean> USES_OBJECT_EQUALITY_AND_HASH = new ClassValue<>() {
@@ -180,8 +182,7 @@ public final class CollisionGridBvh {
             }
 
             if (remainingList == null) {
-                remainingList = new ArrayList<>(1);
-                remainingList.add(new int[]{rMinX, rMinY, rMaxX, rMaxY});
+                remainingList = java.util.Collections.singletonList(new int[]{rMinX, rMinY, rMaxX, rMaxY});
             }
             final List<int[]> entryRects = entry.toRectList();
             final List<int[]> hit = CollisionGridBvhBuild.intersectRects(entryRects, remainingList);
@@ -224,16 +225,21 @@ public final class CollisionGridBvh {
 
         if (!built) buildIfNeeded();
 
-        final ArrayList<Object> ordered = new ArrayList<>(QUERY_COLLECTION_INITIAL_CAPACITY);
-        HashSet<Object> seen = tree == null ? null : traverse(qMinX, qMinY, qMaxX, qMaxY, ordered);
-        final int totalEntries = entries.size();
-        if (builtEntryCount < totalEntries) {
-            for (int i = builtEntryCount; i < totalEntries; i++) {
-                seen = collectIfVisible(entries.get(i), qMinX, qMinY, qMaxX, qMaxY, seen, ordered);
+        final QueryScratch scratch = acquireScratch();
+        try {
+            final ArrayList<Object> ordered = scratch.ordered;
+            final HashSet<Object> seen = scratch.seen;
+            if (tree != null) traverse(qMinX, qMinY, qMaxX, qMaxY, ordered, seen);
+            final int totalEntries = entries.size();
+            if (builtEntryCount < totalEntries) {
+                for (int i = builtEntryCount; i < totalEntries; i++) {
+                    collectIfVisible(entries.get(i), qMinX, qMinY, qMaxX, qMaxY, seen, ordered);
+                }
             }
+            return new CollisionGridSnapshotIterator(ordered.toArray(), ordered.size());
+        } finally {
+            releaseScratch(scratch);
         }
-
-        return new CollisionGridSnapshotIterator(ordered.toArray(), ordered.size());
     }
 
     private synchronized void buildIfNeeded() {
@@ -306,12 +312,12 @@ public final class CollisionGridBvh {
         }
     }
 
-    private HashSet<Object> traverse(final int qMinX,
-                                               final int qMinY,
-                                               final int qMaxX,
-                                               final int qMaxY,
-                                               final ArrayList<Object> ordered) {
-        HashSet<Object> seen = null;
+    private void traverse(final int qMinX,
+                                final int qMinY,
+                                final int qMaxX,
+                                final int qMaxY,
+                                final ArrayList<Object> ordered,
+                                final HashSet<Object> seen) {
         final CollisionGridBvhBuild.Tree t = tree;
         final Thread current = Thread.currentThread();
         CollisionGridPrimaryStack primary = primaryTraversalStack;
@@ -346,7 +352,7 @@ public final class CollisionGridBvh {
                     final int start = t.nEntryStart[node];
                     final int end = start + t.nEntryCount[node];
                     for (int i = start; i < end; i++) {
-                        seen = collectIfVisible(builtEntries[t.entryOrder[i]], qMinX, qMinY, qMaxX, qMaxY, seen, ordered);
+                        collectIfVisible(builtEntries[t.entryOrder[i]], qMinX, qMinY, qMaxX, qMaxY, seen, ordered);
                     }
                     continue;
                 }
@@ -357,7 +363,6 @@ public final class CollisionGridBvh {
                 stack[sp++] = t.nLeft[node];
                 stack[sp++] = t.nRight[node];
             }
-            return seen;
         } finally {
             if (usePrimary) {
                 primary.stack = stack;
@@ -417,20 +422,24 @@ public final class CollisionGridBvh {
 
     private static List<int[]> subtractSingleRect(final int minX, final int minY, final int maxX, final int maxY,
                                                   final int ix0, final int iy0, final int ix1, final int iy1) {
-        final ArrayList<int[]> out = new ArrayList<>(4);
+        ArrayList<int[]> out = null;
         if (minX < ix0) {
+            out = new ArrayList<>(2);
             out.add(new int[]{minX, minY, ix0 - 1, maxY});
         }
         if (ix1 < maxX) {
+            if (out == null) out = new ArrayList<>(2);
             out.add(new int[]{ix1 + 1, minY, maxX, maxY});
         }
         if (minY < iy0) {
+            if (out == null) out = new ArrayList<>(2);
             out.add(new int[]{ix0, minY, ix1, iy0 - 1});
         }
         if (iy1 < maxY) {
+            if (out == null) out = new ArrayList<>(2);
             out.add(new int[]{ix0, iy1 + 1, ix1, maxY});
         }
-        return out;
+        return out == null ? java.util.Collections.emptyList() : out;
     }
 
     private static final class Entry {
@@ -489,4 +498,24 @@ public final class CollisionGridBvh {
             return list;
         }
     }
+    private static final class QueryScratch {
+        final ArrayList<Object> ordered = new ArrayList<>(QUERY_COLLECTION_INITIAL_CAPACITY);
+        final HashSet<Object> seen = new HashSet<>();
+    }
+
+    private static QueryScratch acquireScratch() {
+        ArrayDeque<QueryScratch> pool = QUERY_SCRATCH.get();
+        QueryScratch scratch = pool.pollLast();
+        if (scratch == null) scratch = new QueryScratch();
+        scratch.ordered.clear();
+        scratch.seen.clear();
+        return scratch;
+    }
+
+    private static void releaseScratch(final QueryScratch scratch) {
+        scratch.ordered.clear();
+        scratch.seen.clear();
+        QUERY_SCRATCH.get().addLast(scratch);
+    }
+
 }

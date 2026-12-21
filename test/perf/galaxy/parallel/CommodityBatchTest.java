@@ -15,15 +15,15 @@ public final class CommodityBatchTest {
 
     public static void register(TestRunner runner) {
         runner.run("commodity batch: serial fallback", CommodityBatchTest::serialFallback);
-        runner.run("commodity batch: JFR-driven parallel threshold", CommodityBatchTest::parallelThreshold);
+        runner.run("commodity batch: always-eligible parallel (no 256 threshold)", CommodityBatchTest::parallelThreshold);
         runner.run("commodity batch: empty market batch", CommodityBatchTest::emptyMarketBatch);
     }
 
     private static void parallelThreshold() {
-        check(!CommodityBatch.shouldParallelize(100), "100-item markets should stay serial after JFR finding");
-        check(!CommodityBatch.shouldParallelize(128), "128-item markets should stay serial at 0.26 threshold");
-        check(CommodityBatch.shouldParallelize(256), "256-item markets should be parallel-eligible");
-        check(CommodityBatch.shouldParallelize(512), "512-item markets should be parallel-eligible");
+        check(!CommodityBatch.shouldParallelize(0), "empty market has nothing to parallelize");
+        check(CommodityBatch.shouldParallelize(1), "1-item market must not be blocked by a minimum threshold");
+        check(CommodityBatch.shouldParallelize(2), "2-item market must be parallel-eligible");
+        check(CommodityBatch.shouldParallelize(256), "256-item market must be parallel-eligible");
     }
 
     private static void emptyMarketBatch() {
@@ -91,7 +91,7 @@ public final class CommodityBatchTest {
     }
 
     private static final class CountingStat extends MutableStatWithTempMods {
-        private int calls;
+        private volatile int calls;
 
         CountingStat() {
             super(0.0f);

@@ -3,7 +3,9 @@ package perf.galaxy.test;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import perf.galaxy.combat.CollisionGridBvh;
+import perf.galaxy.parallel.PerfRuntime;
 
 public final class CollisionGridBvhTest {
     private CollisionGridBvhTest() {
@@ -13,6 +15,7 @@ public final class CollisionGridBvhTest {
         runner.run("collision: BVH query and removal", CollisionGridBvhTest::queryAndRemove);
         runner.run("collision: BVH duplicate/ghost entries", CollisionGridBvhTest::duplicates);
         runner.run("collision: BVH out-of-range query", CollisionGridBvhTest::outOfRange);
+        runner.run("collision: BVH concurrent read-only queries", CollisionGridBvhTest::concurrentQueries);
     }
 
     private static void queryAndRemove() {
@@ -40,6 +43,23 @@ public final class CollisionGridBvhTest {
         CollisionGridBvh bvh = new CollisionGridBvh(0, 0, 4, 4, 100f);
         bvh.addObject(new Object(), 5000f, 5000f, 10f, 10f);
         check(!bvh.getCheckIterator(0f, 0f, 10f, 10f).hasNext(), "out-of-range query must be empty");
+    }
+
+    private static void concurrentQueries() {
+        final CollisionGridBvh bvh = new CollisionGridBvh(0, 0, 32, 32, 100f);
+        for (int i = 0; i < 200; i++) {
+            float x = 100f + (i % 20) * 120f;
+            float y = 100f + (i / 20) * 120f;
+            bvh.addObject("o" + i, x, y, 10f, 10f);
+        }
+        final Set<Object> expected = toSet(bvh.getCheckIterator(350f, 350f, 80f, 80f));
+        final int workers = 64;
+        final AtomicInteger failures = new AtomicInteger();
+        PerfRuntime.forEach(workers, 1, 1, index -> {
+            Set<Object> actual = toSet(bvh.getCheckIterator(350f, 350f, 80f, 80f));
+            if (!actual.equals(expected)) failures.incrementAndGet();
+        });
+        check(failures.get() == 0, "concurrent BVH queries must match serial result");
     }
 
     private static Set<Object> toSet(Iterator<Object> iterator) {

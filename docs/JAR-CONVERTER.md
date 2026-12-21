@@ -28,7 +28,7 @@ pwsh -NoProfile -File scripts\Convert-GalaxyKernel.ps1 -Action patch -Profile ag
 pwsh -NoProfile -File scripts\Convert-GalaxyKernel.ps1 -Action restore -GameRoot <游戏根>
 
 # 也可直接指定 JAR 或使用 converter jar
-java -jar dist\galaxy-converter.jar check --jar D:\path\starfarer_obf.jar
+java -jar dist\galaxy-converter.jar check --jar <path>\starfarer_obf.jar
 ```
 
 - 包装脚本会优先寻找游戏目录中的 JDK/JRE，再找 `JAVA_HOME` / PATH；找不到 Java 时明确报错。

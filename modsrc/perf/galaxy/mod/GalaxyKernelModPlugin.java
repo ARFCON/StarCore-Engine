@@ -113,10 +113,11 @@ public final class GalaxyKernelModPlugin extends BaseModPlugin {
         }
         int logical = Runtime.getRuntime().availableProcessors();
         int override = Integer.getInteger("starsector.galaxy.parallelThreads", 0);
+        int maxWorkers = Integer.getInteger("starsector.galaxy.maxWorkers", 24);
         if (override > 0) {
-            return Math.max(1, Math.min(8, override));
+            return Math.max(1, Math.min(Math.max(1, maxWorkers), override));
         }
-        return Math.max(1, Math.min(8, logical - 2));
+        return Math.max(1, Math.min(Math.max(1, maxWorkers), logical - 1));
     }
 
     private static void writeStatus(String status) {

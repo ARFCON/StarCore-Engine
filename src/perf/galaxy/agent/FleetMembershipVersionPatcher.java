@@ -27,9 +27,7 @@ public final class FleetMembershipVersionPatcher {
             "setFleetMemberAtIndex(Lcom/fs/starfarer/campaign/fleet/FleetMember;I)V",
             "swapMembers(Lcom/fs/starfarer/campaign/fleet/FleetMember;Lcom/fs/starfarer/campaign/fleet/FleetMember;)V",
             "clear()V", "clear(Z)V",
-            "sort()V", "sort(Lcom/fs/starfarer/api/combat/ShipAPI$HullSize;)V",
-            "sortToMatchOrder(Ljava/util/List;)V",
-            "syncIfNeeded()V", "readResolve()Ljava/lang/Object;",
+            "readResolve()Ljava/lang/Object;",
             "clone()Lcom/fs/starfarer/campaign/fleet/FleetData;", "clone()Ljava/lang/Object;"));
 
     private FleetMembershipVersionPatcher() {

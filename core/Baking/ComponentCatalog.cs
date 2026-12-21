@@ -201,8 +201,8 @@ namespace GalaxyKernelCore.Baking
         {
             ComponentSpec spec = new ComponentSpec();
             spec.Id = VramOptimizerId;
-            spec.DisplayName = "VramOptimizer（烘焙 mod / DDS 贴图优化）";
-            spec.Description = "外部交互式 DDS 烘焙工具 + 运行时 mod；安装 zip 到 mods\\VramOptimizer。";
+            spec.DisplayName = "VramOptimizer（DDS 贴图优化组件）";
+            spec.Description = "外部交互式 DDS 工具 + 运行时 mod；安装 zip 到 mods\\VramOptimizer。";
             spec.Kind = ComponentKind.Tool;
             spec.GithubRepo = "DeCEll-1/VramOptimizer";
             spec.AssetMatch = "win-x64-sc.zip";

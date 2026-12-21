@@ -58,12 +58,13 @@ public final class CollisionGridBvhBuild {
     }
 
     public static List<int[]> intersectRects(final List<int[]> a, final List<int[]> b) {
-        final List<int[]> result = new ArrayList<>();
+        List<int[]> result = null;
         for (final int[] ra : a) {
             for (final int[] rb : b) {
                 if (!rectsIntersect(ra, rb)) {
                     continue;
                 }
+                if (result == null) result = new ArrayList<>();
                 result.add(new int[]{
                         Math.max(ra[0], rb[0]),
                         Math.max(ra[1], rb[1]),
@@ -71,10 +72,19 @@ public final class CollisionGridBvhBuild {
                         Math.min(ra[3], rb[3])});
             }
         }
-        return result;
+        return result == null ? java.util.Collections.emptyList() : result;
     }
 
     public static List<int[]> subtractRects(final List<int[]> a, final List<int[]> b) {
+        if (b.size() == 1) {
+            // fastSingleCutter: avoid the initial copy list for the common one-cutter case.
+            final int[] cutter = b.get(0);
+            final List<int[]> out = new ArrayList<>(a.size());
+            for (final int[] rect : a) {
+                subtractOne(new int[]{rect[0], rect[1], rect[2], rect[3]}, cutter, out);
+            }
+            return out;
+        }
         List<int[]> remaining = new ArrayList<>(a.size());
         for (final int[] rect : a) {
             remaining.add(new int[]{rect[0], rect[1], rect[2], rect[3]});

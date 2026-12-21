@@ -25,7 +25,7 @@ public final class FleetCountsCacheSupport {
 
     private static final long SIGNATURE_SEED = 0x9E3779B97F4A7C15L;
     private static final Map<CampaignFleet, State> STATES =
-            Collections.synchronizedMap(new WeakHashMap<CampaignFleet, State>());
+            new WeakHashMap<CampaignFleet, State>();
     private static final ThreadLocal<CampaignFleet> CAPTURE_FLEET = new ThreadLocal<CampaignFleet>();
 
     private FleetCountsCacheSupport() {
@@ -50,10 +50,11 @@ public final class FleetCountsCacheSupport {
         }
         final FleetData data = fleet.getFleetData();
         if (data == null) {
+            FleetCacheMetrics.countsCall(false);
             invalidateState(fleet);
             return false;
         }
-        final List<? extends FleetMemberAPI> members = data.getMembers();
+        final List<? extends FleetMemberAPI> members = data.getMembersNoSync();
         final int version = data instanceof FleetMembershipVersionBridge bridge
                 ? bridge.ssoptimizer$getMembershipVersion() : -1;
         final int count = members.size();
@@ -91,6 +92,7 @@ public final class FleetCountsCacheSupport {
                     fleet.setSensorProfile(profile);
                 }
                 fleet.setSensorStrength(strength);
+                FleetCacheMetrics.countsCall(true);
                 return true;
             }
             state.preLargest = fleet.getLargestShipSize();
@@ -101,6 +103,7 @@ public final class FleetCountsCacheSupport {
             state.signatureUnavailable = unavailable;
             state.valid = false;
             CAPTURE_FLEET.set(fleet);
+            FleetCacheMetrics.countsCall(false);
             return false;
         }
     }
@@ -144,6 +147,7 @@ public final class FleetCountsCacheSupport {
                     && state.lastVersion >= 0
                     && fleet.getLargestShipSize() == state.preLargest) {
                 state.valid = true;
+                FleetCacheMetrics.countsCompleted();
             }
         }
     }
@@ -160,6 +164,7 @@ public final class FleetCountsCacheSupport {
     }
 
     private static void invalidateState(final CampaignFleet fleet) {
+        FleetCacheMetrics.countsInvalidated();
         synchronized (STATES) {
             STATES.remove(fleet);
         }

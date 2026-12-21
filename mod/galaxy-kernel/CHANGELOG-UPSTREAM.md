@@ -1,5 +1,8 @@
 # Changelog
 
+> Stale: 2026-12-21 已归档复核 ｜ 上游原始文档（Starsector Combat Turbo v0.9.3，随 MIT 合并保留，未改写正文）｜ 单一源入口：[INDEX.md](../../INDEX.md)
+> 单一源入口：[INDEX.md](../../INDEX.md)
+
 ## 0.9.3
 
 - **中文直白命名与一键安装/卸载向导**：

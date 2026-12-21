@@ -11,6 +11,7 @@ namespace GalaxyKernelCore
         public string JavaHome;
         public string JavaExe;
         public string Installer;
+        public string DetectionSource;
 
         public static PathOptions Detect(string[] args)
         {
@@ -21,14 +22,31 @@ namespace GalaxyKernelCore
             string detected = FindGameRoot(exeDir);
             string savedFile = Path.Combine(exeDir, "galaxy-kernel-game-root.txt");
             string saved = File.Exists(savedFile) ? File.ReadAllText(savedFile).Trim() : null;
-            if (argGame != null) options.GameRoot = argGame;
-            else if (saved != null && File.Exists(Path.Combine(saved, "starsector-core", "starfarer_obf.jar"))) options.GameRoot = saved;
-            else options.GameRoot = detected;
+            if (argGame != null) { options.GameRoot = argGame; options.DetectionSource = "命令行 --game-root"; }
+            else if (saved != null && GameRootLocator.IsGameRoot(saved)) { options.GameRoot = saved; options.DetectionSource = "已保存的游戏目录"; }
+            else
+            {
+                GameRootCandidate hit = GameRootLocator.Detect(exeDir);
+                if (hit != null) { options.GameRoot = hit.Root; options.DetectionSource = hit.Source; }
+                else { options.GameRoot = detected; options.DetectionSource = "默认路径回退（未自动识别到）"; }
+            }
             options.PackageRoot = argPackage != null ? argPackage : FindPackageRoot(exeDir, options.GameRoot);
             options.JavaHome = Path.Combine(options.GameRoot, "jdk-28+13");
             options.JavaExe = Path.Combine(options.JavaHome, "bin", "java.exe");
             options.Installer = Path.Combine(options.PackageRoot, "scripts", "Install-GalaxyKernel.ps1");
             return options;
+        }
+
+        public void ApplyGameRoot(string root, string source)
+        {
+            GameRoot = root; DetectionSource = source;
+            JavaHome = Path.Combine(root, "jdk-28+13");
+            JavaExe = Path.Combine(JavaHome, "bin", "java.exe");
+        }
+
+        public static GameRootCandidate AutoDetect()
+        {
+            return GameRootLocator.Detect(Path.GetDirectoryName(Application.ExecutablePath));
         }
 
         public static void SaveGameRoot(string root)
@@ -48,12 +66,12 @@ namespace GalaxyKernelCore
 
         private static string FindGameRoot(string exeDir)
         {
-            if (File.Exists(Path.Combine(exeDir, "starsector-core", "starfarer_obf.jar"))) return exeDir;
+            if (GameRootLocator.IsGameRoot(exeDir)) return exeDir;
             string baseDir = Path.GetFullPath(exeDir);
             for (int level = 0; level < 5; level++)
             {
                 string candidate = Path.Combine(baseDir, "Starsector");
-                if (File.Exists(Path.Combine(candidate, "starsector-core", "starfarer_obf.jar"))) return candidate;
+                if (GameRootLocator.IsGameRoot(candidate)) return candidate;
                 DirectoryInfo parent = Directory.GetParent(baseDir);
                 if (parent == null) break;
                 baseDir = parent.FullName;
@@ -65,6 +83,8 @@ namespace GalaxyKernelCore
         private static string FindPackageRoot(string exeDir, string gameRoot)
         {
             if (File.Exists(Path.Combine(exeDir, "scripts", "Install-GalaxyKernel.ps1"))) return exeDir;
+            string parent = Path.GetFullPath(Path.Combine(exeDir, ".."));
+            if (File.Exists(Path.Combine(parent, "config", "engine-version.txt")) || File.Exists(Path.Combine(parent, "scripts", "Install-GalaxyKernel.ps1"))) return parent;
             string sibling = Path.GetFullPath(Path.Combine(exeDir, "..", "galaxy-kernel"));
             if (File.Exists(Path.Combine(sibling, "scripts", "Install-GalaxyKernel.ps1"))) return sibling;
             string gameSibling = Path.GetFullPath(Path.Combine(gameRoot, "..", "galaxy-kernel"));

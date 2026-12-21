@@ -52,6 +52,12 @@ public final class CommodityOnMarketPatcher {
         if (!(afterModify instanceof JumpInsnNode) || afterModify.getOpcode() != Opcodes.GOTO) {
             return null;
         }
+        AbstractInsnNode initialPut = nextReal(patterns.get(0)[4]);
+        if (!(initialPut instanceof FieldInsnNode) || initialPut.getOpcode() != Opcodes.PUTFIELD
+                || !HAS_E_MOD.equals(((FieldInsnNode) initialPut).name)) {
+            return null;
+        }
+        replaceInitialContains(method, patterns.get(0));
         AbstractInsnNode putfield = nextReal(patterns.get(3)[4]);
         if (!(putfield instanceof FieldInsnNode) || putfield.getOpcode() != Opcodes.PUTFIELD
                 || !HAS_E_MOD.equals(((FieldInsnNode) putfield).name)) {
@@ -145,6 +151,17 @@ public final class CommodityOnMarketPatcher {
             return null;
         }
         return pattern;
+    }
+
+    private static void replaceInitialContains(MethodNode method, AbstractInsnNode[] pattern) {
+        InsnList replacement = new InsnList();
+        replacement.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        replacement.add(new FieldInsnNode(Opcodes.GETFIELD, OWNER, "available",
+                "Lcom/fs/starfarer/api/combat/MutableStatWithTempMods;"));
+        replacement.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "hasEMod",
+                "(Lcom/fs/starfarer/api/combat/MutableStatWithTempMods;)Z", false));
+        method.instructions.insertBefore(pattern[0], replacement);
+        for (AbstractInsnNode insn : pattern) method.instructions.remove(insn);
     }
 
     private static void replaceWithCachedFlag(MethodNode method, AbstractInsnNode[] pattern) {

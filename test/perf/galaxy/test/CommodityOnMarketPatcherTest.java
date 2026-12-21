@@ -37,11 +37,15 @@ public final class CommodityOnMarketPatcherTest {
         int containsCalls = 0;
         int putFlags = 0;
         int gotos = 0;
+        int hasEModCalls = 0;
         for (AbstractInsnNode insn : method.instructions.toArray()) {
             if (insn instanceof MethodInsnNode) {
                 MethodInsnNode call = (MethodInsnNode) insn;
                 if ("java/util/HashMap".equals(call.owner) && "containsKey".equals(call.name)) {
                     containsCalls++;
+                }
+                if ("perf/galaxy/parallel/CommodityBatch".equals(call.owner) && "hasEMod".equals(call.name)) {
+                    hasEModCalls++;
                 }
             }
             if (insn instanceof FieldInsnNode) {
@@ -55,7 +59,8 @@ public final class CommodityOnMarketPatcherTest {
                 gotos++;
             }
         }
-        check(containsCalls == 1, "expected one initial containsKey, got " + containsCalls);
+        check(containsCalls == 0, "expected no HashMap.containsKey left, got " + containsCalls);
+        check(hasEModCalls == 1, "expected one hasEMod fast-path call, got " + hasEModCalls);
         check(putFlags == 3, "expected three perfHasEMod writes, got " + putFlags);
         check(gotos == 0, "expected eMod goto removed, got " + gotos);
         checkFlatModLookups(node);

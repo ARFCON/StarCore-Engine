@@ -35,6 +35,20 @@ namespace GalaxyKernelCore.Game
 
         public bool HasAction(string actionId) { return actions.ContainsKey(actionId); }
 
+        public List<string> ActionIds() { return new List<string>(actions.Keys); }
+
+        public string GetActionFlag(string actionId)
+        {
+            object value; if (!actions.TryGetValue(actionId, out value)) return string.Empty;
+            Dictionary<string, object> map = value as Dictionary<string, object>; object flag;
+            return map != null && map.TryGetValue("f", out flag) && flag != null ? Convert.ToString(flag) : string.Empty;
+        }
+
+        public void SetActionCode(string actionId, string code)
+        {
+            SetAction(actionId, code, GetActionFlag(actionId));
+        }
+
         public void SetAction(string actionId, string c, string f)
         {
             Dictionary<string, object> value = new Dictionary<string, object>();

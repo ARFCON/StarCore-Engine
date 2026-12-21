@@ -12,20 +12,90 @@ namespace GalaxyKernelCore.UI
     {
         private void InstallAction() { RunInstall(); }
 
-        private void RunInstall()
+        private void InstallOrUpdateAction()
         {
-            RunBackground("安装/修复", delegate
+            if (busy) { log.Warn("已有任务正在执行: 一键安装 / 更新"); return; }
+            RunBackground("一键安装 / 更新", delegate
             {
-                if (!File.Exists(paths.JavaExe))
+                if (!EngineVersion.NeedsInstallOrUpdate(paths))
                 {
-                    log.Info("Java 28 缺失，开始下载并安装 Adoptium JDK 28...");
-                    ComponentManager.EnsureJdk28(paths);
+                    log.Info("已安装且为最新（" + EngineVersion.Packaged(paths) + "），跳过重复安装；需要强制修复请到「安装与修复」页");
+                    return;
                 }
-                RunInstaller();
+                ExecuteInstall();
             });
         }
 
+        private void RunInstall()
+        {
+            RunInstall("安装/修复");
+        }
+
+        private void RunInstall(string operation)
+        {
+            RunBackground(operation, delegate { ExecuteInstall(); });
+        }
+
+        private void ExecuteInstall()
+        {
+            ValidateInstallPrerequisites();
+            ApplyCpuPlanBeforeInstall();
+            string archiveUsed = null;
+            BundledArchiveService.EnsureExtractedForInstall(paths, delegate(string message) { log.Info(message); }, out archiveUsed);
+            if (!File.Exists(paths.JavaExe))
+            {
+                log.Info("Java 28 缺失，开始下载并安装 Adoptium JDK 28...");
+                ComponentManager.EnsureJdk28(paths);
+            }
+            RunInstaller();
+            if (!HasMikoArgFile(paths.GameRoot))
+            {
+                log.Warn("安装器返回成功，但未找到 Miko 启动参数（Miko_Simple.txt / Miko_Lite.txt），当前无法启动游戏");
+                throw new InvalidOperationException("安装文件已写入，但缺少 Miko 启动参数；请先安装 Miko 前置（Miko_Simple.txt）或检查游戏根目录后再启动");
+            }
+            if (archiveUsed != null)
+            {
+                if (BundledArchiveService.IsFullyInstalled(paths))
+                {
+                    string deleteError;
+                    if (!BundledArchiveService.DeleteArchive(paths, archiveUsed, delegate(string message) { log.Info(message); }, out deleteError)) log.Warn(deleteError);
+                }
+                else log.Info("组件尚未全部安装，保留组件压缩包: " + archiveUsed);
+            }
+            RefreshBundleDetection();
+            RefreshUplinkReport();
+        }
+
+        private void ApplyCpuPlanBeforeInstall()
+        {
+            try
+            {
+                CpuAutoTunePlan plan = CpuAutoTune.Detect();
+                PerformanceValues values = GameConfig.ReadPerformance(paths);
+                if (values.MaxWorkers == plan.RecommendedMaxWorkers && values.ParallelThreads == plan.ParallelThreads) return;
+                values.MaxWorkers = plan.RecommendedMaxWorkers; values.ParallelThreads = plan.ParallelThreads;
+                GameConfig.WritePerformance(paths, values);
+                log.Info("CPU 自动识别并写入配置: " + plan.Summary);
+            }
+            catch (Exception error) { log.Warn("CPU 自动识别失败（继续安装）: " + error.Message); }
+        }
+
+        private void ValidateInstallPrerequisites()
+        {
+            if (!Directory.Exists(paths.GameRoot) || !File.Exists(Path.Combine(paths.GameRoot, "starsector-core", "starfarer_obf.jar")))
+                throw new InvalidOperationException("游戏目录无效：缺少 starsector-core\\starfarer_obf.jar");
+            if (!File.Exists(paths.Installer)) throw new FileNotFoundException("安装器缺失", paths.Installer);
+            if (!Directory.Exists(Path.Combine(paths.GameRoot, "mods"))) throw new DirectoryNotFoundException("mods 目录缺失: " + Path.Combine(paths.GameRoot, "mods"));
+            if (!File.Exists(Path.Combine(paths.GameRoot, "mods", "enabled_mods.json"))) throw new FileNotFoundException("enabled_mods.json 缺失；请先启动一次游戏生成，或检查 mods 目录", Path.Combine(paths.GameRoot, "mods", "enabled_mods.json"));
+            if (!HasMikoArgFile(paths.GameRoot) && !File.Exists(Path.Combine(paths.GameRoot, "vmparams"))) throw new InvalidOperationException("未找到 Miko 启动参数（Miko_Simple.txt / Miko_Lite.txt），且游戏根目录缺少 vmparams，无法自动生成 Miko_Simple.txt");
+        }
+
         private void RunInstaller()
+        {
+            using (OperationLock.Acquire(paths.GameRoot)) { RunInstallerCore(); }
+        }
+
+        private void RunInstallerCore()
         {
             if (!File.Exists(paths.Installer)) throw new FileNotFoundException("安装器缺失", paths.Installer);
             ProcessStartInfo info = new ProcessStartInfo(PowerShellLocator.Resolve(), "-NoProfile -ExecutionPolicy Bypass -File \"" + paths.Installer + "\" -GameRoot \"" + paths.GameRoot + "\"");
@@ -50,40 +120,18 @@ namespace GalaxyKernelCore.UI
             {
                 log.Info("游戏核心: " + (File.Exists(Path.Combine(paths.GameRoot, "starsector-core", "starfarer_obf.jar")) ? "OK" : "缺失"));
                 log.Info("Java 28: " + (File.Exists(paths.JavaExe) ? "OK" : "缺失"));
+                log.Info("Miko 启动参数: " + (HasMikoArgFile(paths.GameRoot) ? "OK" : "缺失（有 vmparams 时可自动生成）"));
+                log.Info("mods/enabled_mods: " + (File.Exists(Path.Combine(paths.GameRoot, "mods", "enabled_mods.json")) ? "OK" : "缺失"));
                 log.Info("安装器: " + (File.Exists(paths.Installer) ? "OK" : "缺失"));
+                log.Info("Live JAR state: " + (File.Exists(Path.Combine(paths.GameRoot, "starsector-core", "starfarer_obf.jar.galaxy-kernel.state")) ? "OK" : "未转换"));
+                log.Info("包版本: " + EngineVersion.Packaged(paths) + " / 已安装: " + (EngineVersion.Installed(paths) ?? "未安装/旧版"));
                 log.Info("包目录: " + paths.PackageRoot);
             });
         }
 
-        private void LaunchAction()
-        {
-            try
-            {
-                if (!File.Exists(paths.JavaExe)) { log.Error("Java 28 尚未安装，请先点一键安装/修复"); return; }
-                if (!HasMikoArgFile(paths.GameRoot)) { log.Error("未找到 Miko 启动参数（Miko_Simple.txt / Miko_Lite.txt）；请先安装 Miko 前置，或检查游戏目录: " + paths.GameRoot); return; }
-                string bat = Path.Combine(paths.GameRoot, "Miko_Rouge.bat");
-                if (File.Exists(bat)) { Process.Start(new ProcessStartInfo { FileName = bat, WorkingDirectory = paths.GameRoot, UseShellExecute = true }); log.Info("已启动 Miko_Rouge.bat"); return; }
-                string launcher = Path.Combine(paths.GameRoot, "GalaxyKernelLauncher.exe");
-                if (!File.Exists(launcher)) { log.Error("启动器缺失: " + launcher); return; }
-                Process.Start(new ProcessStartInfo { FileName = launcher, Arguments = "--game-root \"" + paths.GameRoot + "\"", WorkingDirectory = paths.GameRoot, UseShellExecute = true });
-                log.Info("已启动 GalaxyKernelLauncher");
-            }
-            catch (Exception error) { log.Error("启动失败: " + error.Message); }
-        }
+        private void LaunchAction() { StartGame(false); }
 
-        private void PriorityLaunchAction()
-        {
-            try
-            {
-                if (!File.Exists(paths.JavaExe)) { log.Error("Java 28 尚未安装，请先点一键安装/修复"); return; }
-                if (!HasMikoArgFile(paths.GameRoot)) { log.Error("未找到 Miko 启动参数（Miko_Simple.txt / Miko_Lite.txt）；请先安装 Miko 前置，或检查游戏目录: " + paths.GameRoot); return; }
-                string launcher = Path.Combine(paths.GameRoot, "GalaxyKernelLauncher.exe");
-                if (!File.Exists(launcher)) { log.Error("启动器缺失: " + launcher); return; }
-                Process.Start(new ProcessStartInfo { FileName = launcher, Arguments = "--game-root \"" + paths.GameRoot + "\" --priority high", WorkingDirectory = paths.GameRoot, UseShellExecute = true });
-                log.Info("已优先启动 GalaxyKernelLauncher（high priority）");
-            }
-            catch (Exception error) { log.Error("优先启动失败: " + error.Message); }
-        }
+        private void PriorityLaunchAction() { StartGame(true); }
 
         private static bool HasMikoArgFile(string gameRoot)
         {
@@ -101,23 +149,44 @@ namespace GalaxyKernelCore.UI
 
         private void ChooseGameRoot()
         {
-            using (FolderBrowserDialog dialog = new FolderBrowserDialog())
+            string selected = ConsoleFolderDialog.Show(this, Directory.Exists(paths.GameRoot) ? paths.GameRoot : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "选择远行星号根目录（包含 starsector-core）");
+            if (string.IsNullOrEmpty(selected)) return;
+            if (!GameRootLocator.IsGameRoot(selected)) { log.Error("该目录不包含 starsector-core/starfarer_obf.jar"); ConsoleDialog.Show(this, "目录无效", "所选目录不包含 starsector-core\\starfarer_obf.jar，请选择远行星号游戏根目录。", DialogTone.Warning); return; }
+            paths.ApplyGameRoot(selected, "手动选择");
+            try { PathOptions.SaveGameRoot(selected); } catch (Exception saveError) { log.Warn("保存游戏目录指针失败（本次仍可使用）: " + saveError.Message); }
+            RefreshStatus(); log.Info("已选择游戏目录: " + selected + "（手动选择）");
+        }
+
+        private void AutoDetectGameRoot()
+        {
+            RunBackground("自动识别游戏目录", delegate
             {
-                dialog.Description = "选择 Starsector 根目录（包含 starsector-core）";
-                dialog.SelectedPath = paths.GameRoot;
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                if (!File.Exists(Path.Combine(dialog.SelectedPath, "starsector-core", "starfarer_obf.jar"))) { log.Error("该目录不包含 starsector-core/starfarer_obf.jar"); return; }
-                paths = PathOptions.Detect(new string[] { "--game-root", dialog.SelectedPath, "--package-root", paths.PackageRoot });
-                PathOptions.SaveGameRoot(dialog.SelectedPath);
-                RefreshStatus(); log.Info("已选择游戏目录: " + dialog.SelectedPath);
-            }
+                GameRootCandidate hit = PathOptions.AutoDetect();
+                if (hit == null)
+                {
+                    log.Warn("未自动识别到远行星号目录（已检查程序相邻目录、Steam 库、常见路径与磁盘顶层目录）");
+                    try { BeginInvoke((Action)delegate { ConsoleDialog.Show(this, "未找到远行星号目录", "未自动识别到包含 starsector-core\\starfarer_obf.jar 的目录。\n\n请点击「选择游戏目录」手动指定游戏根目录。", DialogTone.Warning); }); } catch { }
+                    return;
+                }
+                try
+                {
+                    BeginInvoke((Action)delegate
+                    {
+                        paths.ApplyGameRoot(hit.Root, hit.Source);
+                        try { PathOptions.SaveGameRoot(hit.Root); } catch { }
+                        log.Info("已自动识别游戏目录: " + hit.Root + "（" + hit.Source + "）");
+                        RefreshStatus();
+                    });
+                }
+                catch { }
+            });
         }
 
         private void RefreshComponents()
         {
             try
             {
-                string text = "FR: " + Show(ComponentManager.InstalledFr(paths)) + "\r\nHypernova: " + Show(ComponentManager.InstalledHypernova(paths)) + "\r\nMiko/JDK: " + Show(ComponentManager.InstalledMiko(paths)) + "\r\nVramOptimizer: " + Show(ComponentManager.InstalledVram(paths)) + "\r\n\r\nVramOptimizer 入口: 交互式 DDSCreator.exe（外部 GUI，无公开无头 CLI）";
+                string text = "FR: " + Show(ComponentManager.InstalledFr(paths)) + "\r\nHypernova: " + Show(ComponentManager.InstalledHypernova(paths)) + "\r\nMiko/JDK: " + Show(ComponentManager.InstalledMiko(paths)) + "\r\nVramOptimizer: " + Show(ComponentManager.InstalledVram(paths)) + "（DDS 转换入口：外部交互式 DDSCreator.exe）";
                 SetLabel(bakeLabel, text);
             }
             catch (Exception error) { SetLabel(bakeLabel, "读取组件状态失败: " + error.Message); }
@@ -130,11 +199,11 @@ namespace GalaxyKernelCore.UI
             try
             {
                 string exe = Path.Combine(paths.GameRoot, "mods", "VramOptimizer", "bin", "DDSCreator.exe");
-                if (!File.Exists(exe)) { log.Error("未找到 VramOptimizer: " + exe + "（请先安装 VramOptimizer 组件）"); return; }
+                if (!File.Exists(exe)) { log.Error("未找到 VramOptimizer: " + exe + "（请先在组件工坊安装 VramOptimizer）"); return; }
                 Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe), UseShellExecute = false });
-                log.Info("已打开 VramOptimizer 烘焙工具（外部 GUI）");
+                log.Info("已打开 VramOptimizer 组件工具（外部 GUI）");
             }
-            catch (Exception error) { log.Error("打开烘焙工具失败: " + error.Message); }
+            catch (Exception error) { log.Error("打开组件工具失败: " + error.Message); }
         }
 
         private void SetLabel(Label label, string text)

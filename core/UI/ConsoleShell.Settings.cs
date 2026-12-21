@@ -5,6 +5,7 @@ using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 using GalaxyKernelCore.Infrastructure;
+using GalaxyKernelShared;
 
 namespace GalaxyKernelCore.UI
 {
@@ -12,13 +13,20 @@ namespace GalaxyKernelCore.UI
     {
         private NumericUpDown maxWorkersBox; private TextBox parallelThreadsBox; private NumericUpDown minParallelBox; private NumericUpDown marketDivisorBox;
         private CheckBox batchBox; private CheckBox marketBox; private CheckBox starBox; private CheckBox eventBox;
-        private NumericUpDown fpsBox; private CheckBox vsyncBox; private NumericUpDown minMemoryBox; private NumericUpDown maxMemoryBox;
-        private CheckBox frBox; private CheckBox hypernovaBox; private CheckBox mikoBox; private CheckBox vramBox; private CheckBox autoLatestBox; private ComboBox qualityBox;
+        private NumericUpDown fpsBox; private CheckBox vsyncBox; private NumericUpDown minMemoryBox; private NumericUpDown maxMemoryBox; private NumericUpDown refreshRateBox;
+        private Label minMemoryLabel; private Label maxMemoryLabel; private Label memoryAdviceLabel; private ConsoleButton memoryUnitButton;
+        private int memoryUnitIndex; private decimal memoryMinMb = 10240; private decimal memoryMaxMb = 10240;
+        private static readonly string[] MemoryUnitNames = { "G", "MB", "KB" };
+        private static readonly decimal[] MemoryUnitMbPer = { 1024M, 1M, 0.0009765625M };
+        private CheckBox frBox; private CheckBox hypernovaBox; private CheckBox mikoBox; private CheckBox vramBox; private CheckBox autoLatestBox; private ConsoleSelect qualityBox;
         private bool uiLoaded;
 
         private void BuildAdvancedControls(Panel page)
         {
-            int y = 88; AddTitle(page, "性能配置（写入单一源 config/galaxy-kernel.properties）", ref y);
+            SystemInfoSnapshot sysInfo = SystemInfoService.Detect();
+            Label sysLabel = new Label(); sysLabel.Text = "硬件与兼容性（只读，不改系统/驱动/注册表）\r\n" + sysInfo.Summary; sysLabel.Font = ConsoleTheme.MonoSmall; sysLabel.ForeColor = sysInfo.State == "正常" ? ConsoleTheme.Success : ConsoleTheme.Warning; sysLabel.BackColor = Color.Transparent; sysLabel.AutoSize = true; sysLabel.MaximumSize = new Size(920, 0); sysLabel.Location = new Point(24, 104); page.Controls.Add(sysLabel);
+            page.Resize += delegate { sysLabel.MaximumSize = new Size(Math.Max(400, page.ClientSize.Width - 80), 0); };
+            int y = 166; AddTitle(page, "性能配置（写入单一源 config/galaxy-kernel.properties）", ref y);
             maxWorkersBox = AddNumber(page, "最大工作线程数 maxWorkers", 24, 4, 64, ref y);
             parallelThreadsBox = AddText(page, "并行线程 parallelThreads（auto 或数字）", "auto", ref y);
             minParallelBox = AddNumber(page, "最小并行商品数 minParallelItems", 256, 2, 100000, ref y);
@@ -27,36 +35,55 @@ namespace GalaxyKernelCore.UI
             marketBox = AddCheck(page, "marketCommodityParallel（Market 商品循环并行）", ref y);
             starBox = AddCheck(page, "starSystemSchedule（星系 60 槽调度）", ref y);
             eventBox = AddCheck(page, "marketEventCache（eMod 缓存）", ref y);
-            AddAction(page, "应用性能配置并修复", 24, y, ApplyPerformance).Width = 220; y += 48;
+            AddAction(page, "应用性能配置并修复", 24, y, ApplyPerformance).Width = 220; y += 44;
+            AddAction(page, "自动识别 CPU 核心并应用", 24, y, ApplyCpuAutoTune).Width = 220; y += 48;
             AddTitle(page, "屏幕与内存（需要重启游戏）", ref y);
-            fpsBox = AddNumber(page, "帧率上限 FPS", 360, 30, 1000, ref y);
+            fpsBox = AddNumber(page, "游戏帧率上限 FPS", 360, 30, 1000, ref y);
             vsyncBox = AddCheck(page, "垂直同步 vsync", ref y);
-            AddAction(page, "应用屏幕配置", 24, y, ApplyScreen).Width = 180; y += 44;
-            minMemoryBox = AddNumber(page, "最小堆 MB", 10240, 1024, 65536, ref y);
-            maxMemoryBox = AddNumber(page, "最大堆 MB", 10240, 1024, 65536, ref y);
-            AddAction(page, "应用内存分配", 24, y, ApplyMemory).Width = 180; y += 44;
-            AddHint(page, 24, y, "默认档", "默认保持原档：profile=all / marketDivisor=4 / maxWorkers=24 / minParallelItems=256 / auto 60% 逻辑核；修改性能参数并运行安装器后需要重启游戏。");
+            AddAction(page, "应用屏幕配置", 24, y, ApplyScreen).Width = 180; y += 46;
+            memoryAdviceLabel = new Label(); memoryAdviceLabel.Font = ConsoleTheme.BodyBold; memoryAdviceLabel.ForeColor = ConsoleTheme.Warning; memoryAdviceLabel.BackColor = Color.Transparent; memoryAdviceLabel.Location = new Point(24, y); memoryAdviceLabel.AutoSize = true; page.Controls.Add(memoryAdviceLabel); y += 32;
+            minMemoryBox = AddNumberWithLabel(page, "最小堆", out minMemoryLabel, 0, ref y);
+            maxMemoryBox = AddNumberWithLabel(page, "最大堆", out maxMemoryLabel, 0, ref y);
+            memoryUnitButton = new ConsoleButton(); memoryUnitButton.Text = "G"; memoryUnitButton.CornerRadius = 17; memoryUnitButton.Size = new Size(36, 36); memoryUnitButton.Location = new Point(maxMemoryBox.Right + 22, maxMemoryBox.Top - 6); memoryUnitButton.Font = ConsoleTheme.BodyBold; memoryUnitButton.Primary = true; memoryUnitButton.Click += delegate { CycleMemoryUnit(); }; page.Controls.Add(memoryUnitButton);
+            AddAction(page, "应用内存分配", 24, y, ApplyMemory).Width = 180;
+            AddAction(page, "采用推荐内存并应用", 214, y, AdoptRecommendedMemory).Width = 220; y += 44;
+            AddHint(page, 24, y, "内存提示", "内存默认以 G 显示；点右侧圆形单位键在 G → MB → KB 间切换。推荐值按系统内存与可用内存动态计算：一般 8G 够用，尽量不要超过 12G（过高可能引发性能问题或其他错误）。若游戏因内存不足退出，启动器会弹窗提示调整内存。"); y += 64;
+            AddTitle(page, "程序界面（只影响本控制台，不改游戏帧率）", ref y);
+            refreshRateBox = AddNumber(page, "程序刷新率上限 Hz（默认显示器最高刷新率）", UiSettings.LoadRefreshRate(), 30, 500, ref y);
+            AddAction(page, "应用程序刷新率", 24, y, ApplyUiRefreshRate).Width = 200; y += 44;
+            AddHint(page, 24, y, "程序刷新率", "默认取显示器最高刷新率（最高 500 Hz）。同屏有其它应用全屏/最大化时自动暂停自动播放动效，程序刷新率上限保持不变；界面滑动/切出保持流畅。");
             LoadSettingsUi();
         }
 
+        private NumericUpDown AddNumberWithLabel(Panel page, string text, out Label label, int value, ref int y)
+        {
+            label = new Label(); label.Text = text; label.Font = ConsoleTheme.MonoSmall; label.ForeColor = ConsoleTheme.Text; label.AutoSize = true; label.Location = new Point(24, y + 4); page.Controls.Add(label);
+            NumericUpDown box = new NumericUpDown(); box.Location = new Point(420, y); box.Width = 170; box.Font = ConsoleTheme.MonoSmall; box.BackColor = ConsoleTheme.PanelAlt; box.ForeColor = ConsoleTheme.Text; box.BorderStyle = BorderStyle.FixedSingle; page.Controls.Add(box); y += 46; return box;
+        }
+
+        private FlowLayoutPanel bakeProgressButtons;
+
         private void BuildBakeControls(Panel page)
         {
-            bakeLabel = new Label(); bakeLabel.Font = ConsoleTheme.MonoSmall; bakeLabel.ForeColor = ConsoleTheme.Text; bakeLabel.AutoSize = false; bakeLabel.Location = new Point(24, 88); bakeLabel.Size = new Size(800, 56); page.Controls.Add(bakeLabel);
-            int y = 160; frBox = AddCheck(page, "FR / Fast Rendering（含资源缓存）", ref y); frBox.Checked = true;
+            GlassPanel statusCard = new GlassPanel(); statusCard.TitleText = "COMPONENTS // 组件状态"; statusCard.Location = new Point(24, 104); statusCard.Size = new Size(980, 148); statusCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; statusCard.CornerRadius = 14; page.Controls.Add(statusCard);
+            bakeLabel = new Label(); bakeLabel.Font = ConsoleTheme.MonoSmall; bakeLabel.ForeColor = ConsoleTheme.Text; bakeLabel.BackColor = Color.Transparent; bakeLabel.AutoSize = false; bakeLabel.Location = new Point(18, 42); bakeLabel.Size = new Size(940, 100); bakeLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; statusCard.Controls.Add(bakeLabel);
+            int y = 270; frBox = AddCheck(page, "FR / Fast Rendering（含资源缓存）", ref y); frBox.Checked = true;
             hypernovaBox = AddCheck(page, "Hypernova Infinite Engine（mod + agent）", ref y); hypernovaBox.Checked = true;
             mikoBox = AddCheck(page, "Miko / Mikohime + JDK 28", ref y); mikoBox.Checked = true;
-            vramBox = AddCheck(page, "VramOptimizer（烘焙 Mod / DDS 贴图优化）", ref y); vramBox.Checked = true;
-            autoLatestBox = AddCheck(page, "自动获取最新版本（官方 GitHub API，自动选择最快镜像）", ref y); autoLatestBox.Checked = true;
-            Label ql = new Label(); ql.Text = "烘焙质量 profile"; ql.ForeColor = ConsoleTheme.Text; ql.Font = ConsoleTheme.MonoSmall; ql.Location = new Point(24, y + 4); ql.AutoSize = true; page.Controls.Add(ql);
-            qualityBox = new ComboBox(); qualityBox.DropDownStyle = ComboBoxStyle.DropDownList; qualityBox.Location = new Point(260, y); qualityBox.Width = 300; qualityBox.Font = ConsoleTheme.MonoSmall;
-            qualityBox.Items.AddRange(new object[] { "安全（基础索引/快路径）", "均衡（经济调度）", "极限（全部优化，推荐）" }); qualityBox.SelectedIndex = 2; page.Controls.Add(qualityBox); y += 44;
-            AddAction(page, "检查最新版本", 24, y, CheckUpdates).Width = 160;
-            AddAction(page, "下载并安装选中组件", 200, y, InstallComponents).Width = 220;
-            AddAction(page, "开始烘焙（只安装，不启动）", 436, y, InstallComponents).Width = 260; y += 44;
-            AddAction(page, "刷新组件状态", 24, y, RefreshComponents).Width = 160;
-            ConsoleButton open = AddAction(page, "打开 VramOptimizer 烘焙工具", 200, y, OpenBakeTool); open.Primary = true; open.Width = 280; y += 48;
+            vramBox = AddCheck(page, "VramOptimizer（DDS 贴图优化组件）", ref y); vramBox.Checked = true;
+            autoLatestBox = AddCheck(page, "内置预置包优先（含组件与 JDK 28），随后检查官方最新版（GitHub API，自动选择最快镜像）", ref y); autoLatestBox.Checked = true;
+            Label ql = new Label(); ql.Text = "组件安装档位 profile"; ql.ForeColor = ConsoleTheme.Text; ql.Font = ConsoleTheme.MonoSmall; ql.BackColor = Color.Transparent; ql.Location = new Point(24, y + 4); ql.AutoSize = true; page.Controls.Add(ql);
+            qualityBox = new ConsoleSelect(); qualityBox.Location = new Point(260, y); qualityBox.Width = 300; qualityBox.Font = ConsoleTheme.MonoSmall;
+            qualityBox.Items.AddRange(new object[] { "安全（基础索引/快路径）", "均衡（经济调度）", "极限（全部优化，推荐）" }); qualityBox.SelectedIndex = 2; page.Controls.Add(qualityBox); y += 40;
+            FlowLayoutPanel primaryRow = new FlowLayoutPanel(); primaryRow.Location = new Point(24, y); primaryRow.Size = new Size(980, 40); primaryRow.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; primaryRow.WrapContents = false; primaryRow.BackColor = Color.Transparent; page.Controls.Add(primaryRow);
+            ConsoleButton check = AddAction(page, "检查最新版本", 0, 0, CheckUpdates); check.Size = new Size(150, 34); MoveToFlow(page, primaryRow, check);
+            ConsoleButton install = AddAction(page, "安装选中组件", 0, 0, InstallComponents); install.Primary = true; install.Size = new Size(190, 34); MoveToFlow(page, primaryRow, install);
+            ConsoleButton refresh = AddAction(page, "刷新组件状态", 0, 0, RefreshComponents); refresh.Size = new Size(150, 34); MoveToFlow(page, primaryRow, refresh); y += 44;
+            FlowLayoutPanel secondaryRow = new FlowLayoutPanel(); secondaryRow.Location = new Point(24, y); secondaryRow.Size = new Size(980, 40); secondaryRow.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; secondaryRow.WrapContents = false; secondaryRow.BackColor = Color.Transparent; page.Controls.Add(secondaryRow);
+            ConsoleButton open = AddAction(page, "打开 VramOptimizer 工具", 0, 0, OpenBakeTool); open.Size = new Size(260, 34); MoveToFlow(page, secondaryRow, open); y += 44;
             BuildBakeProgressControls(page, ref y);
-            AddHint(page, 24, y, "说明", "烘焙 = 安装/校验选中组件；VramOptimizer 的 DDS 转换由其交互式 DDSCreator.exe 执行。下载经 TLS1.2、镜像回退、重试与原子写入；不会自动启动游戏。");
+            AddHint(page, 24, y, "说明", "组件工坊 = 安装/校验选中组件；VramOptimizer 的 DDS 转换由其交互式 DDSCreator.exe 执行。下载经 TLS1.2、镜像回退、重试与原子写入；不会自动启动游戏。");
+            page.Resize += delegate { int width = Math.Max(620, page.ClientSize.Width - 56); statusCard.Width = width; bakeLabel.Width = Math.Max(300, width - 36); primaryRow.Width = width; secondaryRow.Width = width; if (bakeProgressButtons != null) bakeProgressButtons.Width = width; if (bakeProgressBar != null) bakeProgressBar.Width = Math.Max(300, width - 24); };
         }
 
         private void LoadSettingsUi()
@@ -69,9 +96,44 @@ namespace GalaxyKernelCore.UI
                 minParallelBox.Value = Clamp(perf.MinParallelItems, 2, 100000); marketDivisorBox.Value = Clamp(perf.MarketDivisor, 1, 16);
                 batchBox.Checked = perf.BatchCommodityParallel; marketBox.Checked = perf.MarketCommodityParallel; starBox.Checked = perf.StarSystemSchedule; eventBox.Checked = perf.MarketEventCache;
                 ScreenValues screen = GameConfig.ReadScreen(paths); fpsBox.Value = Clamp(screen.Fps, 30, 1000); vsyncBox.Checked = screen.Vsync;
-                MemoryValues memory = GameConfig.ReadMemory(paths); minMemoryBox.Value = Clamp(memory.MinMb, 1024, 65536); maxMemoryBox.Value = Clamp(memory.MaxMb, 1024, 65536);
+                MemoryValues memory = GameConfig.ReadMemory(paths); memoryMinMb = memory.MinMb; memoryMaxMb = memory.MaxMb; memoryUnitIndex = 0; ApplyMemoryUnitDisplay();
+                memoryAdviceLabel.Text = MemoryAdvice.Detect().Summary;
+                if (refreshRateBox != null) refreshRateBox.Value = UiSettings.Clamp(uiRefreshRate);
             }
             catch (Exception error) { log.Warn("读取配置失败: " + error.Message); }
+        }
+
+        private decimal MemoryUnitFactor() { return MemoryUnitMbPer[memoryUnitIndex]; }
+
+        private void ApplyMemoryUnitDisplay()
+        {
+            if (minMemoryBox == null || maxMemoryBox == null) return;
+            string unit = MemoryUnitNames[memoryUnitIndex];
+            minMemoryLabel.Text = "最小堆 (" + unit + ")"; maxMemoryLabel.Text = "最大堆 (" + unit + ")";
+            if (memoryUnitButton != null) memoryUnitButton.Text = unit;
+            decimal factor = MemoryUnitFactor();
+            if (memoryUnitIndex == 0) { minMemoryBox.DecimalPlaces = 1; maxMemoryBox.DecimalPlaces = 1; minMemoryBox.Increment = 0.5M; maxMemoryBox.Increment = 0.5M; minMemoryBox.Maximum = 2000000M; maxMemoryBox.Maximum = 2000000M; minMemoryBox.Minimum = 0.5M; maxMemoryBox.Minimum = 0.5M; }
+            else if (memoryUnitIndex == 1) { minMemoryBox.DecimalPlaces = 0; maxMemoryBox.DecimalPlaces = 0; minMemoryBox.Increment = 512M; maxMemoryBox.Increment = 512M; minMemoryBox.Maximum = 2048000000M; maxMemoryBox.Maximum = 2048000000M; minMemoryBox.Minimum = 512M; maxMemoryBox.Minimum = 512M; }
+            else { minMemoryBox.DecimalPlaces = 0; maxMemoryBox.DecimalPlaces = 0; minMemoryBox.Increment = 524288M; maxMemoryBox.Increment = 524288M; minMemoryBox.Maximum = 2097152000000M; maxMemoryBox.Maximum = 2097152000000M; minMemoryBox.Minimum = 524288M; maxMemoryBox.Minimum = 524288M; }
+            minMemoryBox.Value = Math.Max(minMemoryBox.Minimum, Math.Min(minMemoryBox.Maximum, Math.Round(memoryMinMb / factor)));
+            maxMemoryBox.Value = Math.Max(maxMemoryBox.Minimum, Math.Min(maxMemoryBox.Maximum, Math.Round(memoryMaxMb / factor)));
+        }
+
+        private void CycleMemoryUnit()
+        {
+            memoryMinMb = minMemoryBox.Value * MemoryUnitFactor(); memoryMaxMb = maxMemoryBox.Value * MemoryUnitFactor();
+            memoryUnitIndex = (memoryUnitIndex + 1) % MemoryUnitNames.Length;
+            ApplyMemoryUnitDisplay();
+            log.Info("内存单位已切换为: " + MemoryUnitNames[memoryUnitIndex]);
+        }
+
+        private void AdoptRecommendedMemory()
+        {
+            MemoryAdvice advice = MemoryAdvice.Detect();
+            memoryMinMb = advice.RecommendMinMb; memoryMaxMb = advice.RecommendMaxMb;
+            ApplyMemoryUnitDisplay();
+            log.Info("已采用推荐运行内存: " + advice.RecommendText + "（" + advice.Summary + "）");
+            ApplyMemory();
         }
 
         private void ApplyPerformance()
@@ -97,17 +159,41 @@ namespace GalaxyKernelCore.UI
 
         private void ApplyMemory()
         {
-            if (maxMemoryBox.Value < minMemoryBox.Value) { log.Error("最大堆不能小于最小堆"); return; }
-            try { MemoryValues values = new MemoryValues(); values.MinMb = (int)minMemoryBox.Value; values.MaxMb = (int)maxMemoryBox.Value; GameConfig.WriteMemory(paths, values); log.Info("内存分配已写入 Miko_Simple.txt / vmparams，请重启游戏"); }
+            if (GameRunning()) { log.Error("请先退出游戏，再应用内存配置"); ConsoleDialog.Show(this, "应用内存分配", "请先退出游戏和官方启动器，再修改运行内存。", DialogTone.Warning); return; }
+            try
+            {
+                memoryMinMb = minMemoryBox.Value * MemoryUnitFactor(); memoryMaxMb = maxMemoryBox.Value * MemoryUnitFactor();
+                int minMb = (int)Math.Round(memoryMinMb); int maxMb = (int)Math.Round(memoryMaxMb);
+                if (maxMb < minMb) { log.Error("最大堆不能小于最小堆"); ConsoleDialog.Show(this, "内存分配", "最大堆不能小于最小堆。", DialogTone.Warning); return; }
+                if (minMb < 512) minMb = 512; if (maxMb < 512) maxMb = 512;
+                if (maxMb > 2000000000 || minMb > 2000000000) { log.Error("内存数值超出程序可安全表示的整数范围"); ConsoleDialog.Show(this, "内存分配", "数值过大，超出程序可安全表示的整数范围。", DialogTone.Error); return; }
+                if (maxMb > 12288)
+                {
+                    if (!ConsoleDialog.Confirm(this, "内存超过 12G 提示", "最大堆 " + MemoryAdvice.FormatGb(maxMb) + " GB 已超过 12G 左右。\n超过 12G 可能引发性能问题或其他错误，也会挤压系统与其他程序内存。\n\n本次不设硬上限，仅作提示；是否仍然写入？", "仍然写入", "取消", DialogTone.Warning)) return;
+                }
+                MemoryValues values = new MemoryValues(); values.MinMb = minMb; values.MaxMb = maxMb;
+                GameConfig.WriteMemory(paths, values);
+                if (maxMb > 12288) log.Warn("运行内存 " + MemoryAdvice.FormatGb(maxMb) + " GB 超过 12G（仅提示，不设硬上限），可能出现性能问题或其他错误");
+                log.Info("内存分配已写入 Miko_Simple.txt / vmparams: " + minMb + "–" + maxMb + " MB（" + MemoryAdvice.FormatGb(minMb) + "–" + MemoryAdvice.FormatGb(maxMb) + " GB），请重启游戏");
+                MemoryAdvice advice = MemoryAdvice.Detect();
+                if (memoryAdviceLabel != null) memoryAdviceLabel.Text = advice.Summary;
+                RefreshUplinkReport();
+            }
             catch (Exception error) { log.Error("应用内存配置失败: " + error.Message); }
         }
 
-        private static bool GameRunning()
+        private bool GameRunning()
         {
-            foreach (string name in new string[] { "java", "javaw" })
+            string root = Path.GetFullPath(paths.GameRoot).TrimEnd('\\') + "\\";
+            foreach (string name in new string[] { "java", "javaw", "starsector", "GalaxyKernelLauncher", "GalaxyKernelLauncherSilent" })
             {
                 foreach (Process process in Process.GetProcessesByName(name))
                 {
+                    try
+                    {
+                        string file = process.MainModule.FileName;
+                        if (!string.IsNullOrEmpty(file) && file.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return true;
+                    } catch { }
                     try { if (process.MainWindowTitle != null && process.MainWindowTitle.IndexOf("Starsector", StringComparison.OrdinalIgnoreCase) >= 0) return true; } catch { }
                 }
             }
@@ -118,10 +204,18 @@ namespace GalaxyKernelCore.UI
         {
             RunBackground("检查组件更新", delegate
             {
-                log.Info("FR: " + ComponentManager.Latest("Halke1986/starsector-render", ".zip").Tag);
-                log.Info("Hypernova: " + ComponentManager.Latest("f25h-233/Hypernova-Infinite-Engine", ".zip").Tag);
-                log.Info("Miko: " + ComponentManager.Latest("GaiusCassiusL/Starsector_Mikohime-Unofficial-Java28-Configurator", "Windows.zip").Tag);
-                log.Info("VramOptimizer: " + ComponentManager.Latest("DeCEll-1/VramOptimizer", "win-x64-sc.zip").Tag);
+                string[][] sources = new string[][] {
+                    new string[] { "FR", "Halke1986/starsector-render", ".zip" },
+                    new string[] { "Hypernova", "f25h-233/Hypernova-Infinite-Engine", ".zip" },
+                    new string[] { "Miko", "GaiusCassiusL/Starsector_Mikohime-Unofficial-Java28-Configurator", "Windows.zip" },
+                    new string[] { "VramOptimizer", "DeCEll-1/VramOptimizer", "win-x64-sc.zip" } };
+                int failures = 0;
+                foreach (string[] entry in sources)
+                {
+                    try { log.Info(entry[0] + " 最新版: " + ComponentManager.Latest(entry[1], entry[2]).Tag); }
+                    catch (Exception error) { failures++; log.Warn(entry[0] + " 最新版检查失败: " + error.Message); }
+                }
+                if (failures == 0) log.Info("组件最新版检查完成");
             });
         }
 
@@ -135,18 +229,18 @@ namespace GalaxyKernelCore.UI
         private NumericUpDown AddNumber(Panel page, string text, int value, int min, int max, ref int y)
         {
             Label label = new Label(); label.Text = text; label.Font = ConsoleTheme.MonoSmall; label.ForeColor = ConsoleTheme.Text; label.AutoSize = true; label.Location = new Point(24, y + 4); page.Controls.Add(label);
-            NumericUpDown box = new NumericUpDown(); box.Location = new Point(420, y); box.Width = 150; box.Minimum = min; box.Maximum = max; box.Value = value; box.Font = ConsoleTheme.MonoSmall; page.Controls.Add(box); y += 42; return box;
+            NumericUpDown box = new NumericUpDown(); box.Location = new Point(420, y); box.Width = 150; box.Minimum = min; box.Maximum = max; box.Value = value; box.Font = ConsoleTheme.MonoSmall; box.BackColor = ConsoleTheme.Panel; box.ForeColor = ConsoleTheme.Text; box.BorderStyle = BorderStyle.FixedSingle; page.Controls.Add(box); y += 42; return box;
         }
 
         private TextBox AddText(Panel page, string text, string value, ref int y)
         {
             Label label = new Label(); label.Text = text; label.Font = ConsoleTheme.MonoSmall; label.ForeColor = ConsoleTheme.Text; label.AutoSize = true; label.Location = new Point(24, y + 4); page.Controls.Add(label);
-            TextBox box = new TextBox(); box.Location = new Point(420, y); box.Width = 150; box.Text = value; box.Font = ConsoleTheme.MonoSmall; page.Controls.Add(box); y += 42; return box;
+            TextBox box = new TextBox(); box.Location = new Point(420, y); box.Width = 150; box.Text = value; box.Font = ConsoleTheme.MonoSmall; box.BackColor = ConsoleTheme.Panel; box.ForeColor = ConsoleTheme.Text; box.BorderStyle = BorderStyle.FixedSingle; page.Controls.Add(box); y += 42; return box;
         }
 
         private CheckBox AddCheck(Panel page, string text, ref int y)
         {
-            CheckBox box = new CheckBox(); box.Text = text; box.AutoSize = true; box.Font = ConsoleTheme.MonoSmall; box.ForeColor = ConsoleTheme.Text; box.BackColor = ConsoleTheme.Background; box.Location = new Point(24, y); page.Controls.Add(box); y += 36; return box;
+            CheckBox box = new ConsoleCheckBox(); box.Text = text; box.AutoSize = true; box.Font = ConsoleTheme.MonoSmall; box.ForeColor = ConsoleTheme.Text; box.BackColor = ConsoleTheme.Background; box.FlatStyle = FlatStyle.Flat; box.Location = new Point(24, y); page.Controls.Add(box); y += 32; return box;
         }
 
         private static int Clamp(int value, int min, int max) { return Math.Max(min, Math.Min(max, value)); }

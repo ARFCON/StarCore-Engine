@@ -19,32 +19,65 @@ namespace GalaxyKernelCore.Game
         {
             List<CompatibilityIssue> issues = new List<CompatibilityIssue>();
             HashSet<string> enabledSet = new HashSet<string>(enabled ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
-            Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, List<ModInfo>> groups = new Dictionary<string, List<ModInfo>>(StringComparer.OrdinalIgnoreCase);
             foreach (ModInfo info in registry.Mods)
             {
-                int count;
-                counts.TryGetValue(info.Id, out count);
-                counts[info.Id] = count + 1;
-                if (!string.IsNullOrEmpty(gameVersion) && !VersionCompatible(info.GameVersion, gameVersion))
-                {
-                    Add(issues, "warning", "game-version", info.Id, null, "游戏版本不匹配: Mod " + info.GameVersion + " / 当前 " + gameVersion);
-                }
-                foreach (ModDependency dependency in info.Dependencies)
-                {
-                    ModInfo required = registry.Find(dependency.Id);
-                    if (required == null) Add(issues, "error", "missing-dependency", info.Id, dependency.Id, "缺少依赖: " + dependency.Name + " (" + dependency.Id + ")");
-                    else if (!enabledSet.Contains(dependency.Id)) Add(issues, "warning", "disabled-dependency", info.Id, dependency.Id, "依赖未启用: " + dependency.Name + " (" + dependency.Id + ")");
-                }
-                foreach (string conflict in info.Conflicts)
-                {
-                    if (enabledSet.Contains(conflict)) Add(issues, "error", "conflict", info.Id, conflict, "与已启用 Mod 冲突: " + conflict);
-                }
+                if (info == null) continue;
+                string key = info.Id ?? string.Empty;
+                List<ModInfo> group;
+                if (!groups.TryGetValue(key, out group)) { group = new List<ModInfo>(); groups[key] = group; }
+                group.Add(info);
+                CheckInfo(registry, enabledSet, gameVersion, info, issues);
             }
-            foreach (KeyValuePair<string, int> pair in counts)
+            foreach (KeyValuePair<string, List<ModInfo>> pair in groups)
             {
-                if (pair.Value > 1) Add(issues, "error", "duplicate-id", pair.Key, null, "存在重复 Mod ID: " + pair.Key);
+                if (pair.Value.Count > 1) AddDuplicateIssue(issues, pair.Key, pair.Value);
             }
             return issues;
+        }
+
+        private static void CheckInfo(ModRegistry registry, HashSet<string> enabledSet, string gameVersion, ModInfo info, List<CompatibilityIssue> issues)
+        {
+            if (!string.IsNullOrEmpty(gameVersion) && !VersionCompatible(info.GameVersion, gameVersion))
+            {
+                Add(issues, "warning", "game-version", info.Id, null,
+                    ModLabel(info) + ": 游戏版本不匹配: Mod " + info.GameVersion + " / 当前 " + gameVersion);
+            }
+            foreach (ModDependency dependency in info.Dependencies)
+            {
+                ModInfo required = registry.Find(dependency.Id);
+                if (required == null) Add(issues, "error", "missing-dependency", info.Id, dependency.Id,
+                    ModLabel(info) + ": 缺少依赖: " + ModLabel(dependency.Name, dependency.Id));
+                else if (!enabledSet.Contains(dependency.Id)) Add(issues, "warning", "disabled-dependency", info.Id, dependency.Id,
+                    ModLabel(info) + ": 依赖未启用: " + ModLabel(dependency.Name, dependency.Id));
+            }
+            foreach (string conflict in info.Conflicts)
+            {
+                if (!enabledSet.Contains(conflict)) continue;
+                ModInfo other = registry.Find(conflict);
+                Add(issues, "error", "conflict", info.Id, conflict,
+                    ModLabel(info) + ": 与已启用 Mod 冲突: " + (other == null ? conflict : ModLabel(other)));
+            }
+        }
+
+        private static void AddDuplicateIssue(List<CompatibilityIssue> issues, string id, List<ModInfo> duplicates)
+        {
+            List<string> labels = new List<string>();
+            foreach (ModInfo info in duplicates) labels.Add(ModLabel(info));
+            Add(issues, "error", "duplicate-id", id, null,
+                "存在重复 Mod ID: " + id + "（重复 Mod: " + string.Join("、", labels.ToArray()) + "）");
+        }
+
+        private static string ModLabel(ModInfo info)
+        {
+            return ModLabel(info.Name, info.Id);
+        }
+
+        private static string ModLabel(string name, string id)
+        {
+            string cleanId = id ?? string.Empty;
+            if (string.IsNullOrEmpty(name)) return cleanId;
+            return name.Trim() + " (" + cleanId + ")";
         }
 
         private static bool VersionCompatible(string modVersion, string gameVersion)

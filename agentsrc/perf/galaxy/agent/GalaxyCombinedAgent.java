@@ -19,5 +19,10 @@ public final class GalaxyCombinedAgent {
         } catch (Throwable failure) {
             GalaxyAgent.log("galaxy agent failed: " + failure);
         }
+        try {
+            io.combatturbo.agent.GalaxyBvhGuard.install();
+        } catch (Throwable failure) {
+            GalaxyAgent.log("bvh ai guard failed: " + failure);
+        }
     }
 }

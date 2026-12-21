@@ -20,7 +20,7 @@ import java.util.WeakHashMap;
  */
 public final class FleetStrengthCacheSupport {
     private static final Map<CampaignFleet, State> STATES =
-            Collections.synchronizedMap(new WeakHashMap<CampaignFleet, State>());
+            new WeakHashMap<CampaignFleet, State>();
 
     private FleetStrengthCacheSupport() {
     }
@@ -42,15 +42,17 @@ public final class FleetStrengthCacheSupport {
             return;
         }
         final FleetData data = fleet.getFleetData();
-        final List<? extends FleetMemberAPI> members = data == null ? null : data.getMembers();
+        final List<? extends FleetMemberAPI> members = data == null ? null : data.getMembersNoSync();
         final int version = data instanceof FleetMembershipVersionBridge bridge
                 ? bridge.ssoptimizer$getMembershipVersion() : -1;
         final boolean cacheable = fleet.getBattle() == null && version >= 0;
         final State state = stateOf(fleet);
         synchronized (state) {
             if (state.own.isFresh(frame, version, cacheable)) {
+                FleetCacheMetrics.ownStrengthCall(true);
                 return;
             }
+            FleetCacheMetrics.ownStrengthCall(false);
             float ownStrength = 0.0F;
             float lowCrStrength = 0.0F;
             float ownFp = 0.0F;
@@ -156,8 +158,10 @@ public final class FleetStrengthCacheSupport {
         final State state = stateOf(fleet);
         synchronized (state) {
             if (state.other.isFresh(frame, version, cacheable)) {
+                FleetCacheMetrics.otherStrengthCall(true);
                 return;
             }
+            FleetCacheMetrics.otherStrengthCall(false);
             float otherStrength = 0.0F;
             float otherFp = 0.0F;
             if (members != null && !members.isEmpty()) {
@@ -206,6 +210,7 @@ public final class FleetStrengthCacheSupport {
         if (fleet == null) {
             return;
         }
+        FleetCacheMetrics.strengthInvalidated();
         synchronized (STATES) {
             STATES.remove(fleet);
         }

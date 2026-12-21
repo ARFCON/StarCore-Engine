@@ -1,5 +1,8 @@
 # 多核无损性能优化 v0.9.3（Starsector Multicore Optimizer）
 
+> Stale: 2026-12-21 已归档复核 ｜ 上游原始文档（Starsector Combat Turbo v0.9.3，随 MIT 合并保留，未改写正文）｜ 单一源入口：[INDEX.md](../../INDEX.md)
+> 单一源入口：[INDEX.md](../../INDEX.md)
+
 适用于远行星号（Starsector）`0.98a-RC8`和 `0.98.5a-RC10`的战斗与战役地图性能优化框架。
 
 本 Mod 通过 JVM `-javaagent` 在类加载阶段对游戏本体核心类（`com.fs.*`）进行结构校验后的无损字节码优化，**不修改游戏玩法数值、不降低 AI 思考频率、保留全部五档军官性格权重、不修改任何第三方 Mod 的类或 JAR 文件**。所有补丁均采用 Fail-Open 设计：遇到不匹配的版本或未知类结构时自动保留原码，这些校验不等于已验证每种模组组合；安装前请保留存档备份。

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using GalaxyKernelCore.Infrastructure;
 
@@ -61,7 +62,20 @@ namespace GalaxyKernelCore.Game
         {
             object value;
             if (!data.TryGetValue(key, out value) || value == null) return null;
-            return Convert.ToString(value);
+            return Format(value);
+        }
+
+        private static string Format(object value)
+        {
+            IDictionary map = value as IDictionary;
+            if (map != null)
+            {
+                string[] parts = new string[] { "major", "minor", "patch" };
+                List<string> outParts = new List<string>();
+                foreach (string part in parts) { if (map.Contains(part) && map[part] != null) outParts.Add(Convert.ToString(map[part], CultureInfo.InvariantCulture)); }
+                if (outParts.Count > 0) return string.Join(".", outParts.ToArray());
+            }
+            return Convert.ToString(value, CultureInfo.InvariantCulture);
         }
 
         private static void ParseDependencies(Dictionary<string, object> data, List<ModDependency> target)

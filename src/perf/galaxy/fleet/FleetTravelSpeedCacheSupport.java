@@ -14,7 +14,7 @@ import java.util.WeakHashMap;
  */
 public final class FleetTravelSpeedCacheSupport {
     private static final Map<CampaignFleetView, State> STATES =
-            Collections.synchronizedMap(new WeakHashMap<CampaignFleetView, State>());
+            new WeakHashMap<CampaignFleetView, State>();
 
     private FleetTravelSpeedCacheSupport() {
     }

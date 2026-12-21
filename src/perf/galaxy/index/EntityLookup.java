@@ -81,11 +81,7 @@ public final class EntityLookup {
     }
 
     private static SectorEntityToken fastLookup(LocationEntityMap map, String id) {
-        SectorEntityToken exact = map.get(id);
-        if (exact != null) {
-            return exact;
-        }
-        return map.findFold(id);
+        return map.lookup(id);
     }
 
     private static void reportMismatch(String id, SectorEntityToken fast, SectorEntityToken reference) {
@@ -105,10 +101,9 @@ public final class EntityLookup {
         if (location == null) {
             return null;
         }
-        String wanted = id.toLowerCase(Locale.ROOT);
         for (SectorEntityToken entity : location.getAllEntities()) {
             String entityId = entity.getId();
-            if (entityId != null && entityId.toLowerCase(Locale.ROOT).equals(wanted)) {
+            if (entityId != null && entityId.equalsIgnoreCase(id)) {
                 return entity;
             }
         }

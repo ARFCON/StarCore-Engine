@@ -82,13 +82,24 @@ namespace GalaxyKernelCore.Infrastructure
 
         private static void RestoreEntries(BackupManifest manifest, string directory)
         {
+            // Validate every backup before touching live files: no partial restore on a bad manifest.
+            foreach (BackupEntry entry in manifest.Files)
+            {
+                if (!entry.Existed) continue;
+                string backupFile = Path.Combine(directory, entry.BackupFile);
+                if (!File.Exists(backupFile)) throw new InvalidOperationException("备份文件缺失: " + entry.BackupFile);
+                if (!string.IsNullOrEmpty(entry.Sha256))
+                {
+                    string actual = FileTransaction.Sha256(backupFile);
+                    if (!string.Equals(actual, entry.Sha256, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("备份文件校验失败(SHA256): " + entry.BackupFile);
+                }
+            }
             foreach (BackupEntry entry in manifest.Files)
             {
                 if (entry.Existed)
                 {
-                    string backupFile = Path.Combine(directory, entry.BackupFile);
-                    if (!File.Exists(backupFile)) throw new InvalidOperationException("备份文件缺失: " + entry.BackupFile);
-                    FileTransaction.CopyAtomic(backupFile, entry.SourcePath);
+                    FileTransaction.CopyAtomic(Path.Combine(directory, entry.BackupFile), entry.SourcePath);
                 }
                 else if (File.Exists(entry.SourcePath))
                 {

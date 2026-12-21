@@ -16,7 +16,7 @@ import java.util.WeakHashMap;
  */
 public final class HullVariantModsCacheSupport {
     private static final Map<HullVariantCampaignModsBridge, State> STATES =
-            Collections.synchronizedMap(new WeakHashMap<HullVariantCampaignModsBridge, State>());
+            new WeakHashMap<HullVariantCampaignModsBridge, State>();
 
     private HullVariantModsCacheSupport() {
     }

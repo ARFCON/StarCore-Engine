@@ -15,7 +15,7 @@ namespace GalaxyKernelCore.Baking
             if (job == null) throw new ArgumentNullException("job");
             if (steps == null) throw new ArgumentNullException("steps");
             job.Begin();
-            job.Report(BakeStage.Validate, null, null, "开始烘焙任务: " + job.Profile.DisplayName + "，步骤数=" + steps.Count, 0, false);
+            job.Report(BakeStage.Validate, null, null, "开始组件安装任务: " + job.Profile.DisplayName + "，步骤数=" + steps.Count, 0, false);
             if (steps.Count == 0) return FailWithoutSteps(job);
             List<BakeStep> completed = new List<BakeStep>();
             int totalWeight = TotalWeight(steps);
@@ -23,7 +23,7 @@ namespace GalaxyKernelCore.Baking
             {
                 RunSteps(job, steps, completed, totalWeight);
                 job.Complete(BakeJobStatus.Succeeded, null);
-                job.Report(BakeStage.Complete, null, null, "烘焙任务完成", 100, false);
+                job.Report(BakeStage.Complete, null, null, "组件安装任务完成", 100, false);
                 return job;
             }
             catch (OperationCanceledException)
@@ -83,8 +83,8 @@ namespace GalaxyKernelCore.Baking
 
         private static BakeJob FailWithoutSteps(BakeJob job)
         {
-            job.Report(BakeStage.Validate, null, null, "没有可执行的烘焙步骤", 0, true);
-            job.Complete(BakeJobStatus.Failed, "没有可执行的烘焙步骤");
+            job.Report(BakeStage.Validate, null, null, "没有可执行的组件安装步骤", 0, true);
+            job.Complete(BakeJobStatus.Failed, "没有可执行的组件安装步骤");
             return job;
         }
 

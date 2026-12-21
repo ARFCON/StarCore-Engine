@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import perf.galaxy.config.GalaxySettings;
 import perf.galaxy.parallel.CommodityBatch;
+import perf.galaxy.campaign.AggressiveMarketBatch;
 
 /**
  * Optional staggered market update batching for Economy.advance.
@@ -17,13 +18,16 @@ public final class MarketBatch {
     private static double totalAmount;
     private static double[] lastTotals;
     private static float currentAmount;
+    private static final ThreadLocal<java.util.ArrayList<MarketAPI>> DUE_POOL = ThreadLocal.withInitial(() -> new java.util.ArrayList<MarketAPI>(64));
 
     private MarketBatch() {
     }
 
     public static List<MarketAPI> beginFrame(List<MarketAPI> markets, float amount) {
         List<MarketAPI> due = selectDue(markets, amount);
-        if (batchCommodityParallelEnabled()) {
+        if (AggressiveMarketBatch.enabled()) {
+            AggressiveMarketBatch.preAdvanceDue(due, currentAmount);
+        } else if (batchCommodityParallelEnabled()) {
             CommodityBatch.advanceMarkets(due, currentAmount);
         }
         return due;
@@ -33,7 +37,7 @@ public final class MarketBatch {
         if (DIVISOR <= 1) {
             frame++;
             currentAmount = amount;
-            return new ArrayList<MarketAPI>(markets);
+            return markets;
         }
         if (lastTotals == null || lastTotals.length != DIVISOR) {
             lastTotals = new double[DIVISOR];
@@ -43,7 +47,8 @@ public final class MarketBatch {
         currentAmount = (float) (totalAmount - lastTotals[phase]);
         lastTotals[phase] = totalAmount;
         frame++;
-        List<MarketAPI> due = new ArrayList<MarketAPI>(Math.max(16, markets.size() / DIVISOR + 1));
+        List<MarketAPI> due = DUE_POOL.get();
+        due.clear();
         for (int i = 0; i < markets.size(); i++) {
             MarketAPI market = markets.get(i);
             if (market == null) {

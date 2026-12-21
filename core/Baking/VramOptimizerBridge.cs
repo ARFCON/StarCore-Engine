@@ -58,8 +58,8 @@ namespace GalaxyKernelCore.Baking
         public static string DescribeAuditConclusion()
         {
             return "真实入口为 mods\\VramOptimizer\\bin\\DDSCreator.exe 的交互式菜单（README 指示使用 ProcessMods 生成 DDS）；"
-                + "未发现公开的无头/批量 CLI 契约，安装器与「开始烘焙」按钮只负责安装/校验，"
-                + "不调用 DDSCreator。因此本桥仅定位并按原版交互工具方式启动，不内置 DDS 烘焙、不伪称自动化。";
+                + "未发现公开的无头/批量 CLI 契约，安装器与「安装选中组件」按钮只负责安装/校验，"
+                + "不调用 DDSCreator。因此本桥仅定位并按原版交互工具方式启动，不内置 DDS 转换、不伪称自动化。";
         }
     }
 }

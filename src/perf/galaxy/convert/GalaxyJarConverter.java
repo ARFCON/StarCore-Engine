@@ -43,6 +43,7 @@ public final class GalaxyJarConverter {
     private static final String STATE_SUFFIX = ".galaxy-kernel.state";
     private static final String MARKER = "perf/galaxy/converter.info";
     private static final String CONVERTER_VERSION = "2026-12-19.5";
+    private static final long FIXED_ENTRY_TIME = 1609459200000L;
     private static final Map<String, String> TARGETS = targets();
 
     private GalaxyJarConverter() {
@@ -522,7 +523,7 @@ public final class GalaxyJarConverter {
 
     private static void writeEntry(JarOutputStream output, String name, byte[] data) throws IOException {
         JarEntry entry = new JarEntry(name);
-        entry.setTime(System.currentTimeMillis());
+        entry.setTime(FIXED_ENTRY_TIME);
         output.putNextEntry(entry);
         output.write(data);
         output.closeEntry();

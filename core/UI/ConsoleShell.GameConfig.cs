@@ -13,17 +13,17 @@ namespace GalaxyKernelCore.UI
     {
         private TextBox resolutionBox; private CheckBox fullscreenBox; private TextBox screenScaleBox; private TextBox aaBox;
         private TextBox musicBox; private TextBox soundBox; private TextBox difficultyBox; private CheckBox autosaveBox;
-        private NumericUpDown battleSizeBox; private NumericUpDown autosaveDurBox; private TextBox keybindJsonBox;
+        private NumericUpDown battleSizeBox; private NumericUpDown autosaveDurBox;
         private TextBox tooltipDelayBox;
         private CheckBox whiteoutBox; private CheckBox uiNoiseBox; private CheckBox damageFloatiesBox; private CheckBox disabledFloatiesBox;
         private CheckBox autoturnBox; private CheckBox strafeLockBox; private CheckBox pauseBattlesBox; private CheckBox pauseOtherBox; private CheckBox pauseMapBox; private CheckBox speedupBox;
-        private Label settingsDiffLabel; private Label settingsStatusLabel; private ComboBox settingsBackupBox;
+        private Label settingsDiffLabel; private Label settingsStatusLabel; private ConsoleSelect settingsBackupBox;
         private readonly List<PreferencesBackupInfo> settingsBackups = new List<PreferencesBackupInfo>();
         private GameplaySettingsDocument currentGameplay;
 
         private void BuildGameSettingsControls(Panel page)
         {
-            int y = 86;
+            int y = 104;
             AddTitle(page, "显示", ref y);
             resolutionBox = AddText(page, "分辨率（如 2560x1440）", "", ref y);
             fullscreenBox = AddCheck(page, "全屏 fullscreen", ref y);
@@ -47,14 +47,13 @@ namespace GalaxyKernelCore.UI
             pauseOtherBox = AddCheck(page, "其他事件后暂停 pauseAfterOther", ref y);
             pauseMapBox = AddCheck(page, "地图后暂停 pauseAfterMap", ref y);
             speedupBox = AddCheck(page, "加速开关 speedupToggle", ref y);
-            AddTitle(page, "按键映射（complete JSON，保留未知动作与字段）", ref y);
-            keybindJsonBox = new TextBox(); keybindJsonBox.Multiline = true; keybindJsonBox.ScrollBars = ScrollBars.Vertical; keybindJsonBox.Font = ConsoleTheme.MonoSmall; keybindJsonBox.BackColor = ConsoleTheme.Panel; keybindJsonBox.ForeColor = ConsoleTheme.Text; keybindJsonBox.Location = new Point(24, y); keybindJsonBox.Size = new Size(800, 90); page.Controls.Add(keybindJsonBox); y += 98;
             AddAction(page, "生成改动预览", 24, y, ComputeSettingsDiff).Width = 150;
             ConsoleButton apply = AddAction(page, "应用设置（先备份）", 184, y, ApplyGameSettings); apply.Primary = true; apply.Width = 190;
-            AddAction(page, "读取当前设置", 384, y, RefreshSettings).Width = 150; y += 42;
+            AddAction(page, "读取当前设置", 384, y, RefreshSettings).Width = 150;
+            AddAction(page, "前往按键映射", 544, y, delegate { ShowPage("keys"); }).Width = 150; y += 42;
             settingsDiffLabel = new Label(); settingsDiffLabel.Font = ConsoleTheme.MonoSmall; settingsDiffLabel.ForeColor = ConsoleTheme.Text; settingsDiffLabel.Location = new Point(24, y); settingsDiffLabel.Size = new Size(800, 84); settingsDiffLabel.AutoSize = false; page.Controls.Add(settingsDiffLabel); y += 90;
             Label bl = new Label(); bl.Text = "最近设置备份"; bl.Font = ConsoleTheme.MonoSmall; bl.ForeColor = ConsoleTheme.Text; bl.AutoSize = true; bl.Location = new Point(24, y + 4); page.Controls.Add(bl);
-            settingsBackupBox = new ComboBox(); settingsBackupBox.DropDownStyle = ComboBoxStyle.DropDownList; settingsBackupBox.Font = ConsoleTheme.MonoSmall; settingsBackupBox.Location = new Point(150, y); settingsBackupBox.Width = 360; page.Controls.Add(settingsBackupBox);
+            settingsBackupBox = new ConsoleSelect(); settingsBackupBox.Font = ConsoleTheme.MonoSmall; settingsBackupBox.Location = new Point(150, y); settingsBackupBox.Width = 360; page.Controls.Add(settingsBackupBox);
             AddAction(page, "回滚选中备份", 524, y - 2, RollbackSettingsBackup).Width = 160; y += 40;
             settingsStatusLabel = new Label(); settingsStatusLabel.Font = ConsoleTheme.MonoSmall; settingsStatusLabel.ForeColor = ConsoleTheme.Muted; settingsStatusLabel.Location = new Point(24, y); settingsStatusLabel.Size = new Size(800, 24); settingsStatusLabel.AutoSize = false; page.Controls.Add(settingsStatusLabel); y += 30;
             AddHint(page, 24, y, "安全约束", "写入前必须关闭游戏/启动器；每次应用前自动备份 Java Preferences；失败自动恢复；未知键保留原始编码；按键 controls1/controls2 成对写入。");
@@ -74,7 +73,6 @@ namespace GalaxyKernelCore.UI
                 SetText(tooltipDelayBox, currentGameplay.GetDouble("tooltipDelay").ToString("0.###", CultureInfo.InvariantCulture));
                 SetChecked(whiteoutBox, currentGameplay.GetBool("enableShipExplosionWhiteout")); SetChecked(uiNoiseBox, currentGameplay.GetBool("uiNoise")); SetChecked(damageFloatiesBox, currentGameplay.GetBool("damageFloaties")); SetChecked(disabledFloatiesBox, currentGameplay.GetBool("disabledFloaties"));
                 SetChecked(autoturnBox, currentGameplay.GetBool("autoturnMode")); SetChecked(strafeLockBox, currentGameplay.GetBool("strafeLock")); SetChecked(pauseBattlesBox, currentGameplay.GetBool("pauseAfterBattles")); SetChecked(pauseOtherBox, currentGameplay.GetBool("pauseAfterOther")); SetChecked(pauseMapBox, currentGameplay.GetBool("pauseAfterMap")); SetChecked(speedupBox, currentGameplay.GetBool("speedupToggle"));
-                string c1; string c2; values.TryGetValue("controls1", out c1); values.TryGetValue("controls2", out c2); KeybindDocument keys = KeybindDocument.Parse(c1, c2); SetText(keybindJsonBox, keys.ToJson());
                 RefreshSettingsBackups(); SetLabel(settingsDiffLabel, "尚未修改"); SetLabel(settingsStatusLabel, "已读取当前 Java Preferences（只读预览）");
             }
             catch (Exception error) { SetLabel(settingsStatusLabel, "读取设置失败: " + error.Message); }
@@ -127,8 +125,6 @@ namespace GalaxyKernelCore.UI
             AddDiff(diff, "fullscreen", Get(values, "fullscreen"), fullscreenBox.Checked ? "true" : "false");
             AddDiff(diff, "screenScale", Get(values, "screenScale"), screenScaleBox.Text.Trim());
             AddDiff(diff, "numAASamples", Get(values, "numAASamples"), aaBox.Text.Trim());
-            string currentKeys = KeybindDocument.Parse(Get(values, "controls1"), Get(values, "controls2")).ToJson();
-            if (!string.Equals(currentKeys, keybindJsonBox.Text.Trim(), StringComparison.Ordinal)) diff.Append("按键映射: 有改动\r\n");
             return diff.Length == 0 ? "无改动" : diff.ToString();
         }
 
@@ -146,13 +142,12 @@ namespace GalaxyKernelCore.UI
                 string diff = BuildSettingsDiff(); if (diff == "无改动") { SetLabel(settingsStatusLabel, "没有改动"); return; } SetLabel(settingsDiffLabel, diff);
                 if (!Confirm("将修改以下设置：\n" + diff + "\n确定应用吗？")) return;
                 JavaPreferencesStore store = new JavaPreferencesStore();
-                GameplaySettingsDocument next = BuildGameplayFromFields(); KeybindDocument keys = KeybindDocument.ParseJson(keybindJsonBox.Text.Trim());
+                GameplaySettingsDocument next = BuildGameplayFromFields();
                 PreferencesBackupInfo outer = GameSettingsService.Backup(store, paths.GameRoot, "apply-settings");
                 try
                 {
                     GameSettingsService.ApplyGameplay(store, paths.GameRoot, next);
                     GameSettingsService.ApplyDisplay(store, paths.GameRoot, resolutionBox.Text.Trim(), fullscreenBox.Checked, screenScaleBox.Text.Trim(), aaBox.Text.Trim());
-                    GameSettingsService.ApplyKeybinds(store, paths.GameRoot, keys);
                     log.Info("设置已应用，备份: " + outer.Path); RefreshSettings();
                 }
                 catch (Exception failure)

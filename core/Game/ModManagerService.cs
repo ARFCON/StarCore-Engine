@@ -39,6 +39,11 @@ namespace GalaxyKernelCore.Game
         public BackupStore SaveEnabled(ModRegistry registry, IEnumerable<string> ids)
         {
             List<string> sorted = SortOfficial(registry, ids);
+            List<string> existing = LoadEnabled();
+            foreach (string id in existing)
+            {
+                if (registry.Find(id) == null && !sorted.Contains(id)) sorted.Add(id);
+            }
             BackupStore backup = new BackupStore(gameRoot, "mods");
             backup.SaveFile(enabledPath, "mods/enabled_mods.json");
             backup.Commit();

@@ -11,8 +11,8 @@ namespace GalaxyKernelCore.UI
 {
     internal sealed partial class ConsoleShell
     {
-        private ComboBox backupFilesBox;
-        private ComboBox backupPrefsBox;
+        private ConsoleSelect backupFilesBox;
+        private ConsoleSelect backupPrefsBox;
         private Label backupStatusLabel;
         private readonly List<string> backupDirs = new List<string>();
         private readonly List<BackupManifest> backupManifests = new List<BackupManifest>();
@@ -21,17 +21,18 @@ namespace GalaxyKernelCore.UI
         private Panel BuildBackup()
         {
             Panel page = NewPage("备份与回滚 // BACKUP", "统一查看文件/状态备份与 Java Preferences 备份；恢复前会确认，不会自动覆盖。");
-            Label fl = new Label(); fl.Text = "文件/状态备份"; fl.Font = ConsoleTheme.MonoSmall; fl.ForeColor = ConsoleTheme.Text; fl.AutoSize = true; fl.Location = new Point(24, 90); page.Controls.Add(fl);
-            backupFilesBox = new ComboBox(); backupFilesBox.DropDownStyle = ComboBoxStyle.DropDownList; backupFilesBox.Font = ConsoleTheme.MonoSmall; backupFilesBox.Location = new Point(160, 86); backupFilesBox.Width = 560; page.Controls.Add(backupFilesBox);
-            AddAction(page, "恢复文件备份", 24, 126, RestoreFileBackup).Width = 160;
-            AddAction(page, "刷新备份列表", 200, 126, RefreshBackups).Width = 160;
-            AddAction(page, "打开备份目录", 376, 126, OpenBackupFolder).Width = 160;
-            Label pl = new Label(); pl.Text = "偏好备份"; pl.Font = ConsoleTheme.MonoSmall; pl.ForeColor = ConsoleTheme.Text; pl.AutoSize = true; pl.Location = new Point(24, 186); page.Controls.Add(pl);
-            backupPrefsBox = new ComboBox(); backupPrefsBox.DropDownStyle = ComboBoxStyle.DropDownList; backupPrefsBox.Font = ConsoleTheme.MonoSmall; backupPrefsBox.Location = new Point(160, 182); backupPrefsBox.Width = 560; page.Controls.Add(backupPrefsBox);
-            AddAction(page, "恢复偏好备份", 24, 222, RestorePrefsBackup).Width = 160;
-            AddAction(page, "恢复游戏 JAR 备份", 200, 222, RestoreJarBackup).Width = 180;
-            backupStatusLabel = new Label(); backupStatusLabel.Font = ConsoleTheme.MonoSmall; backupStatusLabel.ForeColor = ConsoleTheme.Muted; backupStatusLabel.Location = new Point(24, 276); backupStatusLabel.Size = new Size(820, 60); backupStatusLabel.AutoSize = false; page.Controls.Add(backupStatusLabel);
-            AddHint(page, 24, 350, "说明", "文件备份包括 Mod/烘焙/偏好目录等 manifest 备份；偏好备份来自 Java Preferences；恢复 JAR 会调用转换器 restore，把 live JAR 恢复为原始备份。组件二进制文件回滚不在本页自动处理。");
+            Label fl = new Label(); fl.Text = "文件/状态备份"; fl.Font = ConsoleTheme.MonoSmall; fl.ForeColor = ConsoleTheme.Text; fl.AutoSize = true; fl.Location = new Point(24, 106); page.Controls.Add(fl);
+            backupFilesBox = new ConsoleSelect(); backupFilesBox.Font = ConsoleTheme.MonoSmall; backupFilesBox.Location = new Point(160, 102); backupFilesBox.Width = 560; page.Controls.Add(backupFilesBox);
+            AddAction(page, "恢复文件备份", 24, 142, RestoreFileBackup).Width = 160;
+            AddAction(page, "刷新备份列表", 200, 142, RefreshBackups).Width = 160;
+            AddAction(page, "打开备份目录", 376, 142, OpenBackupFolder).Width = 160;
+            Label pl = new Label(); pl.Text = "偏好备份"; pl.Font = ConsoleTheme.MonoSmall; pl.ForeColor = ConsoleTheme.Text; pl.AutoSize = true; pl.Location = new Point(24, 202); page.Controls.Add(pl);
+            backupPrefsBox = new ConsoleSelect(); backupPrefsBox.Font = ConsoleTheme.MonoSmall; backupPrefsBox.Location = new Point(160, 198); backupPrefsBox.Width = 560; page.Controls.Add(backupPrefsBox);
+            AddAction(page, "恢复偏好备份", 24, 238, RestorePrefsBackup).Width = 160;
+            AddAction(page, "恢复游戏 JAR 备份", 200, 238, RestoreJarBackup).Width = 180;
+            backupStatusLabel = new Label(); backupStatusLabel.Font = ConsoleTheme.MonoSmall; backupStatusLabel.ForeColor = ConsoleTheme.Muted; backupStatusLabel.Location = new Point(24, 292); backupStatusLabel.Size = new Size(820, 60); backupStatusLabel.AutoSize = false; backupStatusLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; page.Controls.Add(backupStatusLabel);
+            page.Resize += delegate { int width = Math.Max(280, page.ClientSize.Width - 160 - 56); backupFilesBox.Width = width; backupPrefsBox.Width = width; backupStatusLabel.Width = Math.Max(400, page.ClientSize.Width - 56); };
+            AddHint(page, 24, 366, "说明", "文件备份包括 Mod/组件工坊/偏好目录等 manifest 备份；偏好备份来自 Java Preferences；恢复 JAR 会调用转换器 restore，把 live JAR 恢复为原始备份。组件二进制文件回滚不在本页自动处理。");
             RefreshBackups();
             return page;
         }
@@ -88,8 +89,12 @@ namespace GalaxyKernelCore.UI
                 using (Process process = Process.Start(info))
                 {
                     string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
-                    process.WaitForExit(120000);
-                    if (process.HasExited && process.ExitCode != 0) throw new InvalidOperationException("restore 退出码 " + process.ExitCode + ": " + output);
+                    if (!process.WaitForExit(120000))
+                    {
+                        try { process.Kill(); } catch { }
+                        throw new TimeoutException("JAR 恢复超时（120s），未确认恢复成功");
+                    }
+                    if (process.ExitCode != 0) throw new InvalidOperationException("restore 退出码 " + process.ExitCode + ": " + output);
                     log.Info("JAR 恢复完成");
                 }
             });

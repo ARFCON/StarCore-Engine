@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
+using GalaxyKernelCore.Game;
 
 namespace GalaxyKernelCore
 {
@@ -88,6 +89,19 @@ namespace GalaxyKernelCore
         {
             string zip = Path.Combine(paths.GameRoot, "vramoptimizer-latest.zip");
             DownloadFast(release.Url, zip);
+            InstallVramZip(paths, zip, release.Tag, true);
+        }
+
+        public static bool InstallBundledVram(PathOptions paths)
+        {
+            string zip = Path.Combine(paths.PackageRoot, "bundled", "vramoptimizer.zip");
+            if (!File.Exists(zip)) return false;
+            InstallVramZip(paths, zip, "bundled", false);
+            return true;
+        }
+
+        private static void InstallVramZip(PathOptions paths, string zip, string tag, bool cleanupZip)
+        {
             string temp = Path.Combine(paths.GameRoot, "vramoptimizer-extract");
             if (Directory.Exists(temp)) Directory.Delete(temp, true);
             ZipFile.ExtractToDirectory(zip, temp);
@@ -97,9 +111,9 @@ namespace GalaxyKernelCore
             string target = Path.Combine(paths.GameRoot, "mods", "VramOptimizer");
             if (Directory.Exists(target)) Directory.Move(target, target + ".bak-galaxykernel-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
             CopyDirectory(source, target);
-            File.WriteAllText(Path.Combine(target, "galaxy-kernel-component-version.txt"), release.Tag);
+            File.WriteAllText(Path.Combine(target, "galaxy-kernel-component-version.txt"), tag);
             EnsureEnabledMod(paths, "VramOptimizer");
-            Cleanup(zip, temp);
+            Cleanup(cleanupZip ? zip : null, temp);
         }
 
         public static string InstalledMiko(PathOptions paths)
@@ -174,49 +188,108 @@ namespace GalaxyKernelCore
         {
             string zip = Path.Combine(paths.GameRoot, "fr-latest.zip");
             DownloadFast(release.Url, zip);
-            string temp = Path.Combine(paths.GameRoot, "fr-extract");
-            if (Directory.Exists(temp)) Directory.Delete(temp, true);
-            ZipFile.ExtractToDirectory(zip, temp);
-            string frJar = FindFile(temp, "fr.jar");
-            if (frJar == null) throw new InvalidOperationException("FR zip 中未找到 fr.jar");
-            CopyDirectory(Path.GetDirectoryName(frJar), Path.Combine(paths.GameRoot, "starsector-core"));
-            EnsureAgent(paths, "-javaagent:fr.jar", "-javaagent:fr-resource-cache-agent.jar");
-            Cleanup(zip, temp);
+            InstallFrZip(paths, zip, true);
+        }
+
+        public static bool InstallBundledFr(PathOptions paths)
+        {
+            string zip = Path.Combine(paths.PackageRoot, "bundled", "fr.zip");
+            if (!File.Exists(zip)) return false;
+            InstallFrZip(paths, zip, false);
+            return true;
+        }
+
+        private static void InstallFrZip(PathOptions paths, string zip, bool cleanupZip)
+        {
+            string temp = CreateExtractDirectory(paths, "fr-extract");
+            try
+            {
+                ExtractZipSafe(zip, temp, "FR");
+                string frJar = FindFile(temp, "fr.jar");
+                if (frJar == null) throw new InvalidOperationException("FR zip 中未找到 fr.jar（压缩包可能损坏或版本不符）。");
+                CopyDirectory(Path.GetDirectoryName(frJar), Path.Combine(paths.GameRoot, "starsector-core"));
+                EnsureAgent(paths, "-javaagent:fr.jar", "-javaagent:fr-resource-cache-agent.jar");
+            }
+            finally { CleanupAfter(cleanupZip ? zip : null, temp, "FR"); }
         }
 
         public static void InstallHypernova(PathOptions paths, ReleaseInfo release)
         {
             string zip = Path.Combine(paths.GameRoot, "hypernova-latest.zip");
             DownloadFast(release.Url, zip);
-            string temp = Path.Combine(paths.GameRoot, "hypernova-extract");
-            if (Directory.Exists(temp)) Directory.Delete(temp, true);
-            ZipFile.ExtractToDirectory(zip, temp);
-            string info = FindFile(temp, "mod_info.json", "hypernova_infinite_engine");
-            if (info == null) throw new InvalidOperationException("Hypernova zip 中未找到 mod_info.json");
-            string source = Path.GetDirectoryName(info);
-            string target = Path.Combine(paths.GameRoot, "mods", "hypernova_infinite_engine");
-            if (Directory.Exists(target)) Directory.Move(target, target + ".bak-galaxykernel-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
-            CopyDirectory(source, target);
-            EnsureAgent(paths, "-javaagent:../mods/hypernova_infinite_engine/jars/hypernova.agent.jar", "-javaagent:fr.jar");
-            EnsureEnabledMod(paths, "hypernova_infinite_engine");
-            Cleanup(zip, temp);
+            InstallHypernovaZip(paths, zip, true);
+        }
+
+        public static bool InstallBundledHypernova(PathOptions paths)
+        {
+            string zip = Path.Combine(paths.PackageRoot, "bundled", "hypernova.zip");
+            if (!File.Exists(zip)) return false;
+            InstallHypernovaZip(paths, zip, false);
+            return true;
+        }
+
+        private static void InstallHypernovaZip(PathOptions paths, string zip, bool cleanupZip)
+        {
+            string temp = CreateExtractDirectory(paths, "hypernova-extract");
+            string backup = null;
+            try
+            {
+                ExtractZipSafe(zip, temp, "Hypernova");
+                string info = FindFile(temp, "mod_info.json", "hypernova_infinite_engine");
+                if (info == null) throw new InvalidOperationException("Hypernova zip 中未找到 mod_info.json（压缩包可能损坏或版本不符）。");
+                string source = Path.GetDirectoryName(info);
+                string target = Path.Combine(paths.GameRoot, "mods", "hypernova_infinite_engine");
+                if (Directory.Exists(target))
+                {
+                    backup = target + ".bak-galaxykernel-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                    Directory.Move(target, backup);
+                }
+                try
+                {
+                    CopyDirectory(source, target);
+                    EnsureAgent(paths, "-javaagent:../mods/hypernova_infinite_engine/jars/hypernova.agent.jar", "-javaagent:fr.jar");
+                    EnsureEnabledMod(paths, "hypernova_infinite_engine");
+                }
+                catch (Exception failure)
+                {
+                    string restoreError = RestoreOldDirectory(target, backup);
+                    if (restoreError != null) throw new InvalidOperationException("Hypernova 安装失败且恢复旧目录失败: " + failure.Message + "；恢复错误: " + restoreError + "；旧目录备份: " + backup, failure);
+                    throw;
+                }
+            }
+            finally { CleanupAfter(cleanupZip ? zip : null, temp, "Hypernova"); }
         }
 
         public static void InstallMiko(PathOptions paths, ReleaseInfo release)
         {
             string zip = Path.Combine(paths.GameRoot, "mikohime-latest.zip");
             DownloadFast(release.Url, zip);
-            string temp = Path.Combine(paths.GameRoot, "mikohime-extract");
-            if (Directory.Exists(temp)) Directory.Delete(temp, true);
-            ZipFile.ExtractToDirectory(zip, temp);
-            CopyMatches(temp, paths.GameRoot, "mikohime.properties", "mikohime");
-            CopyMatches(temp, paths.GameRoot, "miko_jxp.properties", "mikohime");
-            CopyMatches(temp, paths.GameRoot, ".rouge_owo", "mikohime");
-            CopyNative(temp, Path.Combine(paths.GameRoot, "mikohime", "windows"));
-            Directory.CreateDirectory(Path.Combine(paths.GameRoot, "mikohime"));
-            File.WriteAllText(Path.Combine(paths.GameRoot, "mikohime", "galaxy-kernel-component-version.txt"), release.Tag);
-            EnsureJdk28(paths);
-            Cleanup(zip, temp);
+            InstallMikoZip(paths, zip, release.Tag, true);
+        }
+
+        public static bool InstallBundledMiko(PathOptions paths)
+        {
+            string zip = Path.Combine(paths.PackageRoot, "bundled", "mikohime.zip");
+            if (!File.Exists(zip)) return false;
+            InstallMikoZip(paths, zip, "bundled", false);
+            return true;
+        }
+
+        private static void InstallMikoZip(PathOptions paths, string zip, string tag, bool cleanupZip)
+        {
+            string temp = CreateExtractDirectory(paths, "mikohime-extract");
+            try
+            {
+                ExtractZipSafe(zip, temp, "Mikohime");
+                EnsureJdk28(paths);
+                CopyMatches(temp, paths.GameRoot, "mikohime.properties", "mikohime");
+                CopyMatches(temp, paths.GameRoot, "miko_jxp.properties", "mikohime");
+                CopyMatches(temp, paths.GameRoot, ".rouge_owo", "mikohime");
+                CopyNative(temp, Path.Combine(paths.GameRoot, "mikohime", "windows"));
+                Directory.CreateDirectory(Path.Combine(paths.GameRoot, "mikohime"));
+                File.WriteAllText(Path.Combine(paths.GameRoot, "mikohime", "galaxy-kernel-component-version.txt"), tag);
+            }
+            finally { CleanupAfter(cleanupZip ? zip : null, temp, "Mikohime"); }
         }
 
         public static bool IsNewer(string installed, string latest)
@@ -239,21 +312,158 @@ namespace GalaxyKernelCore
 
         public static void EnsureJdk28(PathOptions paths)
         {
-            if (File.Exists(paths.JavaExe)) return;
+            if (File.Exists(paths.JavaExe))
+            {
+                VerifyJava28(paths.JavaExe);
+                return;
+            }
             string zip = Path.Combine(paths.GameRoot, "jdk28-download.zip");
+            string temp = null;
+            try
+            {
+                PrepareJdk28Zip(paths, zip);
+                temp = CreateExtractDirectory(paths, "jdk28-extract");
+                ExtractAndInstallJdk28(paths, zip, temp);
+            }
+            finally
+            {
+                CleanupAfter(zip, temp, "JDK 28");
+            }
+        }
+
+        private static void PrepareJdk28Zip(PathOptions paths, string zip)
+        {
+            string bundledZip = Path.Combine(paths.PackageRoot, "bundled", "jdk28.zip");
+            if (!File.Exists(bundledZip)) bundledZip = Path.Combine(paths.GameRoot, "bundled", "jdk28.zip");
+            if (File.Exists(bundledZip))
+            {
+                try { File.Copy(bundledZip, zip, true); return; }
+                catch (Exception failure) { Report("复制内置 JDK 28 包失败，尝试在线下载: " + failure.Message, 0); }
+            }
             string[] urls = { "https://api.adoptium.net/v3/binary/latest/28/ga/windows/x64/jdk/hotspot/normal/eclipse", "https://api.adoptium.net/v3/binary/latest/28/ea/windows/x64/jdk/hotspot/normal/eclipse" };
             Exception last = null;
             foreach (string url in urls) { try { DownloadFast(url, zip); last = null; break; } catch (Exception failure) { last = failure; } }
-            if (last != null) throw new InvalidOperationException("Java 28 下载失败: " + last.Message);
-            string temp = Path.Combine(paths.GameRoot, "jdk28-extract");
-            if (Directory.Exists(temp)) Directory.Delete(temp, true);
-            ZipFile.ExtractToDirectory(zip, temp);
+            if (last != null) throw new InvalidOperationException("Java 28 下载失败: " + last.Message + "；请检查网络，或将 jdk28.zip 放到 " + Path.Combine(paths.PackageRoot, "bundled") + " 后重试。");
+        }
+
+        private static void ExtractAndInstallJdk28(PathOptions paths, string zip, string temp)
+        {
+            ExtractZipSafe(zip, temp, "JDK 28");
             string java = FindFile(temp, "java.exe");
-            if (java == null) throw new InvalidOperationException("JDK zip 中未找到 bin/java.exe");
+            if (java == null) throw new InvalidOperationException("JDK zip 中未找到 bin/java.exe，无法安装 Java 28。");
+            VerifyJava28(java);
             string home = Directory.GetParent(Directory.GetParent(java).FullName).FullName;
-            if (Directory.Exists(paths.JavaHome)) Directory.Delete(paths.JavaHome, true);
-            Directory.Move(home, paths.JavaHome);
-            Cleanup(zip, temp);
+            ReplaceJdkHome(paths, home);
+        }
+
+        private static void ReplaceJdkHome(PathOptions paths, string newHome)
+        {
+            string oldBackup = null;
+            if (Directory.Exists(paths.JavaHome))
+            {
+                oldBackup = paths.JavaHome + ".bak-galaxykernel-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                try { Directory.Move(paths.JavaHome, oldBackup); }
+                catch (Exception failure) { throw BuildFsError("备份旧 JDK 28", paths.JavaHome, failure); }
+            }
+            try { Directory.Move(newHome, paths.JavaHome); }
+            catch (Exception failure)
+            {
+                string restoreError = RestoreOldJdk(paths.JavaHome, oldBackup);
+                string message = BuildFsError("安装新 JDK 28", paths.JavaHome, failure).Message;
+                if (restoreError != null) message += "；旧 JDK 恢复失败: " + restoreError + "；旧 JDK 备份保留在 " + oldBackup;
+                throw new InvalidOperationException(message, failure);
+            }
+        }
+
+        private static string RestoreOldJdk(string target, string oldBackup)
+        {
+            if (string.IsNullOrEmpty(oldBackup) || !Directory.Exists(oldBackup)) return null;
+            try
+            {
+                if (Directory.Exists(target)) DeleteDirectoryRobust(target, "不完整的新 JDK 目录");
+                Directory.Move(oldBackup, target);
+                return null;
+            }
+            catch (Exception failure) { return failure.Message; }
+        }
+
+        private static string CreateExtractDirectory(PathOptions paths, string purpose)
+        {
+            string root = Path.Combine(paths.GameRoot, ".galaxy-kernel-tmp");
+            try
+            {
+                Directory.CreateDirectory(root);
+                string dir = Path.Combine(root, purpose + "-" + Process.GetCurrentProcess().Id + "-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                Directory.CreateDirectory(dir);
+                return dir;
+            }
+            catch (Exception failure) { throw BuildFsError("创建临时解压目录", root, failure); }
+        }
+
+        private static void CleanupAfter(string zip, string temp, string label)
+        {
+            try { Cleanup(zip, temp); }
+            catch (Exception failure) { Report("清理 " + label + " 临时文件失败（可稍后手动删除）: " + failure.Message, 0); }
+        }
+
+        private static void ExtractZipSafe(string zip, string temp, string label)
+        {
+            try { ZipFile.ExtractToDirectory(zip, temp); }
+            catch (Exception failure) { throw BuildFsError("解压 " + label, temp, failure); }
+        }
+
+        private static string RestoreOldDirectory(string target, string backup)
+        {
+            if (string.IsNullOrEmpty(backup) || !Directory.Exists(backup)) return null;
+            try
+            {
+                if (Directory.Exists(target)) DeleteDirectoryRobust(target, "不完整的新目录");
+                Directory.Move(backup, target);
+                return null;
+            }
+            catch (Exception failure) { return failure.Message; }
+        }
+
+        private static InvalidOperationException BuildFsError(string action, string path, Exception failure)
+        {
+            string reason;
+            if (failure is UnauthorizedAccessException) reason = "访问被拒绝/权限不足（目录可能含只读文件，或被安全软件拦截）";
+            else if (failure is PathTooLongException) reason = "路径过长";
+            else if (failure is InvalidDataException) reason = "压缩包损坏或格式无效";
+            else if (failure is NotSupportedException || failure is ArgumentException) reason = "路径格式无效（含非法字符或卷标问题）";
+            else if (failure is IOException) reason = "文件被占用或路径不可访问（请关闭占用 Java/临时目录的程序）";
+            else reason = "文件系统错误";
+            string message = action + "失败：" + reason + "。路径: " + path;
+            if (failure != null && !string.IsNullOrEmpty(failure.Message)) message += "；原始错误: " + failure.Message;
+            return new InvalidOperationException(message + "。请确认游戏目录可写（路径可含空格/中文）、关闭占用程序并清除只读属性后重试。", failure);
+        }
+
+        private static void VerifyJava28(string java)
+        {
+            ProcessStartInfo info = new ProcessStartInfo(java, "-version");
+            info.UseShellExecute = false; info.RedirectStandardOutput = true; info.RedirectStandardError = true; info.CreateNoWindow = true;
+            Process process;
+            try { process = Process.Start(info); }
+            catch (Exception failure) { throw new InvalidOperationException("无法运行 Java 28 校验: " + java + "；文件可能损坏、被占用或不是可执行文件。请修复/重新安装 JDK 28。原始错误: " + failure.Message, failure); }
+            using (process)
+            {
+                if (!process.WaitForExit(10000))
+                {
+                    try { process.Kill(); } catch { }
+                    throw new InvalidOperationException("Java 28 校验超时（10 秒）: " + java + "；请确认 JDK 28 可正常执行，关闭占用程序或安全软件拦截后重试。");
+                }
+                string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+                if (process.ExitCode != 0) throw new InvalidOperationException("Java 28 校验失败（exit=" + process.ExitCode + "）: " + java + "；请修复/重新安装 JDK 28。输出: " + FirstOutputLine(output));
+                if (output.IndexOf("version \"28", StringComparison.Ordinal) < 0 && output.IndexOf("28.0", StringComparison.Ordinal) < 0)
+                    throw new InvalidOperationException("检测到的 Java 不是 28 版本（旧 Java 17/8 等不兼容）: " + FirstOutputLine(output) + "；本作需要 Java 28（JDK 28），请在星核控制台执行“一键安装 / 修复”或重新安装 JDK 28。文件: " + java);
+            }
+        }
+
+        private static string FirstOutputLine(string output)
+        {
+            if (string.IsNullOrEmpty(output)) return "(无输出)";
+            string[] lines = output.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            return lines.Length > 0 ? lines[0].Trim() : "(无输出)";
         }
 
         public static ComponentStatus Status(PathOptions paths, bool wantFr, bool wantHypernova, bool wantMiko, bool wantVram)
@@ -284,7 +494,7 @@ namespace GalaxyKernelCore
                 if (!ok) missing.Append("VramOptimizer "); versions.Add("VramOptimizer=" + (ver ?? "missing"));
             }
             status.AllBaked = missing.Length == 0;
-            status.Baked = status.AllBaked ? "全部烘焙: 是" : "全部烘焙: 否（缺失: " + missing.ToString().Trim() + "）";
+            status.Baked = status.AllBaked ? "组件齐全: 是" : "组件齐全: 否（缺失: " + missing.ToString().Trim() + "）";
             status.Versions = string.Join(", ", versions.ToArray());
             return status;
         }
@@ -300,34 +510,56 @@ namespace GalaxyKernelCore
             return File.Exists(Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "jars", "galaxy-kernel-mod.jar")) && File.Exists(Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "agent", "galaxy-kernel-agent.jar"));
         }
 
+        private static List<string> MikoArgFiles(PathOptions paths)
+        {
+            List<string> files = new List<string>();
+            if (!Directory.Exists(paths.GameRoot)) return files;
+            foreach (string name in new string[] { "Miko_Simple.txt", "Miko_Lite.txt" })
+            {
+                string file = Path.Combine(paths.GameRoot, name);
+                if (File.Exists(file)) files.Add(file);
+            }
+            foreach (string file in Directory.GetFiles(paths.GameRoot, "Miko_*.txt"))
+            {
+                if (files.Contains(file)) continue;
+                try { if (File.ReadAllText(file).IndexOf("StarfarerLauncher", StringComparison.Ordinal) >= 0) files.Add(file); } catch { }
+            }
+            return files;
+        }
+
         private static bool HasAgent(PathOptions paths, string name)
         {
-            string path = Path.Combine(paths.GameRoot, "Miko_Simple.txt");
-            return File.Exists(path) && File.ReadAllText(path).IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0;
+            List<string> files = MikoArgFiles(paths);
+            if (files.Count == 0) return false;
+            foreach (string file in files)
+            {
+                try { if (File.ReadAllText(file).IndexOf(name, StringComparison.OrdinalIgnoreCase) < 0) return false; } catch { return false; }
+            }
+            return true;
         }
 
         private static void EnsureAgent(PathOptions paths, string line, string before)
         {
-            string path = Path.Combine(paths.GameRoot, "Miko_Simple.txt");
-            if (!File.Exists(path)) return;
-            string text = File.ReadAllText(path);
-            if (text.IndexOf(line, StringComparison.OrdinalIgnoreCase) >= 0) return;
-            GameConfig.Backup(path);
-            if (before != null && text.IndexOf(before, StringComparison.OrdinalIgnoreCase) >= 0) text = text.Replace(before, line + "\r\n" + before);
-            else text = text + "\r\n" + line;
-            File.WriteAllText(path, text, new UTF8Encoding(false));
+            foreach (string path in MikoArgFiles(paths))
+            {
+                string text = File.ReadAllText(path);
+                if (text.IndexOf(line, StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                GameConfig.Backup(path);
+                if (before != null && text.IndexOf(before, StringComparison.OrdinalIgnoreCase) >= 0) text = text.Replace(before, line + "\r\n" + before);
+                else text = text + "\r\n" + line;
+                File.WriteAllText(path, text, new UTF8Encoding(false));
+            }
         }
 
         private static void EnsureEnabledMod(PathOptions paths, string id)
         {
             string path = Path.Combine(paths.GameRoot, "mods", "enabled_mods.json");
             if (!File.Exists(path)) return;
-            string text = File.ReadAllText(path);
-            if (text.IndexOf("\"" + id + "\"", StringComparison.OrdinalIgnoreCase) >= 0) return;
+            List<string> ids = EnabledModsStore.Load(path);
+            if (ids.Exists(delegate(string existing) { return string.Equals(existing, id, StringComparison.OrdinalIgnoreCase); })) return;
             GameConfig.Backup(path);
-            int index = text.IndexOf("[");
-            if (index >= 0) text = text.Insert(index + 1, "\r\n    \"" + id + "\",");
-            File.WriteAllText(path, text, new UTF8Encoding(false));
+            ids.Add(id);
+            EnabledModsStore.Save(path, ids);
         }
 
         private static string FindFile(string root, string fileName, string contains = null)
@@ -377,8 +609,48 @@ namespace GalaxyKernelCore
 
         private static void Cleanup(string zip, string temp)
         {
-            if (File.Exists(zip)) File.Delete(zip);
-            if (Directory.Exists(temp)) Directory.Delete(temp, true);
+            if (!string.IsNullOrEmpty(temp) && Directory.Exists(temp)) DeleteDirectoryRobust(temp, "临时目录");
+            if (string.IsNullOrEmpty(zip) || !File.Exists(zip)) return;
+            try
+            {
+                FileAttributes attributes = File.GetAttributes(zip);
+                if ((attributes & FileAttributes.ReadOnly) != 0) File.SetAttributes(zip, attributes & ~FileAttributes.ReadOnly);
+                File.Delete(zip);
+            }
+            catch (Exception failure) { throw BuildFsError("清理临时压缩包", zip, failure); }
+        }
+
+        private static void ClearReadOnly(string root)
+        {
+            try { FileAttributes attributes = File.GetAttributes(root); if ((attributes & FileAttributes.ReadOnly) != 0) File.SetAttributes(root, attributes & ~FileAttributes.ReadOnly); } catch { }
+            try
+            {
+                foreach (string file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+                {
+                    try { FileAttributes attributes = File.GetAttributes(file); if ((attributes & FileAttributes.ReadOnly) != 0) File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly); } catch { }
+                }
+                foreach (string directory in Directory.GetDirectories(root, "*", SearchOption.AllDirectories))
+                {
+                    try { FileAttributes attributes = File.GetAttributes(directory); if ((attributes & FileAttributes.ReadOnly) != 0) File.SetAttributes(directory, attributes & ~FileAttributes.ReadOnly); } catch { }
+                }
+            }
+            catch { }
+        }
+
+        private static void DeleteDirectoryRobust(string path, string label)
+        {
+            if (string.IsNullOrEmpty(path) || !Directory.Exists(path)) return;
+            Exception last = null;
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                try { ClearReadOnly(path); Directory.Delete(path, true); return; }
+                catch (Exception failure)
+                {
+                    last = failure;
+                    if (attempt < 4) Thread.Sleep(200 * (attempt + 1));
+                }
+            }
+            throw BuildFsError("清理临时目录(" + label + ")", path, last);
         }
     }
 

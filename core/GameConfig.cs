@@ -17,6 +17,7 @@ namespace GalaxyKernelCore
         public bool BatchCommodityParallel = true;
         public bool StarSystemSchedule = true;
         public bool MarketEventCache = true;
+        public bool AggressiveCampaignParallel = true;
     }
 
     internal sealed class ScreenValues
@@ -35,9 +36,11 @@ namespace GalaxyKernelCore
     {
         public static string PerformancePath(PathOptions paths)
         {
+            // The installed game config is the live source of truth; package config is only a fallback.
+            string game = Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "config", "galaxy-kernel.properties");
+            if (File.Exists(game)) return game;
             string package = Path.Combine(paths.PackageRoot, "config", "galaxy-kernel.properties");
-            if (File.Exists(package)) return package;
-            return Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "config", "galaxy-kernel.properties");
+            return File.Exists(package) ? package : game;
         }
 
         public static PerformanceValues ReadPerformance(PathOptions paths)
@@ -63,6 +66,7 @@ namespace GalaxyKernelCore
                 else if (key == "batchCommodityParallel") values.BatchCommodityParallel = value == "true";
                 else if (key == "starSystemSchedule") values.StarSystemSchedule = value == "true";
                 else if (key == "marketEventCache") values.MarketEventCache = value == "true";
+                else if (key == "aggressiveCampaignParallel") values.AggressiveCampaignParallel = value == "true";
             }
             return values;
         }
@@ -79,11 +83,34 @@ namespace GalaxyKernelCore
             updates["batchCommodityParallel"] = values.BatchCommodityParallel ? "true" : "false";
             updates["starSystemSchedule"] = values.StarSystemSchedule ? "true" : "false";
             updates["marketEventCache"] = values.MarketEventCache ? "true" : "false";
-            UpdatePropertyFile(PerformancePath(paths), updates);
-            string mod = Path.Combine(paths.PackageRoot, "mod", "galaxy-kernel", "config", "galaxy-kernel.properties");
-            if (File.Exists(mod)) UpdatePropertyFile(mod, updates);
-            string installed = Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "config", "galaxy-kernel.properties");
-            if (File.Exists(installed)) UpdatePropertyFile(installed, updates);
+            updates["aggressiveCampaignParallel"] = values.AggressiveCampaignParallel ? "true" : "false";
+            List<string> targets = new List<string>();
+            targets.Add(PerformancePath(paths));
+            targets.Add(Path.Combine(paths.PackageRoot, "config", "galaxy-kernel.properties"));
+            targets.Add(Path.Combine(paths.PackageRoot, "mod", "galaxy-kernel", "config", "galaxy-kernel.properties"));
+            targets.Add(Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "config", "galaxy-kernel.properties"));
+            Dictionary<string, string> snapshots = new Dictionary<string, string>();
+            foreach (string target in targets)
+            {
+                if (!File.Exists(target)) continue;
+                string key = Path.GetFullPath(target);
+                if (!snapshots.ContainsKey(key)) snapshots[key] = File.ReadAllText(target);
+            }
+            try
+            {
+                foreach (string target in targets)
+                {
+                    if (File.Exists(target)) UpdatePropertyFile(target, updates);
+                }
+            }
+            catch
+            {
+                foreach (KeyValuePair<string, string> snapshot in snapshots)
+                {
+                    try { File.WriteAllText(snapshot.Key, snapshot.Value, new UTF8Encoding(false)); } catch { }
+                }
+                throw;
+            }
         }
 
         private static void UpdatePropertyFile(string path, Dictionary<string, string> updates)
@@ -129,11 +156,23 @@ namespace GalaxyKernelCore
         public static void WriteScreen(PathOptions paths, ScreenValues values)
         {
             string path = SettingsPath(paths);
-            Backup(path);
+            if (!File.Exists(path)) throw new FileNotFoundException("settings.json 缺失，无法写入屏幕配置", path);
             string text = File.ReadAllText(path);
+            if (!Regex.IsMatch(text, "\"fps\"\\s*:\\s*\\d+") || !Regex.IsMatch(text, "\"vsync\"\\s*:\\s*(true|false)"))
+                throw new InvalidOperationException("settings.json 缺少 fps/vsync 字段，未写入");
+            Backup(path);
             text = Regex.Replace(text, "(\"fps\"\\s*:\\s*)\\d+", "${1}" + values.Fps);
             text = Regex.Replace(text, "(\"vsync\"\\s*:\\s*)(true|false)", "${1}" + (values.Vsync ? "true" : "false"));
             File.WriteAllText(path, text, new UTF8Encoding(false));
+        }
+
+        private static int ReadMegabytes(string text, string option, int fallback)
+        {
+            Match match = Regex.Match(text, option + "(\\d+)([mMgG])");
+            if (!match.Success) return fallback;
+            int value;
+            if (!int.TryParse(match.Groups[1].Value, out value)) return fallback;
+            return match.Groups[2].Value.Equals("g", StringComparison.OrdinalIgnoreCase) ? value * 1024 : value;
         }
 
         public static MemoryValues ReadMemory(PathOptions paths)
@@ -142,40 +181,47 @@ namespace GalaxyKernelCore
             string path = MikoPath(paths);
             if (!File.Exists(path)) return values;
             string text = File.ReadAllText(path);
-            Match min = Regex.Match(text, "(?m)^-Xms(\\d+)m\\s*$");
-            Match max = Regex.Match(text, "(?m)^-Xmx(\\d+)m\\s*$");
-            if (min.Success) values.MinMb = int.Parse(min.Groups[1].Value);
-            if (max.Success) values.MaxMb = int.Parse(max.Groups[1].Value);
+            values.MinMb = ReadMegabytes(text, "-Xms", values.MinMb);
+            values.MaxMb = ReadMegabytes(text, "-Xmx", values.MaxMb);
             return values;
         }
 
         public static void WriteMemory(PathOptions paths, MemoryValues values)
         {
             string miko = MikoPath(paths);
-            if (File.Exists(miko))
+            string info = Path.Combine(paths.GameRoot, "Miko_Info.txt");
+            string vm = Path.Combine(paths.GameRoot, "vmparams");
+            string mikoText = File.Exists(miko) ? File.ReadAllText(miko) : null;
+            string infoText = File.Exists(info) ? File.ReadAllText(info) : null;
+            string vmText = File.Exists(vm) ? File.ReadAllText(vm) : null;
+            if (mikoText != null && (!Regex.IsMatch(mikoText, "-Xms\\d+[mMgG]") || !Regex.IsMatch(mikoText, "-Xmx\\d+[mMgG]")))
+                throw new InvalidOperationException("Miko_Simple.txt 缺少 -Xms/-Xmx，未写入");
+            if (vmText != null && (!Regex.IsMatch(vmText, "-Xms\\d+[mMgG]") || !Regex.IsMatch(vmText, "-Xmx\\d+[mMgG]")))
+                throw new InvalidOperationException("vmparams 缺少 -Xms/-Xmx，未写入");
+            if (infoText != null && !Regex.IsMatch(infoText, "(?m)^Memory allocation\\s*:\\s*\\d+ MB"))
+                throw new InvalidOperationException("Miko_Info.txt 缺少 Memory allocation 字段，未写入");
+            bool launchChanged = false;
+            if (mikoText != null)
             {
                 Backup(miko);
-                string text = File.ReadAllText(miko);
-                text = Regex.Replace(text, "(?m)^-Xms\\d+m\\s*$", "-Xms" + values.MinMb + "m");
-                text = Regex.Replace(text, "(?m)^-Xmx\\d+m\\s*$", "-Xmx" + values.MaxMb + "m");
-                File.WriteAllText(miko, text, new UTF8Encoding(false));
+                string updated = Regex.Replace(mikoText, "-Xms\\d+[mMgG]", "-Xms" + values.MinMb + "m");
+                updated = Regex.Replace(updated, "-Xmx\\d+[mMgG]", "-Xmx" + values.MaxMb + "m");
+                File.WriteAllText(miko, updated, new UTF8Encoding(false)); launchChanged = true;
             }
-            string info = Path.Combine(paths.GameRoot, "Miko_Info.txt");
-            if (File.Exists(info))
+            if (infoText != null)
             {
                 Backup(info);
-                string text = File.ReadAllText(info);
-                text = Regex.Replace(text, "(?m)^Memory allocation\\s*:\\s*\\d+ MB", "Memory allocation    : " + values.MaxMb + " MB");
-                File.WriteAllText(info, text, new UTF8Encoding(false));
+                string updated = Regex.Replace(infoText, "(?m)^Memory allocation\\s*:\\s*\\d+ MB", "Memory allocation    : " + values.MaxMb + " MB");
+                File.WriteAllText(info, updated, new UTF8Encoding(false));
             }
-            string vm = Path.Combine(paths.GameRoot, "vmparams");
-            if (File.Exists(vm))
+            if (vmText != null)
             {
                 Backup(vm);
-                string text = File.ReadAllText(vm);
-                text = Regex.Replace(text, "-Xmx\\d+[mg] -Xms\\d+[mg]", "-Xmx" + values.MaxMb + "m -Xms" + values.MinMb + "m");
-                File.WriteAllText(vm, text, new UTF8Encoding(false));
+                string updated = Regex.Replace(vmText, "-Xms\\d+[mMgG]", "-Xms" + values.MinMb + "m");
+                updated = Regex.Replace(updated, "-Xmx\\d+[mMgG]", "-Xmx" + values.MaxMb + "m");
+                File.WriteAllText(vm, updated, new UTF8Encoding(false)); launchChanged = true;
             }
+            if (!launchChanged) throw new InvalidOperationException("未找到 Miko_Simple.txt 或 vmparams，无法写入内存分配");
         }
 
         public static string InstalledOptimizations(PathOptions paths)
