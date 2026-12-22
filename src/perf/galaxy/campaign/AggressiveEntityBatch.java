@@ -12,6 +12,7 @@ import perf.galaxy.batch.BatchDiagnostics;
 import perf.galaxy.batch.BatchPhase;
 import perf.galaxy.batch.FrameBatch;
 import perf.galaxy.batch.FrameStage;
+import perf.galaxy.compat.CompatRuntime;
 import perf.galaxy.config.GalaxySettings;
 
 /** Aggressive non-fleet entity advance batch; CampaignFleet remains owned by AggressiveFleetBatch. */
@@ -29,14 +30,22 @@ public final class AggressiveEntityBatch {
     private AggressiveEntityBatch() { }
 
     public static boolean enabled() {
+        if (!AggressiveFleetBatch.enabled()) {
+            cachedEnabled = false;
+            cachedAt = System.currentTimeMillis();
+            return false;
+        }
+        String override = System.getProperty("starsector.galaxy.aggressiveEntityParallel");
+        if (override != null) {
+            cachedEnabled = Boolean.parseBoolean(override.trim());
+            cachedAt = System.currentTimeMillis();
+            return cachedEnabled;
+        }
         long now = System.currentTimeMillis();
         if (now - cachedAt < 1000L) return cachedEnabled;
         cachedAt = now;
-        boolean value = AggressiveFleetBatch.enabled() && GalaxySettings.getBoolean("aggressiveEntityParallel", true);
-        String override = System.getProperty("starsector.galaxy.aggressiveEntityParallel");
-        if (override != null) value = value && Boolean.parseBoolean(override.trim());
-        cachedEnabled = value;
-        return value;
+        cachedEnabled = GalaxySettings.getBoolean("aggressiveEntityParallel", true);
+        return cachedEnabled;
     }
 
     public static boolean skipIfPreAdvanced(final CampaignEntity entity) {
@@ -80,7 +89,8 @@ public final class AggressiveEntityBatch {
                 for (Object item : entities) {
                     if (item instanceof CampaignEntity && !(item instanceof CampaignFleet)) {
                         CampaignEntity entity = (CampaignEntity) item;
-                        if (scratch.seen.add(entity)) scratch.jobs.add(entity);
+                        if (CompatRuntime.isParallelItemAllowed("campaign.entity", entity, entity.getClass().getName())
+                                && scratch.seen.add(entity)) scratch.jobs.add(entity);
                     }
                 }
             } catch (Throwable ignored) { }

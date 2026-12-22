@@ -6,6 +6,8 @@
 package io.combatturbo.agent.ai;
 
 import java.util.function.IntConsumer;
+import perf.galaxy.api.FeatureIds;
+import perf.galaxy.compat.CompatRuntime;
 import perf.galaxy.parallel.PerfRuntime;
 
 /** Drop-in replacement for the upstream wave4 AI worker pool, backed by PerfRuntime. */
@@ -35,6 +37,25 @@ public final class CombatWorkerPool implements AutoCloseable {
         return PerfRuntime.workers();
     }
 
+    /** Frozen feature switch for the combat AI parallel lane. */
+    public static boolean parallelEnabled() {
+        try {
+            return CompatRuntime.isFeatureEnabled(FeatureIds.COMBAT_AI_PARALLEL);
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
+    /** Per-item admission filter applied by CT's DualLaneGate/ParallelAiRuntime collection points. */
+    public static boolean admitItem(Object item) {
+        if (item == null) return true;
+        try {
+            return CompatRuntime.isParallelItemAllowed("combat.ai", item, item.getClass().getName());
+        } catch (Throwable failure) {
+            return true;
+        }
+    }
+
     public boolean run(int count, IntConsumer body) {
         validate(count, body);
         synchronized (lock) {
@@ -48,7 +69,19 @@ public final class CombatWorkerPool implements AutoCloseable {
         }
         Throwable failure = null;
         try {
-            failure = PerfRuntime.forEachCatching("combat-ai", count, 1, chunkFor(count), wrap(body));
+            if (!parallelEnabled()) {
+                IntConsumer serial = wrap(body);
+                for (int index = 0; index < count; index++) {
+                    try {
+                        serial.accept(index);
+                    } catch (Throwable thrown) {
+                        failure = thrown;
+                        break;
+                    }
+                }
+            } else {
+                failure = PerfRuntime.forEachCatching("combat-ai", count, 1, chunkFor(count), wrap(body));
+            }
         } catch (Throwable thrown) {
             failure = thrown;
         } finally {

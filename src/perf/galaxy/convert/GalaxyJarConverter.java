@@ -10,8 +10,10 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.TreeMap;
@@ -28,6 +30,8 @@ import perf.galaxy.agent.FastXmlWriterPatcher;
 import perf.galaxy.agent.FastMathNormalizeAnglePatcher;
 import perf.galaxy.agent.CollisionImpulseClampPatcher;
 import perf.galaxy.agent.CommodityDirtyPatcher;
+import perf.galaxy.compat.CompatMode;
+import perf.galaxy.compat.CompatRuntime;
 import perf.galaxy.config.GalaxySettings;
 import perf.galaxy.agent.CommodityOnMarketPatcher;
 import perf.galaxy.agent.LocationIndexPatcher;
@@ -69,6 +73,7 @@ public final class GalaxyJarConverter {
             return 1;
         }
         Path jar = null;
+        Path gameRootArg = null;
         String profile = GalaxySettings.get("profile");
         if (profile == null) {
             profile = "all";
@@ -76,7 +81,8 @@ public final class GalaxyJarConverter {
         boolean force = false;
         for (int i = 1; i < args.length; i++) {
             if ("--game-root".equals(args[i]) && i + 1 < args.length) {
-                jar = Paths.get(args[++i], JAR_RELATIVE);
+                gameRootArg = Paths.get(args[++i]).toAbsolutePath().normalize();
+                jar = gameRootArg.resolve(JAR_RELATIVE);
             } else if ("--jar".equals(args[i]) && i + 1 < args.length) {
                 jar = Paths.get(args[++i]);
             } else if ("--profile".equals(args[i]) && i + 1 < args.length) {
@@ -95,6 +101,7 @@ public final class GalaxyJarConverter {
             throw new IOException("jar not found: " + jar);
         }
         checkProfile(profile);
+        if (!"restore".equals(action)) initCompat(gameRootArg, jar);
         if ("check".equals(action)) {
             return check(jar, profile);
         }
@@ -104,6 +111,35 @@ public final class GalaxyJarConverter {
         return restore(jar, force);
     }
 
+    private static void initCompat(Path gameRootArg, Path jar) {
+        try {
+            String explicit = System.getProperty("starsector.galaxy.modsDir");
+            Path mods = null;
+            if (explicit != null && !explicit.trim().isEmpty()) {
+                mods = Paths.get(explicit.trim()).toAbsolutePath().normalize();
+            } else {
+                List<Path> candidates = new ArrayList<Path>();
+                if (gameRootArg != null) candidates.add(gameRootArg.resolve("mods"));
+                Path cwd = Paths.get("").toAbsolutePath().normalize();
+                candidates.add(cwd.resolve("mods"));
+                candidates.add(cwd.resolve("..").resolve("mods").normalize());
+                Path parent = jar.getParent();
+                if (parent != null && parent.getParent() != null) candidates.add(parent.getParent().resolve("mods"));
+                for (Path candidate : candidates) {
+                    if (Files.isDirectory(candidate)) {
+                        mods = candidate;
+                        break;
+                    }
+                }
+            }
+            CompatMode mode = CompatMode.parse(System.getProperty("starsector.galaxy.compat", "default"));
+            java.util.function.Consumer<String> sink = mode == CompatMode.OFF ? line -> { } : line -> System.out.println(line);
+            CompatRuntime.initForDirectory(mods, mode, sink);
+        } catch (Throwable failure) {
+            System.out.println("WARN compat init failed: " + failure);
+        }
+    }
+
     private static int check(Path jar, String profile) throws Exception {
         Map<String, byte[]> helpers = loadRuntimeHelpers();
         int requiredOk = 0;
@@ -111,6 +147,11 @@ public final class GalaxyJarConverter {
         try (JarFile input = new JarFile(jar.toFile())) {
             for (String name : TARGETS.keySet()) {
                 if (!activeTarget(name, profile)) {
+                    continue;
+                }
+                ConverterCompat.Skip skip = ConverterCompat.skipFor(name, TARGETS.get(name));
+                if (skip != null) {
+                    System.out.println(ConverterCompat.outputLine(name, skip));
                     continue;
                 }
                 if (required(name, profile)) {
@@ -173,6 +214,7 @@ public final class GalaxyJarConverter {
             String profile) throws Exception {
         int patched = 0;
         int seenTargets = 0;
+        List<String> yieldMarkers = new ArrayList<String>();
         int activeTargets = 0;
         for (String name : TARGETS.keySet()) {
             if (activeTarget(name, profile)) {
@@ -193,6 +235,15 @@ public final class GalaxyJarConverter {
                 if (className != null && TARGETS.containsKey(className)
                         && activeTarget(className, profile)) {
                     seenTargets++;
+                    ConverterCompat.Skip skip = ConverterCompat.skipFor(className, TARGETS.get(className));
+                    if (skip != null) {
+                        System.out.println(ConverterCompat.outputLine(className, skip));
+                        if (skip.markerLine() != null && !yieldMarkers.contains(skip.markerLine())) {
+                            yieldMarkers.add(skip.markerLine());
+                        }
+                        writeEntry(output, name, data);
+                        continue;
+                    }
                     byte[] transformed = transform(className, data, profile);
                     if (transformed == null) {
                         if (required(className, profile)) {
@@ -216,11 +267,11 @@ public final class GalaxyJarConverter {
             for (Map.Entry<String, byte[]> helper : helpers.entrySet()) {
                 writeEntry(output, helper.getKey(), helper.getValue());
             }
-            writeEntry(output, MARKER, marker(source, profile).getBytes("UTF-8"));
+            writeEntry(output, MARKER, marker(source, profile, yieldMarkers).getBytes("UTF-8"));
         }
     }
 
-    private static String marker(Path source, String profile) throws Exception {
+    private static String marker(Path source, String profile, List<String> yieldMarkers) throws Exception {
         boolean all = "all".equals(profile);
         boolean scheduled = all || "aggressive".equals(profile);
         return "version=" + CONVERTER_VERSION + System.lineSeparator()
@@ -240,7 +291,19 @@ public final class GalaxyJarConverter {
                 + "fastXmlReader=" + GalaxySettings.getBoolean("fastXmlReader", true) + System.lineSeparator()
                 + "fastXmlWriter=" + GalaxySettings.getBoolean("fastXmlWriter", true) + System.lineSeparator()
                 + "combatMembership=" + GalaxySettings.getBoolean("combatMembership", true) + System.lineSeparator()
+                + yieldMarkerText(yieldMarkers)
                 + "sourceSha256=" + sha256(source) + System.lineSeparator();
+    }
+
+    private static String yieldMarkerText(List<String> lines) {
+        if (lines == null || lines.isEmpty()) return "";
+        List<String> sorted = new ArrayList<String>(lines);
+        java.util.Collections.sort(sorted);
+        StringBuilder out = new StringBuilder();
+        for (String line : sorted) {
+            out.append(line).append(System.lineSeparator());
+        }
+        return out.toString();
     }
 
     private static boolean skipEntry(String name, Map<String, byte[]> helpers) {

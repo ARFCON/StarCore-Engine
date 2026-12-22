@@ -20,10 +20,15 @@ namespace GalaxyKernelShared
     /// <summary>Single source of truth for JVM argument compatibility across launcher and core.</summary>
     public static class JvmArgumentSanitizer
     {
+        public const int RequiredJavaMajor = 25;
+        public const string JavaDisplayName = "Java 25";
+        public const string JavaDirName = "jdk-25";
+        public const string BundledArchiveName = "jdk25.zip";
+        public static bool IsSupportedJavaMajor(int major) { return major >= RequiredJavaMajor; }
         private const int ProbeTimeoutMs = 5000;
         private const int MaxValidationRounds = 64;
         private static readonly Regex RemovedPattern = new Regex(
-            @"(?<!\S)(?:-noverify|-Xverify:none|-Xincgc|-XX:[+-](?:UseXMMForArrayCopy|UseXMMForArrayCopyStub|UseVectorStubs|AlwaysCompileLoopMethods|UseCompressedClassPointers|ParallelRefProcEnabled|AlwaysAtomicAccesses|UseConcMarkSweepGC|UseParNewGC)|-XX:MaxPermSize=\S+)(?!\S)",
+            @"(?<!\S)(?:-noverify|-Xverify:none|-Xincgc|--enable-final-field-mutation(?:=\S+)?|-XX:[+-](?:UseXMMForArrayCopy|UseXMMForArrayCopyStub|UseVectorStubs|AlwaysCompileLoopMethods|UseCompressedClassPointers|ParallelRefProcEnabled|AlwaysAtomicAccesses|UseConcMarkSweepGC|UseParNewGC|HotCodeHeap|BytecodeVerificationLocal|BytecodeVerificationRemote|ZGenerational)|-XX:MaxPermSize=\S+)(?!\S)",
             RegexOptions.Compiled);
         private static readonly Regex FallbackPattern = new Regex(
             @"(?<!\S)-XX:ShenandoahGCMode(?:=\S+)?(?!\S)", RegexOptions.Compiled);
@@ -55,7 +60,7 @@ namespace GalaxyKernelShared
         };
         private static readonly HashSet<string> FileOptions = new HashSet<string>(StringComparer.Ordinal)
         {
-            "CompileCommandFile", "LogFile", "SharedArchiveFile", "ReplayDataFile", "DumpLoadedClassList",
+            "CompileCommandFile", "CompilerDirectivesFile", "LogFile", "SharedArchiveFile", "ReplayDataFile", "DumpLoadedClassList",
             "LoadClassList", "ShowMessageBoxOnError", "HeapDumpOnOutOfMemoryError", "HeapDumpBeforeFullGC",
             "HeapDumpAfterFullGC"
         };

@@ -1,84 +1,38 @@
-# Galaxy Kernel Mod 与第三方优化整合
+# Galaxy Kernel Mod、安装/卸载与第三方优化整合（0.70.0 两件套发布版；0.60 历史基线见文末）
 
-> Stale: 2026-12-19 已复核
+> Stale: 2026-12-23 已复核 ｜ 状态：0.70.0 两件套发布版（0.63 开发线特性归入 0.70.0；本地发布目录与 GitHub Releases v0.70.0（tag v0.70.0）资产/SHA 以发布页与 `SHA256SUMS.txt` 为准；本地 live 保持 0.62.0 未部署；启动验证由用户最后自做，我方未实机启动）｜ 相关：[MOD-COMPAT-API.md](MOD-COMPAT-API.md)、[MOD-MANAGER.md](MOD-MANAGER.md)、[BAKING.md](BAKING.md)、[COMPLIANCE.md](COMPLIANCE.md)、[UNFINISHED-0.70.md](UNFINISHED-0.70.md)
+> 单一源入口：[INDEX.md](../INDEX.md)
 
-## 范围
+## 1. Mod 结构与内容（0.70.0 当前）
 
-把用户提供的第三方优化 Mod `<上游 Combat Turbo 源码>`（Starsector Combat Turbo v0.9.3，MIT，作者 yaoshi / Starsector Combat Turbo Contributors）**代码合并进 Galaxy Kernel 自有 JAR 构建**，不再在 `mods/galaxy-kernel` 中单独挂载上游 mod/agent JAR。
+- `mod/galaxy-kernel/`：`mod_info.json`（id `galaxy_kernel`，version **0.70.0**，gameVersion `0.98a-RC8`，modPlugin `perf.galaxy.mod.GalaxyKernelModPlugin`）；`jars/galaxy-kernel-mod.jar`；`agent/galaxy-kernel-agent.jar`；`api/galaxy-api-1.0.0.jar`；`config/galaxy-kernel.properties`、`config/combat_turbo.properties`（模板 72 键，两份一致）；`LICENSE-COMBAT-TURBO-MIT.txt`、`THIRD-PARTY-ASM.txt`；`README-UPSTREAM.md`、`CHANGELOG-UPSTREAM.md`。
+- 游戏本体补丁：`galaxy-converter` 把 JAR 索引/市场加速等补丁写入 `starfarer_obf.jar`（仅处理游戏本体 JAR，不改第三方 Mod 类或 JAR）；agent 负责运行时类转换与 Combat Turbo 0.9.5 补丁（近全量源码并入：上游 92/93 源 + 1 adapter = 93/93 覆盖；CFR/Vine 回退 0；仅 shaded ASM 9.9.1 二进制；见 [COMPLIANCE.md](COMPLIANCE.md)）。
+- 统一 agent 入口 `perf.galaxy.agent.GalaxyCombinedAgent`：`CombatTurboPremain.premain`（own-bundle 守卫，仅跳过自身 StarCore token；保留外部 CT/SSOptimizer/重复加载 latch 拒绝）→ `GalaxyAgent.premain` → `GalaxyBvhGuard`；入口/关键状态写 `galaxy-agent.log`，CT 补丁日志写 `config/log.path`（默认 `logs/combat-turbo.log`）。
+- 运行时配置由 `config/galaxy-kernel.properties`（及系统属性覆盖）提供；**安装/升级必须保留用户已有配置值与未知键、补缺合并，不得覆盖**（W6 离线夹具 359/359（PS5.1+pwsh7 各 359/0，合计 718/0；墙钟 95.21s；B2–B7 已完成）已验证；真实安装器/实机未跑）；默认模板 68→72 键（+4 FighterAI 键默认 true；CT campaign 3 键关闭 market/memory/entity 均 false；5 个退役键仅注释说明）；`safeMode=false`/`--safe-mode` 13 项见 [FLAGS.md](FLAGS.md)。
 
-- 上游原始二进制仅作本地构建输入：`vendor/combat-turbo-agent.jar`（ASM 9.11.1 已替换）、`vendor/combat-turbo-mod.jar`；原始参考另存 `reference/combat-turbo-0.9.3`（不随公开包分发）。
-- 合并后 Mod 只加载 `jars/galaxy-kernel-mod.jar`（含上游 `io.combatturbo.mod.*` + 我们的前端）；agent 只加载 `agent/galaxy-kernel-agent.jar`（含上游 `io.combatturbo.agent.*` + 我们的 `perf.galaxy.agent.*`，统一入口 `GalaxyCombinedAgent`）。
-- 许可：保留 MIT LICENSE、ASM 3-Clause 与上游 README/CHANGELOG；上游作者署名保留。
+## 2. 安装/更新（0.70.0 当前；脚本/离线夹具已验证，真实安装器端到端未实机验证）
 
-## 为什么修改 agent 的 ASM
+- 发布包结构（0.70.0 两件套改版）：**`StarCore-Engine-v0.70.0-final.zip`**（主程序 + 内嵌 `bundled/` 15 文件：`fr.zip`、`hypernova.zip`、`vramoptimizer.zip`、`manifest.json`（5 条目）、`NOTICE.txt`、`LICENSES/` 10 文件；**不含 `jdk25.zip`**；主程序含 `GalaxyKernelCore.exe`、脚本、`dist/` 程序/`galaxy-converter.jar`/`galaxy-agent.jar`/`galaxy-api-1.0.0.jar`、`config/`、`docs/` 公开文档子集、`INDEX.md`、`README.md`）+ **`StarCore-Engine-v0.70.0-mod.zip`**（顶层 `galaxy-kernel/`，14 条目）；**不再生成 `bundled.7z`**。**正式包尺寸/哈希不写死，以 `SHA256SUMS.txt`/发布记录为准**；`New-ReleasePackage.ps1` dry-run **99/99 PASS**（dry-run final.zip 98 条目/66,464,189 B 仅参考，非最终包尺寸/哈希；本地发布目录与 GitHub Releases v0.70.0（tag v0.70.0）资产/SHA 以发布页与 `SHA256SUMS.txt` 为准；本地 live 保持 0.62.0 未部署）。
+- 安装/更新流程（脚本/核心）：复制 Mod → 安装/更新启动器与核心 → 写入/更新 agent 配置（JDK25 自有启动参数；不依赖 Mikohime；统一顺序 galaxy→hypernova→fr-resource-cache→fr）→ 启用 `galaxy_kernel` → `restore→patch` 游戏 JAR（先备份 `.bak` + `.state`）→ 校验；失败自动回滚。W6 离线夹具 **359/359**（PS5.1+pwsh7 各 359/0，合计 718/0；墙钟 95.21s）PASS（Install/Upgrade/卸载/幂等/回滚/首启；用户配置/游戏参数逐键逐字节保留；9 个用户/存档文件哈希不变；7 个旧托管键迁移清理并留 `.bak-galaxykernel-*`；6 模块 Plan 408/Apply 464/Verify 89/Transforms 405/Compat 141/Common 358 行；26 条迁移/清理规则（20 执行型+4 映射+2 只报告）；`-Strict`/`--strict`、`-Consent/-Confirm`、退出码 0/2/3/10/11/12/20/21/22、stale txn 崩溃恢复、`-AfterSelfUpdate` 自更新联动/回滚/旧 `jdk28.zip` 清理、在线 JDK `file://` 夹具、FirstRun 同步闭环含 patch-jar、DryRun 动作 before/after/diff/不变量、启动链只读告警+vmparams 去重）；两件套后全量快速验证 EXIT=0（PS5.1 359/0 + pwsh7 359/0 = 718/0，totalWall 107.88s，run 20261223-015120）；**真实安装器/升级端到端/真实 http(s) 在线 JDK/真实 TTY 与 GUI/实机未跑**（启动验证由用户最后自做，我方未实机启动）；残余未证见 [UNFINISHED-0.70.md](UNFINISHED-0.70.md) §5。
+- 首次安装/在线 JDK25（0.70.0 两件套）：缺少 Java 25 时按 `config/env-manifest.json` 的 `runtime.online`（2 个在线源：Azul CDN 直链、Adoptium API→GitHub；`upstreamSha256` `01C1C4CF…20845E`）自动下载并校验 SHA256，安装到 `jdk-25/`；也可手动把原始 `jdk25.zip` 放到主程序包根 `bundled/` 供离线安装；旧 `jdk-28+13` 目录迁移到 compat 备份。**离线夹具已验证**：Plan `ensure-jdk=online(2 URL)` + 3 个内嵌组件；Apply（`file://` 原始 zulu zip，SHA `01C1C4CF…20845E`、`-SkipJarPatch`）EXIT=0、actions=15，`jdk-25/java.exe` 25.0.5.1、`fr.jar`/`fr.exe`/`FR_SS.ico`/`fr.noterminal.bat`、Hypernova/VramOptimizer markers 落地、`jdk-28+13` 已迁移；修复 Verify FR 附加文件白名单与 BundledArchiveService 内嵌组件短路。**真实整包 HTTPS 在线下载未跑**（仅 Azul HEAD 200/230,212,748B、Adoptium 302→GitHub 与 `file://` 夹具）；真实安装器/GUI 端到端仍未跑。
+- 旧版（0.62）安装基线：`Restore-GalaxyKernel.ps1` 先 restore 再 patch；0.70.0 换 JDK25 后由星核自有 JDK 探测/参数/内存逻辑接管（JDK28 与 Mikohime 不再随包）。
 
-用户当前游戏由 Miko/JDK28 启动；其他 javaagent（fr.jar）会把 class 版本升级到 major 72。上游 agent 内嵌的 ASM 9.7.1 最高只支持 major 68，导致 24 项补丁 `FAILED_VERIFY: Unsupported class file major version 72`。
+## 3. 选择式卸载 / 清理（0.70.0 当前）
 
-处理：
+- 卸载/清理脚本（`scripts/Uninstall-GalaxyKernel.ps1`）与 `core/UI/ConsoleShell.Uninstall.cs` 支持整体卸载（引擎 + 恢复 JAR）、按组件卸载（只移除对应 agent 行与 `enabled_mods.json` 条目，不误删 `galaxy_kernel` 自身 agent/启用项）、`-DryRun` 演练；**默认保留用户配置**（3 个 mod 目录仅剩 `config` + `fr-resource-cache` 保留），`-PurgeUserConfig` 显式清除（4 目录清除，saves/settings/DDSCache 仍逐字节不变）；二次卸载 `ENV_NOOP`。0.70.0 不再生成 Mikohime/JDK28 组件；W6 离线夹具已验证，真实安装器/实机未跑。
+- 卸载不删除用户 saves、`starcore-data`（备份目录除外）、第三方 Mod 与日志（除非明确选项）；操作前应备份；W6 C3 清理/迁移规则 **26 条**已落成配置（`config/migrations.json`：20 执行型 + 4 等价映射 + 2 只报告；旧 `jdk-28+13`/`jdk28.zip`、Mikohime 标记、旧 `.new`、临时探针、重复属性键、无效 agent 路径、备份保留、旧 bundled 7z、孤儿 DDSCache、旧日志、旧缓存代等；未知用户文件/键/agent 保留，移动入 compat 备份）；离线夹具回滚通过，**独立副本实机回滚演练未跑**；残余见 [UNFINISHED-0.70.md](UNFINISHED-0.70.md) §5。
 
-- 使用 OW2 ASM 9.11.1（asm/asm-tree/asm-commons/asm-analysis/asm-util）重新定位到上游使用的 `io.combatturbo.shaded.org.objectweb.asm` 包；
-- 只替换 agent jar 中的 shaded ASM 类；保留原 Manifest 与全部 `io.combatturbo.agent.*` 类；
-- 哈希：上游 agent `586A6E10…`；替换后 `1FA9A11D…`；
-- 许可：ASM BSD 3-Clause，随包保留 `THIRD-PARTY-ASM.txt` 与 MIT 许可；
-- 工具：`tools/AsmRelocate.java`（本地构建器，不参与运行时）。
+## 4. 两件套内嵌组件与在线 JDK（0.70.0 当前）与许可
 
-## Mod 结构
+- 公开 `final.zip` 内嵌 `bundled/`（15 文件）：`fr.zip`（FR v1.0.10 + FRRC 0.6.1 + 2 个标注非上游的旧兼容文件；9 文件）、`hypernova.zip`（1.9.11，73 文件，扁平根布局）、`vramoptimizer.zip`（1.0.51）、`manifest.json`（5 条目：fr/frResourceCache/hypernova/vramoptimizer/jdk25）、`NOTICE.txt`（1,217 B）、`LICENSES/` 10 文件（FR/FRRC Unlicense、Hypernova Apache-2.0 + NOTICE、VramOptimizer MIT、Zulu25 SOURCE-NOTE、BUNDLED-SOURCES 等）；**无 `jdk25.zip`、无 Mikohime、无 jdk28**。本地工作区 `bundled/` 另有 `jdk25.zip`（Zulu 25.0.5.1，161,440,488 B/568 条目）作为在线下载/离线手动输入与本地校验源，不进入公开 `final.zip`。
+- 生成/校验：`scripts/Prepare-BundledComponents.ps1` 固定上游资产（字节数 + SHA256）与本地组件输入；`New-ReleasePackage.ps1` 两件套校验内嵌 bundled 15 文件（3 组件 zip + manifest + NOTICE + 10 LICENSES）、成员版本、无 `jdk25.zip`/无 `bundled.7z`、`env-manifest.runtime.online` ≥2 URL 与 upstreamSha256；**dry-run 99/99 PASS**（dry-run final.zip 98 条目/66,464,189 B 仅参考；mod 14 条目）；W3 上游三资产按 GitHub Release API digest 校验 3/3、独立离线校验 78/78 PASS、Parser PS5.1/PS7 0 error。**FRRC 0.6.1 + FR 1.0.10/JDK25 运行时兼容、FRRC agent 行顺序（须在 `-javaagent:fr.jar` 之前）、`resources.pack` 0B 根因均未验证**。
+- Mikohime：0.70.0 已剔除（无 `mikohime.zip`/无条目）；**0.62 已发布 `StarCore-Engine-v0.62.0-bundled.7z` 仍含 `mikohime.zip`（NOASSERTION 许可风险）——未取得作者明确许可前不得公开再分发；旧包不重分发/不擅自下架**。VramOptimizer/Hypernova/FR/FRRC/JDK25 的许可与来源见 [COMPLIANCE.md](COMPLIANCE.md) 与 [0.63-LICENSE-INVENTORY.md](0.63-LICENSE-INVENTORY.md)。
 
-```text
-mod/galaxy-kernel/
-  mod_info.json                 # id=galaxy_kernel, 只指向 galaxy-kernel-mod.jar
-  jars/galaxy-kernel-mod.jar    # 上游 io.combatturbo.mod.* + 我们的混合前端
-  agent/galaxy-kernel-agent.jar # 上游 agent（含 ASM 9.11.1）+ 我们的 agent 类 + GalaxyCombinedAgent
-  config/combat_turbo.properties
-  LICENSE-COMBAT-TURBO-MIT.txt
-  THIRD-PARTY-ASM.txt
-  README-UPSTREAM.md / CHANGELOG-UPSTREAM.md
-  README.md
-```
+## 5. 验证/未证（0.70.0）
 
-- 统一 agent `manifest`: `Premain-Class: perf.galaxy.agent.GalaxyCombinedAgent`；它先调用 `io.combatturbo.agent.AgentMain.premain`，再调用我们的 `perf.galaxy.agent.GalaxyAgent.premain`。
-- 统一 Mod 插件 `modPlugin: perf.galaxy.mod.GalaxyKernelModPlugin`；内部委托同 jar 中的上游 `TurboModPlugin`。
-- 构建：`build.ps1` 从 `vendor/` 提取上游类并合并；输出 `MOD_FRONTEND_JAR_OK`、`COMBINED_AGENT_JAR_OK`。
+- 已做：两件套组件内嵌/在线 JDK 离线夹具（Plan online 2 URL + 3 组件；Apply `file://` 原始 zulu zip `-SkipJarPatch` EXIT=0 actions=15；`jdk-25/java.exe` 25.0.5.1、fr.jar/fr.exe/FR_SS.ico/fr.noterminal.bat、HN/Vram markers、jdk-28+13 迁移；修复 Verify FR 附加白名单与 BundledArchiveService 内嵌组件短路）；`New-ReleasePackage.ps1` dry-run **99/99 PASS**；C# 新 `GalaxyKernelCore.exe` SHA256 `2324fa2831491072d956bb1c87343e432c7a448e475ffb845f5636d9b331f17d`（以最终构建为准）；最新 Zulu25 主树全量构建 EXIT=0、**TESTS 224/0**、TEST_COMPILE_OK sources=76、6 项 agent smoke、PATCH_DUMP_OK、8 项 behavior/shadow OK；C4 **55/55**；W1-2 硬化 259 PASS/0 FAIL；W1-4 真实 Zulu25 Shenandoah @argfile exit 0/25.0.5.1；CT 93/93 覆盖、smoke 20 安全类 11/11/31/0/0；W6 离线夹具 359；两件套后全量快速验证 EXIT=0（PS5.1 359/0 + pwsh7 359/0 = 718/0，totalWall 107.88s，run 20261223-015120）；JDK17 本轮未单独复跑。
+- 未做：真实安装器/卸载/自更新端到端实机；旧存档/92 Mod/战斗/GPU 帧时/性能 A/B；独立副本回滚演练；**启动验证由用户最后自做，我方未实机启动**；W6 残余（真实游戏新 agent 顺序、真实整包 HTTPS 在线 JDK、真实 TTY/GUI、真实自更新包替换/重启、`-PurgeUserConfig` 后手工恢复等）；**真实整包 HTTPS 在线 JDK 下载未跑**（仅 Azul HEAD 200/230,212,748B、Adoptium 302→GitHub 与 `file://` 原始 zulu zip 夹具）；两件套后全量快速验证 EXIT=0（PS5.1 359/0 + pwsh7 359/0 = 718/0，totalWall 107.88s，run 20261223-015120）；W1-2 发现的外部 JDK 路径 `CompilerDirectivesFile` 探针缺陷已修复（FileOptions 加入该文件；维护者最终复跑通过（EXIT=0、failures=0）；见 LIMITATIONS）；W7 全面优化推迟到 0.70.0 之后；0.70.0 两件套发布版；本地发布目录与 GitHub Releases v0.70.0（tag v0.70.0）资产/SHA 以发布页与 `SHA256SUMS.txt` 为准；本地 live 保持 0.62.0 未部署；dry-run 99/99 PASS、夹具 Apply EXIT=0 actions=15（jdk-25 25.0.5.1、FR/Hypernova/VramOptimizer 落地、jdk-28+13 迁移）（dry-run final.zip 98 条目/66,464,189 B 仅参考，非正式包尺寸/哈希）。
 
-## 安装与回滚
+## 6. 历史基线（0.60/0.62）
 
-```powershell
-# 统一安装：复制 Mod、给启动文件加 agent、启用 Mod、检查/应用 JAR 转换
-pwsh -NoProfile -File scripts\Install-GalaxyKernel.ps1 -GameRoot <游戏根>
-
-# 卸载 agent 与 Mod 启用项（默认保留 Mod 文件夹）
-pwsh -NoProfile -File scripts\Uninstall-GalaxyKernel.ps1 -GameRoot <游戏根> -RemoveModFolder
-# 如需同时还原游戏 JAR：在卸载命令追加 -RestoreJar
-```
-
-- 启动文件备份：`*.bak-galaxykernel-<时间戳>`（`vmparams`、`Miko_Simple.txt` 等）。
-- agent 必须位于启动参数中，且 `galaxy_kernel` 需在 `mods\enabled_mods.json` 启用。
-- agent 的 `-javaagent` 放在现有 javaagent 前，使用相对路径；配置路径通过 `=...` 显式给出。
-
-## Galaxy Kernel 前端
-
-- `jars/galaxy-kernel-mod.jar` 内同时含 `perf.galaxy.mod.GalaxyKernelModPlugin` 与上游 `io.combatturbo.mod.*`；`modPlugin` 是前端类，它实例化并委托上游 `TurboModPlugin`（保留 Ctrl+Shift+F7 面板），并输出 Galaxy Kernel 状态：
-  ```text
-  Galaxy Kernel 自动分核：8/20 workers；profile=all；商品并行=true；星系调度=true；eMod缓存=true
-  ```
-- 状态在 `onApplicationLoad`/`onGameLoad` 写日志（`perf.galaxy.mod.GalaxyKernelModPlugin`）、尝试写 `logs/galaxy-kernel-status.txt`，进入存档时调用 `CampaignUI.addMessage`。
-- 前端只读 marker 和辅助类；JAR 未转换时显示 `未转换` 并安全降级；不改写存档数据。
-
-## 当前本机安装状态（2026-12-19）
-
-- `mods/galaxy-kernel` 已安装；`mods/enabled_mods.json` 已包含 `galaxy_kernel`；`GalaxyKernelLauncher.exe`/`GalaxyKernelLauncherSilent.exe` 在游戏根，`Miko_Rouge.bat`/`Launch_Silently.bat` 已接入主线程 P-core 亲和（旧 java 启动保留回退）；
-- 合并后仅保留 `jars/galaxy-kernel-mod.jar` 与 `agent/galaxy-kernel-agent.jar`；旧 `combat-turbo-mod.jar`/`combat-turbo-agent.jar` 已移除；
-- `Miko_Simple.txt` 与 `vmparams` 的 agent 行已迁移到 `agent/galaxy-kernel-agent.jar`；
-- live `starfarer_obf.jar` 已升级为 `all` 转换（`28244E0B…`，含 Market 商品并行 + 星系 60 槽调度 + eMod 输入缓存；来自原始备份 `3B8B6A7A…`），备份/状态保留；
-- 已用安装后的 `Miko_Simple.txt` 启动并进入新战役：进程存活、无新 VerifyError/ClassFormatError/NoClassDefFoundError；前端状态 `8/20 workers；profile=all；商品并行=true；星系调度=true；eMod缓存=true`；
-- 合并后 `jcmd` 可见 `StarSystemSchedule$State`、`GalaxyParallel` lambda、`GalaxyKernelModPlugin`、`TurboModPlugin`；agent 日志各目标 `APPLIED`（含 Market/MutableStat、BaseCampaignEntity、Memory）；
-- `tesselator-bounds-cache` 因 incoming transformation drift 自动 `SKIPPED_STRUCTURAL`（Fail-Open）；
-- 当前仅达到“启动/类变换验证”，未在合并安装后进入生涯/战斗做完整 A/B；未做全 MOD 回归；
-- 退出测试用的游戏进程后无残留 java。
-
-## 未验证 / 边界
-
-- 合并 JAR 已通过构建、41 单测、真实新战役加载、前端状态/线程/类证据验证；上游战斗 15 项、多核 AI 与 12 项并发守卫、大地图 3 项分配优化的完整战斗 A/B 仍未逐项实测。
-- 上游实验性渲染合批、fleet broadphase、reach cache 等仍按其默认关闭；不修改画面/显卡设置。
-- 已知互斥：StarsectorParallel、SSOptimizer；用户现有 AITweaks、BoxUtil、hypernova、fr 等组合按运行日志继续观察。
-- 用户当前 live JAR 已为 `all`（含 Market 商品白名单并行与 CampaignEngine 星系调度），与上游 agent 的 Market/MutableStat 改造共存；all JAR 启动验证中 agent 多数补丁 APPLIED（含 Market/MutableStat），无新类/栈帧/NPE/初始化错误；临时补丁 JAR 与 all JAR 均已验证。
+- 0.60/0.62 曾用 `Miko_Simple.txt`/`Miko_Lite.txt` + `vmparams`/`fr.vmparams` 写入 agent 行；0.62 的一键烘焙=组件安装/校验+5 文件快照（0 行纹理编码）；DDS/BC7 由外部 GUI `DDSCreator.exe` 手工执行。0.70.0 改为 JDK25 自有启动参数（`shared/Jdk25LaunchProfile.cs`），Miko_Simple/Miko_Lite 不再改写；完整历史见 [archive/CHANGELOG-2026-legacy.md](archive/CHANGELOG-2026-legacy.md) 与 [DESIGN-0.62-UPLINK.md](DESIGN-0.62-UPLINK.md)。

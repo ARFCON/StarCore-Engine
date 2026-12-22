@@ -1,6 +1,9 @@
 package perf.galaxy.agent;
 
+import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
+import perf.galaxy.api.FeatureIds;
+import perf.galaxy.compat.CompatRuntime;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -15,8 +18,31 @@ public final class GalaxyAgent {
     }
 
     public static void premain(String args, Instrumentation inst) {
+        // Compatibility policy must be frozen before any transformer registration decision.
+        try {
+            CompatRuntime.setLogSink(GalaxyAgent::log);
+            CompatRuntime.initFromSystem();
+        } catch (Throwable failure) {
+            log("COMPAT_INIT_ERROR " + failure);
+        }
         configureModConfig(args);
         install(inst, args);
+    }
+
+    /** Registers a transformer only when the frozen compatibility snapshot allows it. */
+    private static boolean add(Instrumentation inst, ClassFileTransformer transformer, boolean canRetransform) {
+        String id = transformer.getClass().getSimpleName();
+        try {
+            CompatTransformerPolicy.Decision decision = CompatTransformerPolicy.decide(id);
+            if (!decision.register()) {
+                log("COMPAT_TRANSFORMER_SKIPPED id=" + id + " reason=" + decision.reason());
+                return false;
+            }
+        } catch (Throwable failure) {
+            log("COMPAT_TRANSFORMER_CHECK_ERROR id=" + id + " " + failure);
+        }
+        inst.addTransformer(transformer, canRetransform);
+        return true;
     }
 
     private static void configureModConfig(String args) {
@@ -31,67 +57,96 @@ public final class GalaxyAgent {
 
     private static void install(Instrumentation inst, String args) {
         try {
-            inst.addTransformer(new FpsDisplayTransformer(), false);
-            inst.addTransformer(new MiscNormalizeAngleTransformer(), false);
-            if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.hotspotProbe", "true"))) {
-                inst.addTransformer(new MemoryAdvanceTransformer(), false);
-                inst.addTransformer(new ContrailRenderTransformer(), false);
-                inst.addTransformer(new ContrailScratchTransformer(), false);
-                inst.addTransformer(new MarketAdvanceProbeTransformer(), false);
-                inst.addTransformer(new FrameProbeTransformer(), false);
-                inst.addTransformer(new RenderProbeTransformer(), false);
+            boolean genirBatch = Boolean.parseBoolean(System.getProperty("starsector.galaxy.genirBatch", "true"));
+            boolean frameBatch = Boolean.parseBoolean(System.getProperty("starsector.galaxy.frameBatch", "true"));
+            boolean aggressiveCampaign = Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveCampaignParallel", "true"));
+            boolean aggressiveManager = Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveManagerParallel", "true"));
+            boolean aggressiveMarket = Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveMarketParallel", "true"));
+            boolean aggressiveEntity = Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveEntityParallel", "true"));
+            boolean aggressiveScript = Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveScriptParallel", "false"));
+            boolean hotspotDiagnostics = FeatureSwitches.diagnosticsHotspot();
+            add(inst, new FpsDisplayTransformer(), false);
+            add(inst, new MiscNormalizeAngleTransformer(), false);
+            if (FeatureSwitches.memoryAdvanceFastPath()) {
+                add(inst, new MemoryAdvanceTransformer(hotspotDiagnostics), false);
             }
-            if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.genirBatch", "true"))) {
-                inst.addTransformer(new GenirBatchTransformer(), false);
+            boolean contrailAlphaSkip = FeatureSwitches.contrailAlphaSkip();
+            if (contrailAlphaSkip || hotspotDiagnostics) {
+                add(inst, new ContrailRenderTransformer(contrailAlphaSkip, hotspotDiagnostics), false);
+            }
+            if (FeatureSwitches.contrailScratch()) {
+                add(inst, new ContrailScratchTransformer(), false);
+            }
+            boolean marketSkipGate = FeatureSwitches.marketSkipGate();
+            if (marketSkipGate || hotspotDiagnostics) {
+                add(inst, new MarketAdvanceProbeTransformer(marketSkipGate, hotspotDiagnostics), false);
+            }
+            if (hotspotDiagnostics) {
+                add(inst, new FrameProbeTransformer(), false);
+                add(inst, new RenderProbeTransformer(), false);
+            }
+            if (genirBatch) {
+                boolean registered = add(inst, new GenirBatchTransformer(), false);
+                log("GENIR_BATCH switch=true transformer=" + (registered ? "REGISTERED" : "SKIPPED")
+                        + " frVersion=" + GenirBatchTransformer.frVersionLabel());
+                if (registered) {
+                    try {
+                        perf.galaxy.render.GenirCommandBatcher.auditStartup();
+                    } catch (Throwable failure) {
+                        log("GENIR_BATCH kinds=ERROR " + failure);
+                    }
+                }
+            } else {
+                log("GENIR_BATCH switch=false");
             }
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.musicSpecGuard", "true"))) {
-                inst.addTransformer(new MusicSpecGuardTransformer(), false);
+                add(inst, new MusicSpecGuardTransformer(), false);
             }
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.compactStatMap", "true"))) {
-                inst.addTransformer(new CompactStatMapClassTransformer(), false);
+                add(inst, new CompactStatMapClassTransformer(), false);
             }
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.statMutation", "true"))) {
-                inst.addTransformer(new StatMutationClassTransformer(), false);
+                add(inst, new StatMutationClassTransformer(), false);
             }
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.fleetMembership", "true"))) {
-                inst.addTransformer(new FleetMembershipVersionTransformer(), false);
+                add(inst, new FleetMembershipVersionTransformer(), false);
             }
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.fleetCounts", "true"))) {
-                inst.addTransformer(new FleetCountsTransformer(), false);
+                add(inst, new FleetCountsTransformer(), false);
             }
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.fleetStrength", "true"))) {
-                inst.addTransformer(new FleetStrengthTransformer(), false);
+                add(inst, new FleetStrengthTransformer(), false);
             }
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.fleetHullMod", "true"))) {
-                inst.addTransformer(new FleetHullModTransformer(), false);
+                add(inst, new FleetHullModTransformer(), false);
             }
             // Upstream repo-getlist-cache (required by Wave4Ai.certified) verifies the original
             // ObjectRepository.getList bytecode before adding its cache. Our batch transformer adds
             // instructions to getList, so when Wave4 is requested we let upstream own getList.
             boolean wave4Requested = Boolean.getBoolean("io.combatturbo.ai.requested");
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.baseLocationFastAdvance", "true"))) {
-                inst.addTransformer(new BaseLocationEvenIfPausedTransformer(), false);
+                add(inst, new BaseLocationEvenIfPausedTransformer(), false);
             }
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.factionRelationCache", "true"))) {
-                inst.addTransformer(new FactionRelationTransformer(), false);
-                inst.addTransformer(new FactionLookupTransformer(), false);
-                inst.addTransformer(new StarSystemIdTransformer(), false);
-                inst.addTransformer(new MiscUcFirstTransformer(), false);
-                inst.addTransformer(new MiscLcFirstTransformer(), false);
+                add(inst, new FactionRelationTransformer(), false);
+                add(inst, new FactionLookupTransformer(), false);
+                add(inst, new StarSystemIdTransformer(), false);
+                add(inst, new MiscUcFirstTransformer(), false);
+                add(inst, new MiscLcFirstTransformer(), false);
             }
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.objectRepositoryListenerCache", "true"))) {
-                inst.addTransformer(new ObjectRepositoryListenerTransformer(), false);
+                add(inst, new ObjectRepositoryListenerTransformer(), false);
             }
             if (!wave4Requested && Boolean.parseBoolean(System.getProperty("starsector.galaxy.objectRepositoryBatch", "true"))) {
-                inst.addTransformer(new ObjectRepositoryBatchTransformer(), false);
+                add(inst, new ObjectRepositoryBatchTransformer(), false);
             } else if (wave4Requested) {
                 log("objectRepositoryBatch skipped: upstream repo-getlist-cache required by wave4");
             }
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.layeredRendererIndex", "true"))) {
-                inst.addTransformer(new LayeredRendererTransformer(), false);
+                add(inst, new LayeredRendererTransformer(), false);
             }
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.frameClock", "true"))) {
-                inst.addTransformer(new FleetFrameClockTransformer(), false);
+                add(inst, new FleetFrameClockTransformer(), false);
             }
             String mode = System.getProperty("starsector.galaxy.kernel", "off");
             boolean kernelActive = !"off".equalsIgnoreCase(mode);
@@ -101,39 +156,60 @@ public final class GalaxyAgent {
             boolean schedule = Boolean.parseBoolean(System.getProperty("starsector.galaxy.schedule", "false"));
             boolean hasKernelFeature = probe || index || fastpath || schedule;
             if (kernelActive && hasKernelFeature) {
-                inst.addTransformer(new GalaxyTransformer(probe, index, fastpath, schedule), false);
+                add(inst, new GalaxyTransformer(probe, index, fastpath, schedule), false);
             } else if (kernelActive) {
                 log("kernel mode=" + mode + " has no enabled feature; transformer not installed");
             }
-            if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.frameBatch", "true"))) {
-                inst.addTransformer(new FrameBatchTransformer(), false);
+            if (frameBatch) {
+                add(inst, new FrameBatchTransformer(), false);
             }
-            if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveManagerParallel", "true"))) {
-                inst.addTransformer(new PeopleBatchTransformer(), false);
+            if (aggressiveManager) {
+                add(inst, new PeopleBatchTransformer(), false);
             }
-            if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.hotspotProbe", "true"))) {
-                inst.addTransformer(new ManagerProbeTransformer(), true);
-                retransformManagerProbes(inst);
+            if (hotspotDiagnostics) {
+                if (add(inst, new ManagerProbeTransformer(), true)) {
+                    retransformManagerProbes(inst);
+                }
             }
-            if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveManagerParallel", "true"))) {
-                inst.addTransformer(new FactionBatchTransformer(), false);
+            if (aggressiveManager) {
+                add(inst, new FactionBatchTransformer(), false);
             }
-            if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveScriptParallel", "false"))) {
-                inst.addTransformer(new ScriptBatchTransformer(), false);
+            if (aggressiveScript) {
+                add(inst, new ScriptBatchTransformer(), false);
             }
             // These campaign-phase transforms are independent of the converter kernel flags and
             // must be registered even when starsector.galaxy.kernel is off (normal launcher default).
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.fleetViewBatch", "true"))) {
-                inst.addTransformer(new FleetViewBatchTransformer(), false);
+                add(inst, new FleetViewBatchTransformer(), false);
             }
-            if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveCampaignParallel", "true"))) {
-                inst.addTransformer(new AggressiveFleetBatchTransformer(), false);
+            if (aggressiveCampaign) {
+                add(inst, new AggressiveFleetBatchTransformer(), false);
             }
-            if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveEntityParallel", "true"))) {
-                inst.addTransformer(new EntityLoopSkipTransformer(), false);
+            if (aggressiveEntity) {
+                add(inst, new EntityLoopSkipTransformer(), false);
             }
             log("transformer installed mode=" + mode + " probe=" + probe + " index=" + index
                     + " fastpath=" + fastpath + " schedule=" + schedule + " args=" + args);
+            java.util.Map<String, Boolean> hostFlags = new java.util.LinkedHashMap<String, Boolean>();
+            hostFlags.put(FeatureIds.RENDER_GENIR_BATCH, genirBatch);
+            hostFlags.put(FeatureIds.RENDER_FRAME_PROBE, hotspotDiagnostics);
+            hostFlags.put(FeatureIds.CAMPAIGN_PARALLEL, frameBatch && aggressiveCampaign);
+            hostFlags.put(FeatureIds.CAMPAIGN_MARKET_PARALLEL, frameBatch && aggressiveCampaign && aggressiveMarket);
+            hostFlags.put(FeatureIds.PROBE_MANAGER, hotspotDiagnostics);
+            hostFlags.put(FeatureIds.AGENT_INSTRUMENT, true);
+            for (String line : CompatRuntime.effectiveFeatureLines(hostFlags)) log(line);
+            log("HOST_SWITCH genirBatch=" + genirBatch + " frameBatch=" + frameBatch
+                    + " aggressiveCampaignParallel=" + aggressiveCampaign
+                    + " aggressiveManagerParallel=" + aggressiveManager
+                    + " aggressiveMarketParallel=" + aggressiveMarket
+                    + " aggressiveEntityParallel=" + aggressiveEntity
+                    + " aggressiveScriptParallel=" + aggressiveScript
+                    + " hotspotProbeLegacy=" + System.getProperty("starsector.galaxy.hotspotProbe")
+                    + " diagnostics.hotspotProbe=" + hotspotDiagnostics
+                    + " feature.memoryAdvanceFastPath=" + FeatureSwitches.memoryAdvanceFastPath()
+                    + " feature.contrailAlphaSkip=" + FeatureSwitches.contrailAlphaSkip()
+                    + " feature.contrailScratch=" + FeatureSwitches.contrailScratch()
+                    + " feature.marketSkipGate=" + FeatureSwitches.marketSkipGate());
         } catch (Throwable failure) {
             log("install failed: " + failure);
         }
@@ -158,7 +234,7 @@ public final class GalaxyAgent {
         } catch (Throwable failure) { log("manager probe retransform failed: " + failure); }
     }
 
-    static void log(String message) {
+    public static void log(String message) {
         try {
             String dir = System.getProperty("com.fs.starfarer.settings.paths.logs", ".");
             Path path = Paths.get(dir, LOG_NAME);

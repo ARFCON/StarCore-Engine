@@ -18,6 +18,7 @@ namespace GalaxyKernelCore
         public bool StarSystemSchedule = true;
         public bool MarketEventCache = true;
         public bool AggressiveCampaignParallel = true;
+        public bool SafeMode = false;
     }
 
     internal sealed class ScreenValues
@@ -67,6 +68,7 @@ namespace GalaxyKernelCore
                 else if (key == "starSystemSchedule") values.StarSystemSchedule = value == "true";
                 else if (key == "marketEventCache") values.MarketEventCache = value == "true";
                 else if (key == "aggressiveCampaignParallel") values.AggressiveCampaignParallel = value == "true";
+                else if (key == "safeMode") values.SafeMode = value == "true";
             }
             return values;
         }
@@ -84,6 +86,7 @@ namespace GalaxyKernelCore
             updates["starSystemSchedule"] = values.StarSystemSchedule ? "true" : "false";
             updates["marketEventCache"] = values.MarketEventCache ? "true" : "false";
             updates["aggressiveCampaignParallel"] = values.AggressiveCampaignParallel ? "true" : "false";
+            updates["safeMode"] = values.SafeMode ? "true" : "false";
             List<string> targets = new List<string>();
             targets.Add(PerformancePath(paths));
             targets.Add(Path.Combine(paths.PackageRoot, "config", "galaxy-kernel.properties"));

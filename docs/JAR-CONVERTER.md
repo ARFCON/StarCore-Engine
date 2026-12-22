@@ -1,6 +1,7 @@
 # JAR 转换器（本地原型）
 
-> Stale: 2026-12-19 已复核
+> Stale: 2026-12-21 已复核（0.62.0 本地包复核；历史文档口径见正文）
+> 单一源入口：[INDEX.md](../INDEX.md)
 
 ## 定位
 
@@ -28,7 +29,7 @@ pwsh -NoProfile -File scripts\Convert-GalaxyKernel.ps1 -Action patch -Profile ag
 pwsh -NoProfile -File scripts\Convert-GalaxyKernel.ps1 -Action restore -GameRoot <游戏根>
 
 # 也可直接指定 JAR 或使用 converter jar
-java -jar dist\galaxy-converter.jar check --jar <path>\starfarer_obf.jar
+java -jar dist\galaxy-converter.jar check --jar <game>\starsector-core\starfarer_obf.jar
 ```
 
 - 包装脚本会优先寻找游戏目录中的 JDK/JRE，再找 `JAVA_HOME` / PATH；找不到 Java 时明确报错。

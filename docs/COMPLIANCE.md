@@ -1,34 +1,50 @@
 # 合规与分发边界
 
-> Stale: 2026-12-19 已复核
+> Stale: 2026-12-23 已复核 ｜ 0.70.0 两件套发布版（0.63 开发线特性归入 0.70.0；本地发布目录与 GitHub Releases v0.70.0（tag v0.70.0）资产/SHA 以发布页与 `SHA256SUMS.txt` 为准；本地 live 保持 0.62.0 未部署；启动验证由用户最后自做，我方未实机启动）
+> 单一源入口：[INDEX.md](../INDEX.md)
 
 ## 本地工具与游戏文件
 
 - `galaxy-converter` 只处理用户自己合法持有的游戏副本，不包含游戏 JAR、游戏原版类文件或反编译源码。
 - 交付包不包含 `starfarer_obf.jar`、`starfarer.api.jar` 或其他游戏本体/修改后的完整游戏 JAR。
-- 本地反编译参考（`reference/`）、上游 agent 原件与 live 验证证据不进入公开分发包；它们在分析工作区本地保留。
+- 交付包可按 `Prepare-BundledComponents.ps1` 生成内置预置组件包 `bundled/`（0.70.0 两件套：公开 `final.zip` 内嵌 FR / FR Resource Cache / Hypernova / VramOptimizer 三组件 zip + `manifest.json`/`NOTICE.txt`/`LICENSES/` 共 **15 文件**；**JDK25 首次安装从上游在线下载，不随公开包分发**；本地工作区 `bundled/` 另存 `jdk25.zip` 作为在线/离线手动输入与本地校验源；**Mikohime 已在 0.70.0 移除**）；该目录属于第三方内容，公开分发以随包许可/NOTICE 与发布记录为准；未确认前仅限本地自用。
+- 本地反编译参考（`reference/`）、上游 agent 原件与本地验证证据不进入公开分发包；它们在分析工作区本地保留。
 - 公开分发转换器、补丁脚本或包含游戏字节码的产物前，必须取得 Fractal Softworks 的许可；本包当前仅用于本地验证。
 
 ## 第三方组件
 
-- Starsector Combat Turbo v0.9.3：MIT License，作者 yaoshi / Starsector Combat Turbo Contributors；保留 `mod/galaxy-kernel/LICENSE-COMBAT-TURBO-MIT.txt`、上游 README/CHANGELOG 与署名。
-- agent 内嵌重定位 OW2 ASM：BSD 3-Clause；由 9.7.1 升级到 9.11.1 以支持 JDK28 class file major 72；保留 `THIRD-PARTY-ASM.txt`；上游原件保存在本地 reference，不随包分发。
+- **JDK 运行时（0.70.0，两件套发布版）**：运行时为 **Azul Zulu OpenJDK 25（25.0.5.1 CA，GPLv2+CE）**，见 `bundled/LICENSES/Zulu25-SOURCE-NOTE.txt` 与 `bundled/NOTICE.txt`；**公开 `final.zip` 不内嵌 `jdk25.zip`**；首次安装时软件按 `config/env-manifest.json` 的 `runtime.online`（2 个上游在线源：Azul CDN 直链、Adoptium API→GitHub；`upstreamSha256` `01C1C4CF…20845E`）自动下载并校验 SHA256 安装到 `jdk-25/`，也可手动将原始 `jdk25.zip` 放到主程序包根 `bundled/` 离线安装（161,440,488 B/568 条目，保留 `legal/`、`java`/`javac`/`jcmd`，去 `src.zip`/`classes_*.jsa`）；须履行 GPLv2+CE 的 `legal/`、NOTICE 与对应源码提供义务（在线获取/离线放置均以 Zulu 上游许可原文为准）。0.70.0 两件套发布版随包提供 Zulu25 SOURCE-NOTE 与 NOTICE；`legal/` 与源码提供义务以 Zulu 上游/在线下载包为准；原 JDK28 归档与 Temurin 25 备选不随包分发。
+- **第三方组件版本（0.70.0 当前内嵌 bundled/ 15 文件）**：**FR v1.0.10**（`Halke1986/starsector-render`，Unlicense）+ **FR Resource Cache v0.6.1**（`GaiusCassiusL/Starsector_FR-Resource-Cache`，Unlicense；非官方兼容组件，要求 agent 行位于 `-javaagent:fr.jar` 之前）；**Hypernova 1.9.11**（`f25h-233/Hypernova-Infinite-Engine`，代码 Apache-2.0、文档 CC-BY-4.0；新增上游 `NOTICE` 归属声明）；**VramOptimizer v1.0.51**（`DeCEll-1/VramOptimizer`，MIT）。以上版本随公开 `final.zip` 内嵌 `bundled/`（15 文件：`fr.zip` 含 FR v1.0.10 + FRRC 0.6.1 + 2 个标注非上游的旧兼容文件；`hypernova.zip` 为 1.9.11 扁平布局；`vramoptimizer.zip` 1.0.51；`manifest.json` 5 个组件条目 fr/frResourceCache/hypernova/vramoptimizer/jdk25；`NOTICE.txt`；`LICENSES/` 10 文件；**不含 `jdk25.zip`**），**组合运行时兼容（FRRC 0.6.1 + FR 1.0.10 + JDK25）未实机验证**。
+- **Mikohime（0.70.0 处置）**：已从组件/打包剔除（**无 `bundled/mikohime.zip`、无 `Mikohime-SOURCE-NOTE.txt`；`manifest.json`/`NOTICE.txt` 无 Mikohime**）；公开 `final.zip` 内嵌 `bundled/` 15 文件由打包脚本校验且无 `jdk28`/`mikohime`（本地工作区 `bundled/` 16 条目含 `jdk25.zip`，为在线/离线输入）；两件套不再生成 `bundled.7z`。0.70.0 两件套发布版无 jdk28/mikohime 条目。**0.62 已发布 `bundled.7z` 含 `mikohime.zip` 的 NOASSERTION 合规风险仍未处置，公开再分发前仍须处理（旧包不重分发/不擅自下架）**。
+- **Starsector Combat Turbo 0.9.5（0.70.0 近全量源码并入；未跑 live/完整游戏）**：MIT License（`mod/galaxy-kernel/LICENSE-COMBAT-TURBO-MIT.txt` 已更新到 0.9.5），作者 yaoshi / Starsector Combat Turbo Contributors；保留 `README-UPSTREAM.md`/`CHANGELOG-UPSTREAM.md`（0.9.5 原文）与署名；前端 `mod_info.json` 版本 `0.70.0`、id `galaxy_kernel`、gameVersion `0.98a-RC8`。上游来源/可复现：vendor CT 0.9.5 agent jar（929,447 B，SHA256 `e1d07846…0ce31`）与 mod jar（21,780 B，SHA256 `7eecd524…ccda6`）；反编译审校树 `upstream/combat-turbo-0.9.5/` + `PROVENANCE.md`（记录 CFR 0.152 与 Vineflower 1.11.1 工具哈希与逐文件编译结果）。**源码内化口径**：上游源码编译 **92/93**（236 class）+ **1/93 adapter 覆盖**（`CombatWorkerPool`，由 `agentsrc` 适配 `PerfRuntime`）= **93/93 覆盖**；CFR/Vine 回退 **0/93**（`CFR_UNCOMPILABLE.txt` 清空）；Vineflower 1.11.1 接手 46 个原 CFR 文件（24 个做小类型/泛型/局部变量修正）；mod 4/4→8 class；最终 CT 自身类 238 = 236 source + 1 adapter + 1 新增 `GalaxyBvhGuard`；vendor CT 自身类未变 0 类；组合 agent 812 entries。**仅 shaded ASM 9.9.1（143 类，`io.combatturbo.shaded`）保留 vendor 二进制（BSD-3，许可证保留）**；unshaded ASM 9.11.1（78 类）为星核构建。最新 Zulu 25 B7 构建产物 agent jar 1,648,521 B SHA256 `65e690616878390ecc20551b59af7b5ba52d071d0fc36d11e2aab270eb3ddb53`、mod jar 25,265 B SHA256 `8a036f8add9c158327b99486b805c86401b1c52ca09783fc3d9f9a345f1e8f8c`、dist agent jar 695,125 B SHA256 `d5af2eeb5306130a8623acfc589136c50eb03672e75ba924ac66d2e6e6a42409`、API jar 17,446 B SHA256 `9bdb684a1510e486197df796f31263e7e6c15a2c7baed5d04ca6a765f73a76d8`（以最终构建为准）；manifest `Implementation-Version: 0.9.5`/`Premain-Class: perf.galaxy.agent.GalaxyCombinedAgent`。`THIRD-PARTY-ASM.txt` 双声明并打入 jar `META-INF/THIRD-PARTY-ASM.txt`。冲突处理：own-bundle 仅跳过自身 StarCore token（保留外部独立 CT jar/SSOptimizer/重复加载 latch 拒绝，状态写 `galaxy-agent.log`）；`GalaxyBvhGuard` 改用 `TurboRuntime.replaceWave4RequiredId`，不伪造 collision-grid，marker `galaxy-bvh-ai-readonly`。验证：最新 Zulu 25 全量 build EXIT=0、`TESTS passed=224 failed=0`（C4 55/55；TEST_COMPILE_OK sources=76）、`AGENT_CT095_SMOKE_OK`（20 个安全目标类：APPLIED=11/DISABLED=11/WAITING=31/SKIPPED_STRUCTURAL=0/FAILED_VERIFY=0；非完整游戏启动）、`Ct095GuardTest` 6 项 PASS（`required_ok=16/16` 仅 seam 单测）；W1-2 硬化 259 PASS/0 FAIL；W1-4 真实 Zulu25 Shenandoah @argfile exit 0/25.0.5.1；JDK17 本轮未单独复跑 B7。CT 93/93 覆盖（92/93 源 + 1 adapter）。**未证**：真实游戏 live/战斗/性能 A/B 未跑；**启动验证由用户最后自做；我方未实机启动**；用户报告 18/7/16/32、19 skipped、0.98.5a certified=true required_ok=16/16 为外部参考未复跑；完整游戏 Zulu 25 下 CT 19 类 `SKIPPED_STRUCTURAL` 实机清单未复现；`CampaignFleet` 在无 agent 的 Zulu 25 上也会因点号方法名 `class.String` 抛 ClassFormatError（已记录，不归因于补丁，smoke 排除该类）；Vineflower 24 文件人工修正未逐类证明字节码语义等价。0.70.0 两件套发布版；本地 live 保持 0.62.0 未部署。
+- agent 内嵌重定位 OW2 ASM：BSD 3-Clause；`mod/galaxy-kernel/THIRD-PARTY-ASM.txt` 双声明——CT 0.9.5 自带 shaded **ASM 9.9.1**（`io.combatturbo.shaded.org.objectweb.asm.*`，143 类）+ 星核 unshaded **ASM 9.11.1**（`org.objectweb.asm.*`，78 类，由 9.7.1 升级，支持 JDK28 major 72/覆盖 JDK25 major 69）；同一文件已打入组合 agent jar `META-INF/THIRD-PARTY-ASM.txt`；W1 真实 Zulu 25 全量构建验证 9.11.1 三产物内嵌 78/78、无 9.7.1 残留；上游原件保存在本地 reference/vendor，不随包分发。
 - SSOptimizer（KasumiNova，MIT License）：仅借鉴并改写 CollisionGrid BVH（`perf/galaxy/combat/CollisionGridBvh*`）与 ASM 接入设计；保留 `mod/galaxy-kernel/LICENSE-SSOPTIMIZER-MIT.txt`、`docs/LICENSE-SSOPTIMIZER-MIT.txt`；未复制其原生 DLL、RFB/LWJGL 运行时、字体/IME 或独立 Launcher。
 - 上游原始 JAR 仅作 `vendor/` 构建输入（不进入公开包）；其 `io.combatturbo.mod.*` 与 `io.combatturbo.agent.*` 类已合并进 Galaxy Kernel 自有 `jars/galaxy-kernel-mod.jar` 与 `agent/galaxy-kernel-agent.jar`；上游 agent 的 ASM 替换与类合并均在包内许可下进行。
-- 统一 agent 入口 `perf.galaxy.agent.GalaxyCombinedAgent` 先调用上游 `AgentMain.premain` 再调用我们的 `GalaxyAgent.premain`；`mod_info.json`、前端插件与安装脚本为本项目代码。
+- 统一 agent 入口 `perf.galaxy.agent.GalaxyCombinedAgent` 依次调用 `CombatTurboPremain.premain`（own-bundle 守卫）→ `GalaxyAgent.premain` → `GalaxyBvhGuard`；`mod_info.json`、前端插件与安装脚本为本项目代码。
 - `galaxy_kernel` Mod 使用上游 MIT 许可以及本项目自己的补丁/前端；上游作者与贡献者署名不得移除。
+
+## 两件套内嵌组件/在线 JDK（0.70.0 当前）与 Mikohime 许可风险
+
+- **0.70.0 当前（2026-12-23，两件套改版）**：公开 `final.zip` 内嵌 `bundled/` **15 文件**：`fr.zip`（FR v1.0.10 + FRRC 0.6.1 + 2 旧兼容文件）、`hypernova.zip`（1.9.11）、`vramoptimizer.zip`（1.0.51）、`manifest.json`（5 条目）、`NOTICE.txt`、`LICENSES/` 10 文件；**无 `jdk25.zip`、无 `mikohime.zip`/无 Mikohime 条目**；`mod.zip` 14 条目；不再生成 `bundled.7z`。JDK25（Azul Zulu 25.0.5.1，GPLv2+CE）首次安装在线下载（env-manifest 2 源）；本地 `bundled/jdk25.zip` 仅作在线/离线手动输入与校验源。上游三资产（FR/FRRC/Hypernova）按 GitHub Release API digest 校验 3/3；独立离线校验 78/78 PASS；两打包脚本 Parser PS5.1/PS7 0 error；`New-ReleasePackage.ps1` dry-run **99/99 PASS**（dry-run final.zip 98 条目/66,464,189 B 仅参考，非最终包尺寸/哈希）。**0.70.0 两件套发布版；本地发布目录与 GitHub Releases v0.70.0（tag v0.70.0）资产/SHA 以发布页与 `SHA256SUMS.txt` 为准；本地 live 保持 0.62.0 未部署；两件套后全量快速验证 EXIT=0（PS5.1 359/0 + pwsh7 359/0 = 718/0，totalWall 107.88s，run 20261223-015120）；夹具 Apply EXIT=0 actions=15（jdk-25 25.0.5.1、FR/Hypernova/VramOptimizer 落地、jdk-28+13 迁移）；版本一致性复核通过，组件运行时兼容未实机验证**。
+- 生成方式：`scripts/Prepare-BundledComponents.ps1` 从固定上游资产（硬编码字节数 + SHA256 校验，`Expand-PinnedZip`）与本地 JDK/组件输入打包；`New-ReleasePackage.ps1` 两件套校验内嵌 bundled 15 文件（3 组件 zip + manifest + NOTICE + 10 `LICENSES/*`）与成员版本（FR 9 成员 v1.0.10、Hypernova 1.9.11、VramOptimizer 1.0.51、JDK25 运行时、manifest 5 条目）、无 `jdk25.zip`/无 `bundled.7z`、`env-manifest.runtime.online` ≥2 URL 与 upstreamSha256；`ComponentManager.InstallBundled*` 从 `<PackageRoot>/bundled/` 读取，仅在组件缺失时安装；`BundledArchiveService` 对 final.zip 内嵌组件短路（无需等待外部 `bundled.7z`）。
+- 许可清单：FR `LICENSES/FR-UNLICENSE.txt`（Unlicense 全文）与 `FR-readme.txt`；FRRC `FRRC-UNLICENSE.txt`（Unlicense）与 `FRRC-README.md`；Hypernova `Hypernova-LICENSE.txt`（Apache-2.0）与 `Hypernova-NOTICE.txt`（新增归属）、`Hypernova-README-install.txt`（上游文件头仍写 1.9.10，原样保留）；VramOptimizer `VramOptimizer-LICENSE.txt`（MIT）；Zulu `Zulu25-SOURCE-NOTE.txt`（GPLv2+CE；随内嵌 `LICENSES/` 提供，`legal/` 在官方/离线 `jdk25.zip` 内）；`BUNDLED-SOURCES.txt`（三上游 URL/字节/SHA256、manifest 摘要、旧兼容附加文件说明、FRRC 兼容未证声明）；`NOTICE.txt` 覆盖 FR/FRRC/Hypernova/VramOptimizer/Zulu，无 Mikohime。
+- **历史 Mikohime 风险**：`bundled/mikohime.zip` 的 GitHub API license=`NOASSERTION`；0.62 已发布 `bundled.7z` 仍含该文件，在未取得作者明确许可前**不得公开再分发含 `mikohime.zip` 的包**；0.70.0 新包已移除。
+- 其它 bundled 注意事项：FR/Hypernova/FRRC/VramOptimizer 内嵌副本与 JDK25 在线下载包同属第三方作品，须保留各自许可与署名；`manifest.json` 仅记录归档/版本，不是许可凭证；Hypernova/fr/FRRC 的旧兼容附加文件与上游原文说明不得删改。
+- 本地/公开边界：0.70.0 两件套发布版；本地发布目录与 GitHub Releases v0.70.0（tag v0.70.0）资产/SHA 以发布页与 `SHA256SUMS.txt` 为准；本地 live 保持 0.62.0 未部署；公开许可与来源见本节与发布记录（Fractal Softworks 许可、第三方组件/在线 JDK25 许可；0.62 旧包 Mikohime 风险仍保留说明）。
 
 ## 运行时与用户设置
 
 - 转换器与运行时 helper 默认开启（`profile=all`）；`safe`/`aggressive` 保留用于回滚或对照。
-- 旧存档兼容已按用户确认放弃；需要新存档/重新开局验证；不承诺跨版本存档迁移。
-- 不改用户画面/显卡设置；Combat Turbo 的实验性渲染合批等可选开关保持默认关闭。
+- 0.60 口径：旧存档**必须可加载**；允许增改存档数据但必须先备份、可回滚（旧版“可放弃旧存档”只作历史记录，不再适用）。
+- 0.70.0 W4：默认模板 72 键（68→72，+4 FighterAI 键默认 true，0 删除）；CT campaign 3 键关闭（market/memory/entity 均 false）；5 个 CT 0.9.5 退役键已删除（仅注释说明）；`RuntimeReportService` 精灵/火焰合批恒 false；诊断指标默认关（`parallelMetrics`/`fleetCacheMetrics=false`；`starsector.galaxy.diagnostics.hotspotProbe=false`）；新增 `safeMode=false`/`--safe-mode`（13 项强制关闭）；**安装/升级必须保留用户已有配置值/未知键并补缺合并，不得覆盖**（W6 离线夹具 359/359（PS5.1+pwsh7 各 359/0，合计 718/0；墙钟 95.21s）已验证：9 个用户/存档文件逐字节不变、用户键/未知键/覆盖值保留、仅补缺失默认键、7 个旧托管键迁移清理并留备份；卸载默认保留用户配置、`-PurgeUserConfig` 显式清除；真实安装器/实机未跑，全量构建与两件套后全量快速验证已通过）；其余实验/发布默认以 FLAGS 与发布记录为准，实机 A/B 未跑；未验证与 GraphicsLib/92 Mod 的实机安全性（我方未实机启动）。
 - MOD/脚本/GL 保持主线程；商品并行仅白名单精确 CommodityOnMarket，未知子类/小列表自动串行。
 - 不修改第三方 Mod 的类或 JAR（我们的转换器只改游戏本体 JAR；上游 agent 按自身白名单处理游戏类）。
 
 ## 已知限制
 
-- 最终验证完成了启动与新战役加载、worker 线程和 helper 类加载、状态行与错误日志检查；未完成受控 A/B、p95/p99、长时压力与全 MOD 逐项回归。
-- 商品 eMod 缓存与星系 60 槽调度的语义/收益仍需进一步游戏内测量；缓存假设见 [OPTIMIZATIONS.md](OPTIMIZATIONS.md)。
-- Combat Turbo 可选实验/诊断项默认关闭；`tesselator-bounds-cache` 因 incoming transformation drift 自动跳过。
+- 历史记录（0.50 及以前）：完成过启动/新战役加载、worker 线程与 helper 类加载、状态行与错误日志检查；未完成受控 A/B、p95/p99、长时压力与全 MOD 逐项回归。0.60 这些均未重新验证（见 TESTING/METRICS）。
+- 商品 eMod 缓存与星系 60 槽调度的语义/收益仍需游戏内测量；0.60 当前 `StarSystemSchedule` 无调度环/增删重建（见 LIMITATIONS）；缓存假设见 [OPTIMIZATIONS.md](OPTIMIZATIONS.md)。
+- Combat Turbo 0.9.5 默认模板 68→72 键（+4 FighterAI 键默认 true，0 删除；CT campaign 3 键关闭：market/memory/entity 均 false；StarCore 68 键与旧键兼容保留）；**W6/安装器安装升级必须保留用户已有值/未知键并补缺合并，不得覆盖**（W6 离线夹具 359/359（PS5.1+pwsh7 各 359/0，合计 718/0；墙钟 95.21s）已验证；真实安装器/实机未跑）；发布默认以 FLAGS 与发布记录为准，实机 A/B 未跑（W4 清理 5 个退役键/默认关诊断/安全模式，见 FLAGS）；`tesselator-bounds-cache` 因 incoming transformation drift 自动跳过；CT 0.9.5 近全量源码并入不等于 live/完整游戏/性能验证通过。
+- W3 免烘焙仅设计、未实现；G0 未跑、收益不承诺；FRRC 0.6.1 与 FR 1.0.10/JDK25 运行时兼容未验；W6 C1–C3 已实现（离线 359/359（PS5.1+pwsh7 各 359/0，合计 718/0；墙钟 95.21s；B2–B7 已完成）；6 模块、26 条清理规则、`-Strict`/FirstRun 闭环/退出码/恢复/自更新联动；未实机、真实安装器/真实网络/GUI/TTY 未测；残余见 [UNFINISHED-0.70.md](UNFINISHED-0.70.md) §5；两件套后全量快速验证 EXIT=0（PS5.1 359/0 + pwsh7 359/0 = 718/0，totalWall 107.88s，run 20261223-015120））；W7 全面优化推迟到 0.70.0 之后；**启动验证由用户最后自做；我方未实机启动**。
+- JDK28 审计：非备份残留 52 文件/170 行，生产版本判断 0；`runtime/generated/*.bat` 与 `tools/audit/` 部分默认路径仍含 jdk-28+13（不在公开包，尚未清理）。**`CompilerDirectivesFile` 探针缺陷已修复**：`FileOptions` 已加入 `CompilerDirectivesFile`（探针跳过该相对路径文件）；修复后维护者最终复跑通过（EXIT=0、failures=0）；此前 W1-2 259/0 以 cwd 适配夹具运行；详见 [LIMITATIONS.md](LIMITATIONS.md)。
 - 公开分发前重新核对 Fractal 许可与第三方许可证；游戏版本更新后需重新验证类形状和补丁。

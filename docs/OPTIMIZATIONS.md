@@ -1,8 +1,9 @@
 # 已实现优化详解
 
-> Stale: 2026-12-18 已复核
+> Stale: 2026-12-21 已复核 ｜ 0.60 状态以 [OPTIMIZATION-INDEX.md](OPTIMIZATION-INDEX.md)、[TESTING.md](TESTING.md)、0.60 指标口径（历史记录） 为准
+> 单一源入口：[INDEX.md](../INDEX.md)
 
-本文件按优化项记录目标、做法、开关、验证与回滚。设计边界见 [ARCHITECTURE.md](../ARCHITECTURE.md)，钩子描述符见 [HOOKS.md](HOOKS.md)，测试明细见 [TESTING.md](TESTING.md)，硬限制见 [LIMITATIONS.md](LIMITATIONS.md)。
+本文件按优化项记录目标、做法、开关、验证与回滚。设计边界见 [ARCHITECTURE-V2.md](ARCHITECTURE-V2.md)，钩子描述符见 [HOOKS.md](HOOKS.md)，测试明细见 [TESTING.md](TESTING.md)，硬限制见 [LIMITATIONS.md](LIMITATIONS.md)。
 
 ## 1. BaseLocation ID 索引
 
@@ -94,9 +95,9 @@
 
 - [MarketBatch](../src/perf/galaxy/schedule/MarketBatch.java)：按 market 身份分相，每 N 帧推进一次；通过累计总量差（`totalAmount - lastTotals[phase]`）传入每个市场应得的累计时间，模拟时间总量保持连续。
 - [MarketSchedulePatcher](../src/perf/galaxy/agent/MarketSchedulePatcher.java)：把 `Economy.advance` 的市场循环接入 `MarketBatch.beginFrame`/`amountForFrame`，并把 `getMarketsCopy()` 改为 `getMarkets()`；divisor=1 时由 MarketBatch 返回拷贝，保持原行为。
-- `marketDivisor=1` 为默认，等价于原逻辑；大于 1 才会减少市场更新次数。
+- 代码在 divisor=1 时等价于原逐帧逻辑；当前单一源 config 默认 `marketDivisor=4`（0.60 可回退为 1），见 FLAGS。
 
-**开关**：`-Dstarsector.galaxy.schedule=true`；`-Dstarsector.galaxy.marketDivisor=1..16`。
+**开关**：旧 agent 键 `-Dstarsector.galaxy.schedule=true`；单一源 `marketDivisor=1..16`（当前 config 为 4，1 回退原逻辑）。
 
 **验证**：`MarketSchedulePatcherTest` 验证补丁结构；`MarketBatchBehaviorMain`（divisor=4）验证分相、到期列表顺序、累计时间量、每个市场更新次数；`MarketBatchDefaultTest` 验证 divisor=1 透传；agent 冒烟标记 `AGENT_SCHEDULE_SMOKE_OK`、行为标记 `MARKET_BATCH_BEHAVIOR_OK`。
 
@@ -113,9 +114,9 @@
 
 **目标**：将 `Market.advance` 的四个 stat advance + `reapplyEventMod` 循环按白名单放到有界 worker 池，缩短 `reapplyEventMod` 热点。
 
-**做法**：`MarketCommodityPatcher` 把 `Market.advance` 的 for-each 商品循环整体替换为 `CommodityBatch.advanceCommodities(market, days)`；只有列表全部为精确 `CommodityOnMarket` 类且数量 ≥ 256 时才调用 `GalaxyParallel.forEach`，否则主线程串行；阈值可用 `-Dstarsector.galaxy.minParallelItems=N` 覆盖；每个 worker 只写该商品自身的四个 `MutableStatWithTempMods` 和 eMod 状态，无共享写入，阶段屏障由 `ForkJoinPool.invoke` 保证。
+**做法**：`MarketCommodityPatcher` 把 `Market.advance` 的 for-each 商品循环整体替换为 `CommodityBatch.advanceCommodities(market, days)`；列表全部为精确 `CommodityOnMarket` 类时不再受 256 商品数门槛限制（2+ 商品即用 worker；`advanceMarkets` 将到期白名单市场的全部商品展平为并行批次）；调用 `GalaxyParallel.forEach`，否则主线程串行；阈值可用 `-Dstarsector.galaxy.minParallelItems=N` 覆盖；每个 worker 只写该商品自身的四个 `MutableStatWithTempMods` 和 eMod 状态，无共享写入，阶段屏障由 `ForkJoinPool.invoke` 保证。
 
-**开关**：计划随 `profile=all` 默认开启；当前仅 helper/patcher + 测试，未接入 live JAR。
+**开关**：`profile=all` / `marketCommodityParallel=true` 已在单一源配置中；源码已并入，0.60 待实机与指标验收（历史 all 转换器验证不等于 0.60 通过）。
 
 **验证**：`MarketCommodityPatcherTest`（结构）；`CommodityBatchTest`（非白名单/小列表串行回退、四个 stat 与 reapply 调用次数）；`GalaxyParallelTest`（自动核数与结果一致性）；总共 38 PASS / 0 FAIL。用补丁后的 Market 临时 JAR 加载验证：上游 Combat Turbo 的 `MarketFastpathPatch` 仍为 `APPLIED`。
 

@@ -9,7 +9,7 @@ namespace GalaxyKernelCore.UI
     internal sealed partial class ConsoleShell
     {
         private ConsoleTextScrollView featureStatusView;
-        private CheckBox featAggressive, featMarket, featBatch, featStar, featEvent;
+        private CheckBox featAggressive, featMarket, featBatch, featStar, featEvent, featSafeMode;
         private Label featureCpuLabel;
 
         private Panel BuildFeatures()
@@ -17,15 +17,16 @@ namespace GalaxyKernelCore.UI
             Panel page = NewPage("功能与优化 // FEATURES", "集中查看全部激进与优化功能状态；关键开关可在此调整并写回配置（重启游戏生效）。");
             GlassPanel statusCard = new GlassPanel(); statusCard.TitleText = "FEATURE STATUS // 功能状态"; statusCard.Location = new Point(24, 104); statusCard.Size = new Size(980, 196); statusCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; statusCard.CornerRadius = 14; page.Controls.Add(statusCard);
             featureStatusView = new ConsoleTextScrollView(); featureStatusView.Location = new Point(8, 30); featureStatusView.Size = new Size(964, 160); featureStatusView.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; statusCard.Controls.Add(featureStatusView);
-            GlassPanel toggleCard = new GlassPanel(); toggleCard.TitleText = "TOGGLES // 开关（写回单一配置源）"; toggleCard.Location = new Point(24, 314); toggleCard.Size = new Size(980, 296); toggleCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; toggleCard.CornerRadius = 14; page.Controls.Add(toggleCard);
+            GlassPanel toggleCard = new GlassPanel(); toggleCard.TitleText = "TOGGLES // 开关（写回单一配置源）"; toggleCard.Location = new Point(24, 314); toggleCard.Size = new Size(980, 326); toggleCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; toggleCard.CornerRadius = 14; page.Controls.Add(toggleCard);
             featAggressive = AddFeatureCheck(toggleCard, "激进并行（aggressiveCampaignParallel）— 异常自动回退主线程，默认开启", 42);
             featMarket = AddFeatureCheck(toggleCard, "市场商品循环并行（marketCommodityParallel）", 72);
             featBatch = AddFeatureCheck(toggleCard, "跨市场批次并行（batchCommodityParallel）", 102);
             featStar = AddFeatureCheck(toggleCard, "星系调度（starSystemSchedule）", 132);
             featEvent = AddFeatureCheck(toggleCard, "市场事件缓存（marketEventCache）", 162);
-            ButtonRowTo(toggleCard, 202, new string[] { "应用功能开关", "自动识别 CPU 并应用", "复制错误日志", "刷新状态" }, new int[] { 150, 210, 140, 110 }, new Action[] { ApplyFeatureToggles, ApplyCpuAutoTune, CopyErrorLogs, RefreshFeaturesPage });
-            featureCpuLabel = new Label(); featureCpuLabel.Font = ConsoleTheme.MonoSmall; featureCpuLabel.ForeColor = ConsoleTheme.Text; featureCpuLabel.BackColor = Color.Transparent; featureCpuLabel.Location = new Point(20, 250); featureCpuLabel.Size = new Size(940, 22); featureCpuLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; toggleCard.Controls.Add(featureCpuLabel);
-            AddHint(page, 24, 626, "说明", "状态来自配置、组件文件、Live JAR state 与 aggressive-errors.log 的静态检查；未启用/回退/异常会列在左侧星核链路。帧级批次与渲染批处理由 JVM -D 开关控制，默认启用。");
+            featSafeMode = AddFeatureCheck(toggleCard, "安全模式（关闭诊断探针/渲染合批/帧批次/激进并行/脚本并行/市场合批；启动时向临时 argfile 注入 -D…=false，不改原文件）", 192);
+            ButtonRowTo(toggleCard, 232, new string[] { "应用功能开关", "自动识别 CPU 并应用", "复制错误日志", "刷新状态" }, new int[] { 150, 210, 140, 110 }, new Action[] { ApplyFeatureToggles, ApplyCpuAutoTune, CopyErrorLogs, RefreshFeaturesPage });
+            featureCpuLabel = new Label(); featureCpuLabel.Font = ConsoleTheme.MonoSmall; featureCpuLabel.ForeColor = ConsoleTheme.Text; featureCpuLabel.BackColor = Color.Transparent; featureCpuLabel.Location = new Point(20, 280); featureCpuLabel.Size = new Size(940, 22); featureCpuLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; toggleCard.Controls.Add(featureCpuLabel);
+            AddHint(page, 24, 656, "说明", "状态来自配置、组件文件、Live JAR state 与 aggressive-errors.log 的静态检查；未启用/回退/异常会列在左侧星核链路。诊断类探针默认关闭（parallelMetrics/fleetCacheMetrics=false；hotspotProbe 仅安全模式强制关）；aggressiveScriptParallel/mergeMarketPhases/allowRetiredExperimental 默认关；帧级批次与渲染批处理由 JVM -D 开关控制。");
             page.Resize += delegate { int width = Math.Max(620, page.ClientSize.Width - 56); statusCard.Width = width; toggleCard.Width = width; featureStatusView.Width = Math.Max(300, width - 16); featureCpuLabel.Width = Math.Max(300, width - 40); };
             return page;
         }
@@ -67,6 +68,7 @@ namespace GalaxyKernelCore.UI
                 if (featBatch != null) featBatch.Checked = perf.BatchCommodityParallel;
                 if (featStar != null) featStar.Checked = perf.StarSystemSchedule;
                 if (featEvent != null) featEvent.Checked = perf.MarketEventCache;
+                if (featSafeMode != null) featSafeMode.Checked = perf.SafeMode;
                 if (featureCpuLabel != null) featureCpuLabel.Text = "CPU 自动识别: " + CpuAutoTune.Detect().Summary;
             }
             catch (Exception error) { featureStatusView.SetText("读取功能状态失败: " + error.Message); }
@@ -85,6 +87,7 @@ namespace GalaxyKernelCore.UI
                 values.AggressiveCampaignParallel = featAggressive.Checked;
                 values.MarketCommodityParallel = featMarket.Checked; values.BatchCommodityParallel = featBatch.Checked;
                 values.StarSystemSchedule = featStar.Checked; values.MarketEventCache = featEvent.Checked;
+                values.SafeMode = featSafeMode != null && featSafeMode.Checked;
                 GameConfig.WritePerformance(paths, values);
                 if (aggressiveBox != null) { updatingAggressiveOption = true; aggressiveBox.Checked = values.AggressiveCampaignParallel; updatingAggressiveOption = false; }
                 log.Info("功能开关已写入配置，重启游戏生效");

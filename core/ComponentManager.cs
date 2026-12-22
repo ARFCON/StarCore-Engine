@@ -1,4 +1,5 @@
 using System;
+using GalaxyKernelShared;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -116,14 +117,6 @@ namespace GalaxyKernelCore
             Cleanup(cleanupZip ? zip : null, temp);
         }
 
-        public static string InstalledMiko(PathOptions paths)
-        {
-            string marker = Path.Combine(paths.GameRoot, "mikohime", "galaxy-kernel-component-version.txt");
-            if (File.Exists(marker)) return File.ReadAllText(marker).Trim();
-            if (File.Exists(Path.Combine(paths.GameRoot, "Miko_Info.txt")) || Directory.Exists(Path.Combine(paths.GameRoot, "mikohime"))) return "已安装";
-            return null;
-        }
-
         public static DownloadResult DownloadFast(string url, string destination)
         {
             List<string> candidates = new List<string>();
@@ -207,8 +200,14 @@ namespace GalaxyKernelCore
                 ExtractZipSafe(zip, temp, "FR");
                 string frJar = FindFile(temp, "fr.jar");
                 if (frJar == null) throw new InvalidOperationException("FR zip 中未找到 fr.jar（压缩包可能损坏或版本不符）。");
-                CopyDirectory(Path.GetDirectoryName(frJar), Path.Combine(paths.GameRoot, "starsector-core"));
-                EnsureAgent(paths, "-javaagent:fr.jar", "-javaagent:fr-resource-cache-agent.jar");
+                string coreDir = Path.Combine(paths.GameRoot, "starsector-core");
+                string frVm = Path.Combine(coreDir, "fr.vmparams");
+                byte[] savedFrVm = File.Exists(frVm) ? File.ReadAllBytes(frVm) : null;
+                CopyDirectory(Path.GetDirectoryName(frJar), coreDir);
+                if (savedFrVm != null) File.WriteAllBytes(frVm, savedFrVm);
+                EnsureAgent(paths, FrResourceCacheAgentLine, "-javaagent:fr.jar");
+                EnsureAgent(paths, "-javaagent:fr.jar", null);
+                NormalizeManagedAgentOrder(paths);
             }
             finally { CleanupAfter(cleanupZip ? zip : null, temp, "FR"); }
         }
@@ -239,15 +238,29 @@ namespace GalaxyKernelCore
                 if (info == null) throw new InvalidOperationException("Hypernova zip 中未找到 mod_info.json（压缩包可能损坏或版本不符）。");
                 string source = Path.GetDirectoryName(info);
                 string target = Path.Combine(paths.GameRoot, "mods", "hypernova_infinite_engine");
+                Dictionary<string, byte[]> savedConfigs = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
                 if (Directory.Exists(target))
                 {
                     backup = target + ".bak-galaxykernel-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6);
                     Directory.Move(target, backup);
+                    foreach (string cf in Directory.GetFiles(backup, "*", SearchOption.AllDirectories))
+                    {
+                        string rel = cf.Substring(backup.Length + 1);
+                        if (IsUserConfigRelative(rel)) savedConfigs[rel] = File.ReadAllBytes(cf);
+                    }
                 }
                 try
                 {
                     CopyDirectory(source, target);
+                    foreach (KeyValuePair<string, byte[]> kv in savedConfigs)
+                    {
+                        string dest = Path.Combine(target, kv.Key);
+                        string dir = Path.GetDirectoryName(dest);
+                        if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                        File.WriteAllBytes(dest, kv.Value);
+                    }
                     EnsureAgent(paths, "-javaagent:../mods/hypernova_infinite_engine/jars/hypernova.agent.jar", "-javaagent:fr.jar");
+                    NormalizeManagedAgentOrder(paths);
                     EnsureEnabledMod(paths, "hypernova_infinite_engine");
                 }
                 catch (Exception failure)
@@ -258,38 +271,6 @@ namespace GalaxyKernelCore
                 }
             }
             finally { CleanupAfter(cleanupZip ? zip : null, temp, "Hypernova"); }
-        }
-
-        public static void InstallMiko(PathOptions paths, ReleaseInfo release)
-        {
-            string zip = Path.Combine(paths.GameRoot, "mikohime-latest.zip");
-            DownloadFast(release.Url, zip);
-            InstallMikoZip(paths, zip, release.Tag, true);
-        }
-
-        public static bool InstallBundledMiko(PathOptions paths)
-        {
-            string zip = Path.Combine(paths.PackageRoot, "bundled", "mikohime.zip");
-            if (!File.Exists(zip)) return false;
-            InstallMikoZip(paths, zip, "bundled", false);
-            return true;
-        }
-
-        private static void InstallMikoZip(PathOptions paths, string zip, string tag, bool cleanupZip)
-        {
-            string temp = CreateExtractDirectory(paths, "mikohime-extract");
-            try
-            {
-                ExtractZipSafe(zip, temp, "Mikohime");
-                EnsureJdk28(paths);
-                CopyMatches(temp, paths.GameRoot, "mikohime.properties", "mikohime");
-                CopyMatches(temp, paths.GameRoot, "miko_jxp.properties", "mikohime");
-                CopyMatches(temp, paths.GameRoot, ".rouge_owo", "mikohime");
-                CopyNative(temp, Path.Combine(paths.GameRoot, "mikohime", "windows"));
-                Directory.CreateDirectory(Path.Combine(paths.GameRoot, "mikohime"));
-                File.WriteAllText(Path.Combine(paths.GameRoot, "mikohime", "galaxy-kernel-component-version.txt"), tag);
-            }
-            finally { CleanupAfter(cleanupZip ? zip : null, temp, "Mikohime"); }
         }
 
         public static bool IsNewer(string installed, string latest)
@@ -310,48 +291,48 @@ namespace GalaxyKernelCore
             return false;
         }
 
-        public static void EnsureJdk28(PathOptions paths)
+        public static void EnsureJdk25(PathOptions paths)
         {
             if (File.Exists(paths.JavaExe))
             {
-                VerifyJava28(paths.JavaExe);
+                VerifyJava25(paths.JavaExe);
                 return;
             }
-            string zip = Path.Combine(paths.GameRoot, "jdk28-download.zip");
+            string zip = Path.Combine(paths.GameRoot, "jdk25-download.zip");
             string temp = null;
             try
             {
-                PrepareJdk28Zip(paths, zip);
-                temp = CreateExtractDirectory(paths, "jdk28-extract");
-                ExtractAndInstallJdk28(paths, zip, temp);
+                PrepareJdk25Zip(paths, zip);
+                temp = CreateExtractDirectory(paths, "jdk25-extract");
+                ExtractAndInstallJdk25(paths, zip, temp);
             }
             finally
             {
-                CleanupAfter(zip, temp, "JDK 28");
+                CleanupAfter(zip, temp, "JDK 25");
             }
         }
 
-        private static void PrepareJdk28Zip(PathOptions paths, string zip)
+        private static void PrepareJdk25Zip(PathOptions paths, string zip)
         {
-            string bundledZip = Path.Combine(paths.PackageRoot, "bundled", "jdk28.zip");
-            if (!File.Exists(bundledZip)) bundledZip = Path.Combine(paths.GameRoot, "bundled", "jdk28.zip");
+            string bundledZip = Path.Combine(paths.PackageRoot, "bundled", "jdk25.zip");
+            if (!File.Exists(bundledZip)) bundledZip = Path.Combine(paths.GameRoot, "bundled", "jdk25.zip");
             if (File.Exists(bundledZip))
             {
                 try { File.Copy(bundledZip, zip, true); return; }
-                catch (Exception failure) { Report("复制内置 JDK 28 包失败，尝试在线下载: " + failure.Message, 0); }
+                catch (Exception failure) { Report("复制内置 JDK 25 包失败，尝试在线下载: " + failure.Message, 0); }
             }
-            string[] urls = { "https://api.adoptium.net/v3/binary/latest/28/ga/windows/x64/jdk/hotspot/normal/eclipse", "https://api.adoptium.net/v3/binary/latest/28/ea/windows/x64/jdk/hotspot/normal/eclipse" };
+            string[] urls = { "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jdk25.0.5.1-win_x64.zip", "https://api.adoptium.net/v3/binary/latest/25/ga/windows/x64/jdk/hotspot/normal/eclipse" };
             Exception last = null;
             foreach (string url in urls) { try { DownloadFast(url, zip); last = null; break; } catch (Exception failure) { last = failure; } }
-            if (last != null) throw new InvalidOperationException("Java 28 下载失败: " + last.Message + "；请检查网络，或将 jdk28.zip 放到 " + Path.Combine(paths.PackageRoot, "bundled") + " 后重试。");
+            if (last != null) throw new InvalidOperationException("Java 25 下载失败: " + last.Message + "；请检查网络，或将 jdk25.zip 放到 " + Path.Combine(paths.PackageRoot, "bundled") + " 后重试。");
         }
 
-        private static void ExtractAndInstallJdk28(PathOptions paths, string zip, string temp)
+        private static void ExtractAndInstallJdk25(PathOptions paths, string zip, string temp)
         {
-            ExtractZipSafe(zip, temp, "JDK 28");
+            ExtractZipSafe(zip, temp, "JDK 25");
             string java = FindFile(temp, "java.exe");
-            if (java == null) throw new InvalidOperationException("JDK zip 中未找到 bin/java.exe，无法安装 Java 28。");
-            VerifyJava28(java);
+            if (java == null) throw new InvalidOperationException("JDK zip 中未找到 bin/java.exe，无法安装 Java 25。");
+            VerifyJava25(java);
             string home = Directory.GetParent(Directory.GetParent(java).FullName).FullName;
             ReplaceJdkHome(paths, home);
         }
@@ -363,13 +344,13 @@ namespace GalaxyKernelCore
             {
                 oldBackup = paths.JavaHome + ".bak-galaxykernel-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6);
                 try { Directory.Move(paths.JavaHome, oldBackup); }
-                catch (Exception failure) { throw BuildFsError("备份旧 JDK 28", paths.JavaHome, failure); }
+                catch (Exception failure) { throw BuildFsError("备份旧 JDK 25", paths.JavaHome, failure); }
             }
             try { Directory.Move(newHome, paths.JavaHome); }
             catch (Exception failure)
             {
                 string restoreError = RestoreOldJdk(paths.JavaHome, oldBackup);
-                string message = BuildFsError("安装新 JDK 28", paths.JavaHome, failure).Message;
+                string message = BuildFsError("安装新 JDK 25", paths.JavaHome, failure).Message;
                 if (restoreError != null) message += "；旧 JDK 恢复失败: " + restoreError + "；旧 JDK 备份保留在 " + oldBackup;
                 throw new InvalidOperationException(message, failure);
             }
@@ -438,25 +419,16 @@ namespace GalaxyKernelCore
             return new InvalidOperationException(message + "。请确认游戏目录可写（路径可含空格/中文）、关闭占用程序并清除只读属性后重试。", failure);
         }
 
-        private static void VerifyJava28(string java)
+        private static void VerifyJava25(string java)
         {
-            ProcessStartInfo info = new ProcessStartInfo(java, "-version");
-            info.UseShellExecute = false; info.RedirectStandardOutput = true; info.RedirectStandardError = true; info.CreateNoWindow = true;
-            Process process;
-            try { process = Process.Start(info); }
-            catch (Exception failure) { throw new InvalidOperationException("无法运行 Java 28 校验: " + java + "；文件可能损坏、被占用或不是可执行文件。请修复/重新安装 JDK 28。原始错误: " + failure.Message, failure); }
-            using (process)
+            JavaInfo info = JvmArgumentSanitizer.InspectJava(java);
+            if (info == null || !info.VersionKnown)
             {
-                if (!process.WaitForExit(10000))
-                {
-                    try { process.Kill(); } catch { }
-                    throw new InvalidOperationException("Java 28 校验超时（10 秒）: " + java + "；请确认 JDK 28 可正常执行，关闭占用程序或安全软件拦截后重试。");
-                }
-                string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
-                if (process.ExitCode != 0) throw new InvalidOperationException("Java 28 校验失败（exit=" + process.ExitCode + "）: " + java + "；请修复/重新安装 JDK 28。输出: " + FirstOutputLine(output));
-                if (output.IndexOf("version \"28", StringComparison.Ordinal) < 0 && output.IndexOf("28.0", StringComparison.Ordinal) < 0)
-                    throw new InvalidOperationException("检测到的 Java 不是 28 版本（旧 Java 17/8 等不兼容）: " + FirstOutputLine(output) + "；本作需要 Java 28（JDK 28），请在星核控制台执行“一键安装 / 修复”或重新安装 JDK 28。文件: " + java);
+                string reason = info != null && info.TimedOut ? "探测超时" : "无法读取版本";
+                throw new InvalidOperationException("无法运行 " + JvmArgumentSanitizer.JavaDisplayName + " 校验: " + java + "（" + reason + "）；文件可能损坏、被占用或不是可执行文件。请修复/重新安装 JDK 25。");
             }
+            if (!JvmArgumentSanitizer.IsSupportedJavaMajor(info.MajorVersion))
+                throw new InvalidOperationException("检测到的 Java 不是 " + JvmArgumentSanitizer.RequiredJavaMajor + " 及以上版本（检测到 Java " + info.MajorVersion + " \"" + info.VersionText + "\"；旧 Java 17/8 等不兼容）；本作需要 " + JvmArgumentSanitizer.JavaDisplayName + "（JDK 25），请在星核控制台执行“一键安装 / 修复”或重新安装 JDK 25。文件: " + java);
         }
 
         private static string FirstOutputLine(string output)
@@ -466,7 +438,7 @@ namespace GalaxyKernelCore
             return lines.Length > 0 ? lines[0].Trim() : "(无输出)";
         }
 
-        public static ComponentStatus Status(PathOptions paths, bool wantFr, bool wantHypernova, bool wantMiko, bool wantVram)
+        public static ComponentStatus Status(PathOptions paths, bool wantFr, bool wantHypernova, bool wantVram)
         {
             ComponentStatus status = new ComponentStatus();
             StringBuilder missing = new StringBuilder(); List<string> versions = new List<string>();
@@ -482,11 +454,6 @@ namespace GalaxyKernelCore
             {
                 string ver = InstalledHypernova(paths); bool ok = ver != null && File.Exists(Path.Combine(paths.GameRoot, "mods", "hypernova_infinite_engine", "jars", "hypernova.agent.jar")) && HasAgent(paths, "hypernova.agent.jar");
                 if (!ok) missing.Append("Hypernova "); versions.Add("Hypernova=" + (ver ?? "missing"));
-            }
-            if (wantMiko)
-            {
-                bool ok = File.Exists(paths.JavaExe) && Directory.Exists(Path.Combine(paths.GameRoot, "mikohime"));
-                if (!ok) missing.Append("Miko/JDK28 "); versions.Add("Miko=" + (InstalledMiko(paths) ?? "missing"));
             }
             if (wantVram)
             {
@@ -510,47 +477,137 @@ namespace GalaxyKernelCore
             return File.Exists(Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "jars", "galaxy-kernel-mod.jar")) && File.Exists(Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "agent", "galaxy-kernel-agent.jar"));
         }
 
-        private static List<string> MikoArgFiles(PathOptions paths)
+        internal const string FrResourceCacheAgentLine = "-javaagent:fr-resource-cache-agent.jar=gameRoot=.,installRoot=..,cacheDir=..\\fr-resource-cache,flushDelaySeconds=30,memoryCacheMiB=128,maxFileSize=1048576";
+        private static bool IsUserConfigRelative(string rel)
         {
-            List<string> files = new List<string>();
-            if (!Directory.Exists(paths.GameRoot)) return files;
-            foreach (string name in new string[] { "Miko_Simple.txt", "Miko_Lite.txt" })
+            string r = "\\" + rel.Replace('/', '\\');
+            return r.IndexOf("\\config\\", StringComparison.OrdinalIgnoreCase) >= 0 || rel.EndsWith("fr.vmparams", StringComparison.OrdinalIgnoreCase);
+        }
+        private static string AgentJarToken(string line)
+        {
+            string t = line.Trim();
+            const string prefix = "-javaagent:";
+            if (!t.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return "";
+            string body = t.Substring(prefix.Length);
+            int eq = body.IndexOf('=');
+            if (eq >= 0) body = body.Substring(0, eq);
+            body = body.Trim().Trim('"').Replace('/', '\\');
+            int slash = body.LastIndexOf('\\');
+            return (slash >= 0 ? body.Substring(slash + 1) : body).ToLowerInvariant();
+        }
+        private static int ManagedAgentRank(string line)
+        {
+            string jar = AgentJarToken(line);
+            if (jar == "galaxy-kernel-agent.jar" || jar == "combat-turbo-agent.jar") return 0;
+            if (jar == "hypernova.agent.jar") return 1;
+            if (jar == "fr-resource-cache-agent.jar") return 2;
+            if (jar == "fr.jar") return 3;
+            return -1;
+        }
+        private static List<string> AgentLaunchFiles(PathOptions paths)
+        {
+            List<string> files = MikoArgFiles(paths);
+            foreach (string extra in new string[] { Path.Combine(paths.GameRoot, "fr.vmparams"), Path.Combine(paths.GameRoot, "starsector-core", "fr.vmparams") })
             {
-                string file = Path.Combine(paths.GameRoot, name);
-                if (File.Exists(file)) files.Add(file);
-            }
-            foreach (string file in Directory.GetFiles(paths.GameRoot, "Miko_*.txt"))
-            {
-                if (files.Contains(file)) continue;
-                try { if (File.ReadAllText(file).IndexOf("StarfarerLauncher", StringComparison.Ordinal) >= 0) files.Add(file); } catch { }
+                if (File.Exists(extra) && !files.Contains(extra)) files.Add(extra);
             }
             return files;
         }
-
+        private static List<string> ReadLinesPreserveBom(string path, out bool hasBom)
+        {
+            byte[] bytes = File.ReadAllBytes(path);
+            hasBom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+            string text = Encoding.UTF8.GetString(bytes, hasBom ? 3 : 0, bytes.Length - (hasBom ? 3 : 0));
+            return new List<string>(text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'));
+        }
+        private static void WriteLinesPreserveBom(string path, List<string> lines, bool hasBom)
+        {
+            string eol = "\r\n";
+            string text = string.Join(eol, lines.ToArray());
+            if (!text.EndsWith(eol, StringComparison.Ordinal)) text += eol;
+            File.WriteAllText(path, text, new UTF8Encoding(hasBom));
+        }
+        private static readonly string[] AgentLineJarOrder = new string[] { "galaxy-kernel-agent.jar", "combat-turbo-agent.jar", "hypernova.agent.jar", "fr-resource-cache-agent.jar", "fr.jar" };
+        private static List<string> MikoArgFiles(PathOptions paths)
+        {
+            List<string> files = new List<string>();
+            foreach (string name in new string[] { "Miko_Simple.txt", "Miko_Lite.txt" })
+            {
+                string path = Path.Combine(paths.GameRoot, name);
+                if (File.Exists(path)) files.Add(path);
+            }
+            foreach (string file in Directory.GetFiles(paths.GameRoot, "Miko_*.txt"))
+            {
+                if (!files.Contains(file)) files.Add(file);
+            }
+            return files;
+        }
         private static bool HasAgent(PathOptions paths, string name)
         {
-            List<string> files = MikoArgFiles(paths);
-            if (files.Count == 0) return false;
-            foreach (string file in files)
-            {
-                try { if (File.ReadAllText(file).IndexOf(name, StringComparison.OrdinalIgnoreCase) < 0) return false; } catch { return false; }
-            }
-            return true;
-        }
-
-        private static void EnsureAgent(PathOptions paths, string line, string before)
-        {
+            string token = AgentJarToken("-javaagent:" + name);
             foreach (string path in MikoArgFiles(paths))
             {
-                string text = File.ReadAllText(path);
-                if (text.IndexOf(line, StringComparison.OrdinalIgnoreCase) >= 0) continue;
-                GameConfig.Backup(path);
-                if (before != null && text.IndexOf(before, StringComparison.OrdinalIgnoreCase) >= 0) text = text.Replace(before, line + "\r\n" + before);
-                else text = text + "\r\n" + line;
-                File.WriteAllText(path, text, new UTF8Encoding(false));
+                foreach (string line in File.ReadAllLines(path))
+                {
+                    if (AgentJarToken(line) == token) return true;
+                }
+            }
+            return false;
+        }
+        private static void NormalizeManagedAgentOrder(PathOptions paths)
+        {
+            foreach (string path in AgentLaunchFiles(paths))
+            {
+                bool hasBom; List<string> lines = ReadLinesPreserveBom(path, out hasBom);
+                List<int> slots = new List<int>(); List<int> ranks = new List<int>();
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    int rank = ManagedAgentRank(lines[i]);
+                    if (rank >= 0) { slots.Add(i); ranks.Add(rank); }
+                }
+                if (slots.Count < 2) continue;
+                List<int> order = new List<int>();
+                for (int i = 0; i < slots.Count; i++) order.Add(i);
+                order.Sort(delegate(int x, int y) { int cmp = ranks[x].CompareTo(ranks[y]); if (cmp != 0) return cmp; return x.CompareTo(y); });
+                bool changed = false;
+                for (int i = 0; i < slots.Count; i++) if (order[i] != i) { changed = true; break; }
+                if (!changed) continue;
+                string[] snapshot = new string[slots.Count];
+                for (int i = 0; i < slots.Count; i++) snapshot[i] = lines[slots[i]];
+                for (int i = 0; i < slots.Count; i++) lines[slots[i]] = snapshot[order[i]];
+                File.Copy(path, path + ".bak-galaxykernel-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"), true);
+                WriteLinesPreserveBom(path, lines, hasBom);
             }
         }
-
+        private static void EnsureAgent(PathOptions paths, string line, string before)
+        {
+            string token = AgentJarToken(line);
+            foreach (string path in AgentLaunchFiles(paths))
+            {
+                bool hasBom; List<string> lines = ReadLinesPreserveBom(path, out hasBom);
+                bool present = false;
+                foreach (string existing in lines) { if (token.Length > 0 && AgentJarToken(existing) == token) { present = true; break; } }
+                if (present) continue;
+                int insertAt = -1;
+                if (before != null)
+                {
+                    string beforeToken = AgentJarToken(before);
+                    for (int i = 0; i < lines.Count; i++) { string tok = AgentJarToken(lines[i]); if (tok.Length > 0 && tok == beforeToken) { insertAt = i; break; } }
+                }
+                if (insertAt < 0)
+                {
+                    for (int i = 0; i < lines.Count; i++)
+                    {
+                        string t = lines[i].Trim();
+                        if (t.StartsWith("-classpath", StringComparison.OrdinalIgnoreCase) || t.StartsWith("-cp ", StringComparison.OrdinalIgnoreCase) || t.IndexOf("StarfarerLauncher", StringComparison.Ordinal) >= 0) { insertAt = i; break; }
+                    }
+                }
+                if (insertAt < 0) insertAt = lines.Count;
+                File.Copy(path, path + ".bak-galaxykernel-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"), true);
+                lines.Insert(insertAt, line);
+                WriteLinesPreserveBom(path, lines, hasBom);
+            }
+        }
         private static void EnsureEnabledMod(PathOptions paths, string id)
         {
             string path = Path.Combine(paths.GameRoot, "mods", "enabled_mods.json");

@@ -64,10 +64,12 @@ public final class BatchReuseTest {
         java.util.Set<Object> gate = state.gateForPublish(BatchPhase.PEOPLE);
         gate.add("alpha");
         BatchWork first = state.workFor(BatchPhase.PEOPLE);
+        first.reset(list(2), index -> { }, false);
         state.reset();
         java.util.Set<Object> reused = state.gateForPublish(BatchPhase.PEOPLE);
         check(gate == reused, "gate set not reused");
         check(reused.isEmpty(), "gate set not cleared on reset");
+        check(first.isReleased(), "work pool retained frame items/action after reset");
         BatchWork second = state.workFor(BatchPhase.PEOPLE);
         check(first == second, "work pool not reused");
     }

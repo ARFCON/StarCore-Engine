@@ -29,7 +29,11 @@ internal static class GalaxyKernelLauncher
         public string Priority;
         public bool GameRootExplicit;
         public bool CheckArgFile;
+        public bool SafeMode;
         public bool CpuInfo;
+        public string PackageRoot;
+        public bool NoAutoConfig;
+        public bool FallbackLaunch;
     }
 
     private struct StartupInfo
@@ -117,10 +121,14 @@ internal static class GalaxyKernelLauncher
             else if (arg == "--cwd") options.Cwd = Next(args, ref index);
             else if (arg == "--priority") options.Priority = Next(args, ref index);
             else if (arg == "--check-argfile") options.CheckArgFile = true;
+            else if (arg == "--safe-mode") options.SafeMode = true;
+            else if (arg == "--package-root") options.PackageRoot = Next(args, ref index);
+            else if (arg == "--no-auto-config") options.NoAutoConfig = true;
+            else if (arg == "--fallback-launch") options.FallbackLaunch = true;
         }
         options.GameRoot = Path.GetFullPath(CleanPath(options.GameRoot));
         if (!options.GameRootExplicit) options.GameRoot = LocateGameRoot(options.GameRoot);
-        if (options.Java == null) options.Java = Path.Combine(options.GameRoot, "jdk-28+13", "bin", options.Silent ? "javaw.exe" : "java.exe");
+        if (options.Java == null) options.Java = Path.Combine(options.GameRoot, JvmArgumentSanitizer.JavaDirName, "bin", options.Silent ? "javaw.exe" : "java.exe");
         if (options.ArgFile == null) options.ArgFile = FindArgFile(options.GameRoot);
         if (options.Cwd == null) options.Cwd = Path.Combine(options.GameRoot, "starsector-core");
         return options;
@@ -175,6 +183,8 @@ internal static class GalaxyKernelLauncher
             }
         }
         catch { }
+        string vmparams = Path.Combine(gameRoot, "vmparams");
+        if (File.Exists(vmparams)) return vmparams;
         return simple;
     }
 
@@ -215,47 +225,71 @@ internal static class GalaxyKernelLauncher
     {
         if (!File.Exists(options.ArgFile))
         {
-            Log("argfile check failed: missing " + options.ArgFile + "；未找到 Miko 启动参数文件。请在星核控制台执行“一键安装 / 修复”，或用 --argfile 指定 Miko 参数文件。");
+            Log("argfile check failed: missing " + options.ArgFile + "；未找到启动参数文件（Miko_Simple.txt / Miko_Lite.txt / vmparams）。请运行“一键安装 / 修复”，或用 --argfile 指定。");
             return 1;
         }
-        RequireJava28(options);
+        RequireJava(options);
         PreflightOtherLaunchFiles(options);
-        int removed;
-        string[] cleaned = JvmArgumentSanitizer.SanitizeLines(File.ReadAllLines(options.ArgFile), options.Java, out removed);
-        if (removed > 0)
-        {
-            Log("ARG_SANITIZED removed=" + removed + " file=" + options.ArgFile);
-            Log("JDK28 参数预检：已净化 " + removed + " 个冲突参数（原文件保持不变）。");
-        }
+        bool safeMode = options.SafeMode || ReadSafeModeConfig(options.GameRoot);
+        if (safeMode) Log("SAFE_MODE source=" + (options.SafeMode ? "cli" : "config"));
+        Jdk25ProfileResult profile = Jdk25LaunchProfile.Build(File.ReadAllLines(options.ArgFile), options.GameRoot, safeMode, options.Java);
+        int removed = profile.Replaced + profile.Sanitized;
+        if (removed > 0) Log("ARG_SANITIZED removed=" + removed + " file=" + options.ArgFile);
         else Log("ARG_OK file=" + options.ArgFile);
+        Log("PROFILE_ARGS profile=" + Jdk25LaunchProfile.ProfileId + " keptUser=" + profile.KeptUser + " addedDefaults=" + profile.AddedDefaults + " reordered=" + profile.Reordered + " heapMb=" + profile.HeapMb + " heapSource=" + profile.HeapSource + " gcSource=" + profile.GcSource + " replaced=" + profile.Replaced + " sanitized=" + profile.Sanitized + " lines=" + profile.Lines.Length + " safeMode=" + (safeMode ? "true" : "false") + (profile.HeapOutOfRange ? " heapWarn=" + profile.HeapNote : ""));
+        if (safeMode) Log("SAFE_MODE applied=" + profile.SafeModeApplied.Length + " props=" + string.Join(",", profile.SafeModeApplied));
         string error;
-        if (!JvmArgumentSanitizer.ValidateJvmArguments(cleaned, options.Java, out error))
+        if (!JvmArgumentSanitizer.ValidateJvmArguments(profile.Lines, options.Java, out error))
         {
-            Log("ARG_VALIDATE_FAILED file=" + options.ArgFile + " error=" + error + "；净化后的参数仍无法通过 JDK28 校验。请更新 Miko 启动参数或运行“一键安装 / 修复”；原文件未被修改。");
+            Log("ARG_VALIDATE_FAILED file=" + options.ArgFile + " error=" + error + "；星核 JDK25 启动参数仍无法通过校验。原启动参数文件未被修改。");
             return 1;
         }
         return 0;
     }
 
-    private static JavaInfo RequireJava28(Options options)
+    private static bool ReadSafeModeConfig(string gameRoot)
+    {
+        try
+        {
+            string[] candidates = new string[]
+            {
+                Path.Combine(gameRoot, "mods", "galaxy-kernel", "config", "galaxy-kernel.properties"),
+                Path.Combine(gameRoot, "config", "galaxy-kernel.properties")
+            };
+            foreach (string path in candidates)
+            {
+                if (!File.Exists(path)) continue;
+                foreach (string raw in File.ReadAllLines(path))
+                {
+                    string line = raw.Trim();
+                    if (line.Length == 0 || line.StartsWith("#")) continue;
+                    if (line.StartsWith("safeMode=", StringComparison.Ordinal)) return line.Substring("safeMode=".Length).Trim() == "true";
+                }
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    private static JavaInfo RequireJava(Options options)
     {
         if (!File.Exists(options.Java))
         {
-            throw new FileNotFoundException("java not found: " + options.Java + "；未找到 Java 28（需要 jdk-28+13\\bin\\java.exe）。请在星核控制台执行“一键安装 / 修复”，或将完整 JDK 28 解压到游戏根目录 jdk-28+13 后重试。", options.Java);
+            throw new FileNotFoundException("java not found: " + options.Java + "；未找到 Java 25（需要 jdk-25\\bin\\java.exe）。请在星核控制台执行“一键安装 / 修复”，或将完整 JDK 25 解压到游戏根目录 jdk-25 后重试。", options.Java);
         }
         JavaInfo info = JvmArgumentSanitizer.InspectJava(options.Java);
         if (info == null || !info.VersionKnown)
         {
             string reason = info != null && info.TimedOut ? "探测超时" : "无法读取版本";
             Log("JAVA_VERSION unknown path=" + options.Java + " reason=" + reason);
-            throw new InvalidOperationException("java probe failed: " + options.Java + "（" + reason + "）；无法探测 Java 版本，可能不是有效的 JDK、文件被占用或启动超时。请在星核控制台执行“一键安装 / 修复”，或重新安装 JDK 28 后重试。");
+            throw new InvalidOperationException("java probe failed: " + options.Java + "（" + reason + "）；无法探测 Java 版本，可能不是有效的 JDK、文件被占用或启动超时。请在星核控制台执行“一键安装 / 修复”，或重新安装 JDK 25 后重试。");
         }
         Log("JAVA_VERSION version=" + info.MajorVersion + " text=" + info.VersionText + " probeOk=" + info.PrintFlagsOk);
-        if (info.MajorVersion < 28)
+        if (!JvmArgumentSanitizer.IsSupportedJavaMajor(info.MajorVersion))
         {
-            throw new InvalidOperationException("java too old: " + options.Java + " (detected Java " + info.MajorVersion + " \"" + info.VersionText + "\")；检测到旧 Java " + info.MajorVersion + "，本作需要 Java 28（JDK 28）。请在星核控制台执行“一键安装 / 修复”，或安装 JDK 28（jdk-28+13）后重试。");
+            throw new InvalidOperationException("java too old: " + options.Java + " (detected Java " + info.MajorVersion + " \"" + info.VersionText + "\")；检测到旧 Java " + info.MajorVersion + "，本作需要 Java 25（JDK 25）。请在星核控制台执行“一键安装 / 修复”，或安装 JDK 25（jdk-25）后重试。");
         }
-        if (!info.PrintFlagsOk || info.ProbeFailed) Log("JAVA_PROBE_WARN path=" + options.Java + "；JDK28 参数探针未完全成功，将使用静态保底规则；若启动仍报参数错误请修复/重装 JDK 28。");
+        if (!info.PrintFlagsOk || info.ProbeFailed) Log("JAVA_PROBE_WARN path=" + options.Java + "；JDK25 参数探针未完全成功，将使用静态保底规则；若启动仍报参数错误请修复/重装 JDK 25。");
         return info;
     }
 
@@ -291,7 +325,7 @@ internal static class GalaxyKernelLauncher
             string error;
             bool valid = JvmArgumentSanitizer.ValidateJvmArguments(cleaned, options.Java, out error);
             Log("ARG_PREFLIGHT file=" + file + " removed=" + removed + " status=" + (valid ? "OK" : "INVALID"));
-            if (removed > 0) Log("JDK28 参数预检：其他启动参数文件 " + Path.GetFileName(file) + " 含 " + removed + " 个冲突参数；原文件保持不变，启动器不会修改它。");
+            if (removed > 0) Log("JDK25 参数预检：其他启动参数文件 " + Path.GetFileName(file) + " 含 " + removed + " 个冲突参数；原文件保持不变，启动器不会修改它。");
             if (!valid) Log("ARG_PREFLIGHT_WARN file=" + file + " error=" + error + "；该文件仍有无法自动净化的参数（原文件未修改），启动器不会使用它。");
         }
         catch (Exception failure)
@@ -302,15 +336,14 @@ internal static class GalaxyKernelLauncher
 
     private static string PrepareArgFile(Options options, out string tempPath)
     {
-        tempPath = null;
-        string[] lines = File.ReadAllLines(options.ArgFile);
-        int removed;
-        string[] cleaned = JvmArgumentSanitizer.SanitizeLines(lines, options.Java, out removed);
-        if (removed == 0) return options.ArgFile;
+        bool safeMode = options.SafeMode || ReadSafeModeConfig(options.GameRoot);
+        if (safeMode) Log("SAFE_MODE source=" + (options.SafeMode ? "cli" : "config"));
+        Jdk25ProfileResult profile = Jdk25LaunchProfile.Build(File.ReadAllLines(options.ArgFile), options.GameRoot, safeMode, options.Java);
         tempPath = Path.Combine(Path.GetTempPath(), "galaxy-kernel-args-" + Process.GetCurrentProcess().Id + "-" + Guid.NewGuid().ToString("N") + ".txt");
-        File.WriteAllLines(tempPath, cleaned, new UTF8Encoding(false));
-        Log("argfile sanitized removed=" + removed);
-        Log("JDK28 参数预检：已生成临时净化参数（移除 " + removed + " 个冲突项），原文件保持不变：" + options.ArgFile);
+        File.WriteAllLines(tempPath, profile.Lines, new UTF8Encoding(false));
+        Log("PROFILE_ARGS profile=" + Jdk25LaunchProfile.ProfileId + " keptUser=" + profile.KeptUser + " addedDefaults=" + profile.AddedDefaults + " reordered=" + profile.Reordered + " heapMb=" + profile.HeapMb + " heapSource=" + profile.HeapSource + " gcSource=" + profile.GcSource + " replaced=" + profile.Replaced + " sanitized=" + profile.Sanitized + " lines=" + profile.Lines.Length + " safeMode=" + (safeMode ? "true" : "false") + (profile.HeapOutOfRange ? " heapWarn=" + profile.HeapNote : ""));
+        if (profile.Replaced > 0 || profile.Sanitized > 0) Log("JDK25 参数配置：已生成星核自有启动参数（替换 " + profile.Replaced + " 行、净化 " + profile.Sanitized + " 项），原文件保持不变：" + options.ArgFile);
+        if (safeMode) Log("SAFE_MODE applied=" + profile.SafeModeApplied.Length + " props=" + string.Join(",", profile.SafeModeApplied));
         return tempPath;
     }
 
@@ -391,10 +424,11 @@ internal static class GalaxyKernelLauncher
     private static int Launch(Options options, Selection selection)
     {
         if (!File.Exists(Path.Combine(options.GameRoot, "starsector-core", "starfarer_obf.jar"))) throw new DirectoryNotFoundException("game root not found: " + options.GameRoot + " (run GalaxyKernelCore.exe, choose Starsector root, or launch from game root)；未找到有效的 Starsector 游戏根（需要 starsector-core\\starfarer_obf.jar），请用星核控制台选择游戏根目录后重试。");
-        if (!File.Exists(options.Java)) throw new FileNotFoundException("java not found: " + options.Java + "；未找到 Java 28（需要 jdk-28+13\\bin\\java.exe）。请在星核控制台执行“一键安装 / 修复”，或将完整 JDK 28 解压到游戏根目录 jdk-28+13 后重试。", options.Java);
-        if (!File.Exists(options.ArgFile)) throw new FileNotFoundException("argfile not found: " + options.ArgFile + " (install Miko prerequisite or check --game-root)；未找到 Miko 启动参数文件。请在星核控制台执行“一键安装 / 修复”生成 Miko_Simple.txt，或使用 --argfile 指定后重试。", options.ArgFile);
+        EnsureEnvironment(options);
+        if (!File.Exists(options.Java)) throw new FileNotFoundException("java not found: " + options.Java + "；未找到 Java 25（需要 jdk-25\\bin\\java.exe）。请在星核控制台执行“一键安装 / 修复”，或将完整 JDK 25 解压到游戏根目录 jdk-25 后重试。", options.Java);
+        if (!File.Exists(options.ArgFile)) throw new FileNotFoundException("argfile not found: " + options.ArgFile + " (install Miko prerequisite or check --game-root)；未找到启动参数文件（Miko_Simple.txt / Miko_Lite.txt / vmparams）。请运行“一键安装 / 修复”生成，或使用 --argfile 指定后重试。", options.ArgFile);
         if (!Directory.Exists(options.Cwd)) throw new DirectoryNotFoundException(options.Cwd + "；未找到 starsector-core 工作目录。请确认游戏根目录完整，或运行“一键安装 / 修复”。");
-        RequireJava28(options);
+        RequireJava(options);
         PreflightOtherLaunchFiles(options);
         string jcmd = Path.Combine(Path.GetDirectoryName(options.Java), "jcmd.exe");
         string topology = BuildTopology(selection);
@@ -405,7 +439,7 @@ internal static class GalaxyKernelLauncher
             string effectiveArgFile = PrepareArgFile(options, out tempArgFile);
             string error;
             if (!JvmArgumentSanitizer.ValidateJvmArguments(File.ReadAllLines(effectiveArgFile), options.Java, out error))
-                throw new InvalidOperationException("argfile validation failed: " + error + "；净化后的启动参数仍无法通过 JDK28 校验，已取消启动。请更新 Miko 启动参数或运行“一键安装 / 修复”；原启动参数文件未被修改。");
+                throw new InvalidOperationException("argfile validation failed: " + error + "；星核 JDK25 启动参数未通过校验，已取消启动。请运行“一键安装 / 修复”；原启动参数文件未被修改。");
             ProcessInformation process = StartSuspended(options.Java, "-Dstarsector.galaxy.topology=" + topology + " @\"" + effectiveArgFile + "\"", options.Cwd);
             ApplyPriority(process.process, options.Priority);
             try { ThreadPin.PinMainThread(process.processId, selection, jcmd); }
@@ -417,6 +451,57 @@ internal static class GalaxyKernelLauncher
             return unchecked((int)exitCode);
         }
         finally { CleanupTempArgFile(tempArgFile); }
+    }
+
+    private static void EnsureEnvironment(Options options)
+    {
+        try
+        {
+            if (options.CheckArgFile) return;
+            if (options.NoAutoConfig || options.FallbackLaunch)
+            {
+                Log("ENV_AUTO_CONFIG_SKIPPED reason=" + (options.FallbackLaunch ? "fallback-launch" : "no-auto-config"));
+                if (options.FallbackLaunch) Log("ENV_FALLBACK_LAUNCH");
+                return;
+            }
+            if (EnvContract.QuickStatus(options.GameRoot, options.PackageRoot)) { Log("ENV_STATUS ready"); return; }
+            string packageRoot = EnvContract.ResolvePackageRoot(options.GameRoot, options.PackageRoot);
+            if (packageRoot == null) { Log("ENV_AUTO_CONFIG_FAILED reason=package-root-not-found"); return; }
+            string script = Path.Combine(packageRoot, "scripts", "Configure-GalaxyEnv.ps1");
+            if (!File.Exists(script)) { Log("ENV_AUTO_CONFIG_FAILED reason=env-script-missing path=" + script); return; }
+            Log("ENV_FIRSTRUN_START package=" + packageRoot);
+            ProcessStartInfo info = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" -Mode FirstRun -GameRoot \"" + options.GameRoot + "\" -PackageRoot \"" + packageRoot + "\" -Silent");
+            info.WorkingDirectory = packageRoot; info.UseShellExecute = false; info.CreateNoWindow = true; info.RedirectStandardOutput = true; info.RedirectStandardError = true;
+            using (Process process = new Process())
+            {
+                process.StartInfo = info;
+                try { process.Start(); } catch (Exception startError) { Log("ENV_AUTO_CONFIG_FAILED reason=start " + startError.Message); return; }
+                bool exited = process.WaitForExit(90000);
+                if (!exited) { try { process.Kill(); } catch { } Log("ENV_AUTO_CONFIG_FAILED exit=timeout"); return; }
+                string stdout = process.StandardOutput.ReadToEnd();
+                string stderr = process.StandardError.ReadToEnd();
+                int code = process.ExitCode;
+                string firstLine = FirstNonEmptyLine(stdout);
+                if (code == 0)
+                {
+                    if (firstLine != null && firstLine.IndexOf("ENV_NOOP", StringComparison.Ordinal) >= 0) Log("ENV_NOOP mode=FirstRun");
+                    else Log("ENV_FIRSTRUN_OK exit=0");
+                }
+                else Log("ENV_AUTO_CONFIG_FAILED exit=" + code + (string.IsNullOrEmpty(stderr) ? "" : " stderr=" + stderr.Trim().Replace('\r', ' ').Replace('\n', ' ')));
+            }
+        }
+        catch (Exception failure) { Log("ENV_AUTO_CONFIG_FAILED error=" + failure.Message); }
+    }
+
+    private static string FirstNonEmptyLine(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return null;
+        foreach (string line in text.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string trimmed = line.Trim();
+            if (trimmed.Length > 0) return trimmed;
+        }
+        return null;
     }
 
     private static string BuildTopology(Selection selection)

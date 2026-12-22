@@ -15,52 +15,73 @@ import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
-/** Skips fully transparent contrail points and records inclusive render CPU time. */
+/** Skips fully transparent contrail points and optionally records inclusive render CPU time. */
 public final class ContrailRenderTransformer implements ClassFileTransformer {
     private static final String OWNER = "com/fs/starfarer/campaign/fleet/ContrailEngineV2";
     private static final String PROBE = "perf/galaxy/parallel/HotspotProbe";
+    private final boolean alphaSkip;
+    private final boolean diagnostics;
+
+    public ContrailRenderTransformer() {
+        this(true, true);
+    }
+
+    public ContrailRenderTransformer(final boolean alphaSkip, final boolean diagnostics) {
+        this.alphaSkip = alphaSkip;
+        this.diagnostics = diagnostics;
+    }
 
     @Override
     public byte[] transform(final ClassLoader loader, final String className, final Class<?> redefined,
                             final ProtectionDomain domain, final byte[] bytes) {
         if (!OWNER.equals(className)) return null;
-        try { return patch(bytes); } catch (Throwable failure) { GalaxyAgent.log("contrail probe patch failed: " + failure); return null; }
+        try { return patch(bytes, alphaSkip, diagnostics); } catch (Throwable failure) { GalaxyAgent.log("contrail probe patch failed: " + failure); return null; }
     }
 
     public static byte[] patch(final byte[] bytes) {
-        if (bytes == null) return null;
+        return patch(bytes, true, true);
+    }
+
+    public static byte[] patch(final byte[] bytes, final boolean diagnostics) {
+        return patch(bytes, true, diagnostics);
+    }
+
+    public static byte[] patch(final byte[] bytes, final boolean alphaSkip, final boolean diagnostics) {
+        if (bytes == null || (!alphaSkip && !diagnostics)) return null;
         ClassNode node = new ClassNode(); new ClassReader(bytes).accept(node, 0);
         if (!OWNER.equals(node.name)) return null;
         MethodNode method = null;
         for (MethodNode m : node.methods) if ("render".equals(m.name) && "(F)V".equals(m.desc)) { method = m; break; }
         if (method == null) return null;
-        AbstractInsnNode hasNextLoad = null;
-        for (AbstractInsnNode insn : method.instructions.toArray()) {
-            if (!(insn instanceof MethodInsnNode)) continue;
-            MethodInsnNode call = (MethodInsnNode) insn;
-            if ("java/util/Iterator".equals(call.owner) && "hasNext".equals(call.name) && "()Z".equals(call.desc)) {
-                AbstractInsnNode prev = insn.getPrevious();
-                while (prev != null && prev.getOpcode() < 0) prev = prev.getPrevious();
-                if (prev instanceof VarInsnNode && prev.getOpcode() == Opcodes.ALOAD) { hasNextLoad = prev; break; }
+        if (alphaSkip) {
+            AbstractInsnNode hasNextLoad = null;
+            for (AbstractInsnNode insn : method.instructions.toArray()) {
+                if (!(insn instanceof MethodInsnNode)) continue;
+                MethodInsnNode call = (MethodInsnNode) insn;
+                if ("java/util/Iterator".equals(call.owner) && "hasNext".equals(call.name) && "()Z".equals(call.desc)) {
+                    AbstractInsnNode prev = insn.getPrevious();
+                    while (prev != null && prev.getOpcode() < 0) prev = prev.getPrevious();
+                    if (prev instanceof VarInsnNode && prev.getOpcode() == Opcodes.ALOAD) { hasNextLoad = prev; break; }
+                }
             }
+            if (hasNextLoad == null) return null;
+            AbstractInsnNode alphaStore = findAlphaStore(method);
+            if (alphaStore == null) return null;
+            int alpha = ((VarInsnNode) alphaStore).var;
+            LabelNode skip = new LabelNode();
+            LabelNode proceed = new LabelNode();
+            method.instructions.insertBefore(hasNextLoad, skip);
+            InsnList guard = new InsnList();
+            guard.add(new VarInsnNode(Opcodes.FLOAD, alpha));
+            guard.add(new InsnNode(Opcodes.FCONST_0));
+            guard.add(new InsnNode(Opcodes.FCMPL));
+            guard.add(new JumpInsnNode(Opcodes.IFGT, proceed));
+            if (diagnostics) guard.add(new MethodInsnNode(Opcodes.INVOKESTATIC, PROBE, "contrailSkipped", "()V", false));
+            guard.add(new JumpInsnNode(Opcodes.GOTO, skip));
+            guard.add(proceed);
+            method.instructions.insert(alphaStore, guard);
         }
-        if (hasNextLoad == null) return null;
-        AbstractInsnNode alphaStore = findAlphaStore(method);
-        if (alphaStore == null) return null;
-        int alpha = ((VarInsnNode) alphaStore).var;
-        LabelNode skip = new LabelNode();
-        LabelNode proceed = new LabelNode();
-        method.instructions.insertBefore(hasNextLoad, skip);
-        InsnList guard = new InsnList();
-        guard.add(new VarInsnNode(Opcodes.FLOAD, alpha));
-        guard.add(new InsnNode(Opcodes.FCONST_0));
-        guard.add(new InsnNode(Opcodes.FCMPL));
-        guard.add(new JumpInsnNode(Opcodes.IFGT, proceed));
-        guard.add(new MethodInsnNode(Opcodes.INVOKESTATIC, PROBE, "contrailSkipped", "()V", false));
-        guard.add(new JumpInsnNode(Opcodes.GOTO, skip));
-        guard.add(proceed);
-        method.instructions.insert(alphaStore, guard);
-        addTiming(method);
+        if (diagnostics) addTiming(method);
         ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES) {
             @Override protected String getCommonSuperClass(String a, String b) { return "java/lang/Object"; }
         };

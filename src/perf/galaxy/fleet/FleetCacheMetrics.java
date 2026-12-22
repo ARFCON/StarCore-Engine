@@ -9,7 +9,7 @@ import perf.galaxy.config.GalaxySettings;
 
 /** Observational counters for the fleet count/strength caches (C0-A measurement only). */
 public final class FleetCacheMetrics {
-    private static final boolean ENABLED = GalaxySettings.getBoolean("fleetCacheMetrics", true);
+    private static final boolean ENABLED = GalaxySettings.getBoolean("fleetCacheMetrics", false);
     private static final long INTERVAL_NANOS = 5_000_000_000L;
     private static final Object LOG_LOCK = new Object();
     private static volatile long nextLogNanos = System.nanoTime() + INTERVAL_NANOS;

@@ -13,6 +13,8 @@ import perf.galaxy.batch.BatchDiagnostics;
 import perf.galaxy.batch.BatchPhase;
 import perf.galaxy.batch.FrameBatch;
 import perf.galaxy.batch.FrameStage;
+import perf.galaxy.agent.FeatureSwitches;
+import perf.galaxy.compat.CompatRuntime;
 import perf.galaxy.config.GalaxySettings;
 import perf.galaxy.parallel.CommodityBatch;
 import perf.galaxy.parallel.MarketBatchRegistry;
@@ -38,15 +40,23 @@ public final class AggressiveMarketBatch {
     private AggressiveMarketBatch() { }
 
     public static boolean enabled() {
+        if (!AggressiveFleetBatch.enabled() || CompatRuntime.isMarketParallelYielded()) {
+            cachedEnabled = false;
+            cachedAt = System.currentTimeMillis();
+            return false;
+        }
+        String override = System.getProperty("starsector.galaxy.aggressiveMarketParallel");
+        if (override != null) {
+            cachedEnabled = Boolean.parseBoolean(override.trim());
+            cachedAt = System.currentTimeMillis();
+            return cachedEnabled;
+        }
         long now = System.currentTimeMillis();
         if (now - cachedAt < 1000L) return cachedEnabled;
         cachedAt = now;
-        boolean value = AggressiveFleetBatch.enabled()
+        cachedEnabled = FeatureSwitches.marketSkipGate()
                 && GalaxySettings.getBoolean("aggressiveMarketParallel", true);
-        String override = System.getProperty("starsector.galaxy.aggressiveMarketParallel");
-        if (override != null) value = value && Boolean.parseBoolean(override.trim());
-        cachedEnabled = value;
-        return value;
+        return cachedEnabled;
     }
 
     private static boolean mergePhases() {
@@ -72,7 +82,11 @@ public final class AggressiveMarketBatch {
         List<Market> jobs = scratch.jobs;
         List<MarketAPI> precompute = merge ? scratch.precompute : null;
         Set<Market> seen = scratch.seen;
+        List<MarketAPI> allowedDue = new ArrayList<MarketAPI>(due.size());
         for (MarketAPI api : due) {
+            if (api == null) continue;
+            if (!CompatRuntime.isParallelItemAllowed("campaign.market", api, api.getClass().getName())) continue;
+            allowedDue.add(api);
             if (MarketBatchRegistry.isFullMarket(api.getClass()) && !api.isPlanetConditionMarketOnly()) {
                 Market market = (Market) api; if (seen.add(market)) jobs.add(market);
             } else if (precompute != null) {
@@ -86,7 +100,7 @@ public final class AggressiveMarketBatch {
             FrameBatch.commitEconomy();
             CommodityBatch.markPrecomputed(eligible);
         } else {
-            List<MarketAPI> eligible = CommodityBatch.prepareMarkets(due, days, (items, action) ->
+            List<MarketAPI> eligible = CommodityBatch.prepareMarkets(allowedDue, days, (items, action) ->
                     FrameBatch.addWithMainRetry(FrameStage.ECONOMY, BatchPhase.COMMODITY, items, action));
             FrameBatch.commitEconomy();
             CommodityBatch.markPrecomputed(eligible);
@@ -168,7 +182,9 @@ public final class AggressiveMarketBatch {
                 for (Object item : planets) {
                     MarketAPI api = ((CampaignPlanet) item).getMarket();
                     if (MarketBatchRegistry.isFullMarket(api.getClass()) && api.isPlanetConditionMarketOnly()) {
-                        Market market = (Market) api; if (seen.add(market)) jobs.add(market);
+                        Market market = (Market) api;
+                        if (CompatRuntime.isParallelItemAllowed("campaign.market", market, market.getClass().getName())
+                                && seen.add(market)) jobs.add(market);
                     }
                 }
             } catch (Throwable ignored) { }

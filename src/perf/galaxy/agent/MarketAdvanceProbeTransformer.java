@@ -15,11 +15,22 @@ import org.objectweb.asm.tree.MethodNode;
 import perf.galaxy.parallel.MarketBatchRegistry;
 import org.objectweb.asm.tree.VarInsnNode;
 
-/** Wraps Market.advance with an inclusive timing probe (conditions/industries/plugins). */
+/** Wraps Market.advance with the pre-advance skip gate and/or an inclusive timing probe. */
 public final class MarketAdvanceProbeTransformer implements ClassFileTransformer {
     private static final String OWNER = "com/fs/starfarer/campaign/econ/Market";
     private static final String RAW = "ssoptimizer$marketAdvanceProbeRaw";
     private static final String PROBE = "perf/galaxy/parallel/HotspotProbe";
+    private final boolean skipGate;
+    private final boolean diagnostics;
+
+    public MarketAdvanceProbeTransformer() {
+        this(true, true);
+    }
+
+    public MarketAdvanceProbeTransformer(final boolean skipGate, final boolean diagnostics) {
+        this.skipGate = skipGate;
+        this.diagnostics = diagnostics;
+    }
 
     private static boolean skip(String name) {
         if (name == null) return true;
@@ -32,9 +43,10 @@ public final class MarketAdvanceProbeTransformer implements ClassFileTransformer
     public byte[] transform(final ClassLoader loader, final String className, final Class<?> redefined,
                             final ProtectionDomain domain, final byte[] bytes) {
         if (skip(className)) return null;
+        if (!skipGate && !diagnostics) return null;
         if (OWNER.equals(className)) {
             try {
-                byte[] patched = patch(bytes);
+                byte[] patched = patch(bytes, skipGate, diagnostics);
                 if (patched != null) MarketBatchRegistry.register(OWNER);
                 return patched;
             } catch (Throwable failure) {
@@ -45,7 +57,7 @@ public final class MarketAdvanceProbeTransformer implements ClassFileTransformer
         try {
             ClassNode node = new ClassNode(); new ClassReader(bytes).accept(node, 0);
             if (!MarketBatchRegistry.isWrappedClass(node.superName)) return null;
-            byte[] patched = patch(bytes, node);
+            byte[] patched = patch(bytes, node, skipGate, diagnostics);
             if (patched != null) MarketBatchRegistry.register(node.name);
             return patched;
         } catch (Throwable failure) {
@@ -54,13 +66,17 @@ public final class MarketAdvanceProbeTransformer implements ClassFileTransformer
     }
 
     public static byte[] patch(final byte[] bytes) {
-        if (bytes == null) return null;
-        ClassNode node = new ClassNode(); new ClassReader(bytes).accept(node, 0);
-        return patch(bytes, node);
+        return patch(bytes, true, true);
     }
 
-    private static byte[] patch(final byte[] bytes, final ClassNode node) {
-        if (node == null) return null;
+    public static byte[] patch(final byte[] bytes, final boolean skipGate, final boolean diagnostics) {
+        if (bytes == null) return null;
+        ClassNode node = new ClassNode(); new ClassReader(bytes).accept(node, 0);
+        return patch(bytes, node, skipGate, diagnostics);
+    }
+
+    private static byte[] patch(final byte[] bytes, final ClassNode node, final boolean skipGate, final boolean diagnostics) {
+        if (node == null || (!skipGate && !diagnostics)) return null;
         final String owner = node.name;
         if (!OWNER.equals(owner) && !MarketBatchRegistry.isWrappedClass(node.superName)) return null;
         for (MethodNode m : node.methods) if (RAW.equals(m.name)) return null;
@@ -70,24 +86,31 @@ public final class MarketAdvanceProbeTransformer implements ClassFileTransformer
         original.name = RAW;
         MethodNode wrapper = new MethodNode(original.access, "advance", "(F)V", null, null);
         InsnList code = wrapper.instructions;
-        LabelNode run = new LabelNode();
-        code.add(new VarInsnNode(Opcodes.ALOAD, 0));
-        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "perf/galaxy/campaign/AggressiveMarketBatch", "skipIfPreAdvanced",
-                "(Lcom/fs/starfarer/campaign/econ/Market;)Z", false));
-        code.add(new JumpInsnNode(Opcodes.IFEQ, run));
-        code.add(new InsnNode(Opcodes.RETURN));
-        code.add(run);
-        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "java/lang/System", "nanoTime", "()J", false));
-        code.add(new VarInsnNode(Opcodes.LSTORE, 2));
+        if (skipGate) {
+            LabelNode run = new LabelNode();
+            code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "perf/galaxy/campaign/AggressiveMarketBatch", "skipIfPreAdvanced",
+                    "(Lcom/fs/starfarer/campaign/econ/Market;)Z", false));
+            code.add(new JumpInsnNode(Opcodes.IFEQ, run));
+            code.add(new InsnNode(Opcodes.RETURN));
+            code.add(run);
+        }
+        if (diagnostics) {
+            code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "java/lang/System", "nanoTime", "()J", false));
+            code.add(new VarInsnNode(Opcodes.LSTORE, 2));
+        }
         code.add(new VarInsnNode(Opcodes.ALOAD, 0));
         code.add(new VarInsnNode(Opcodes.FLOAD, 1));
         code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, owner, RAW, "(F)V", false));
-        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "java/lang/System", "nanoTime", "()J", false));
-        code.add(new VarInsnNode(Opcodes.LLOAD, 2));
-        code.add(new InsnNode(Opcodes.LSUB));
-        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, PROBE, "market", "(J)V", false));
+        if (diagnostics) {
+            code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "java/lang/System", "nanoTime", "()J", false));
+            code.add(new VarInsnNode(Opcodes.LLOAD, 2));
+            code.add(new InsnNode(Opcodes.LSUB));
+            code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, PROBE, "market", "(J)V", false));
+        }
         code.add(new InsnNode(Opcodes.RETURN));
-        wrapper.maxStack = 4; wrapper.maxLocals = 4;
+        wrapper.maxStack = diagnostics ? 4 : 2;
+        wrapper.maxLocals = diagnostics ? 4 : 2;
         node.methods.add(wrapper);
         ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES) {
             @Override protected String getCommonSuperClass(String a, String b) { return "java/lang/Object"; }

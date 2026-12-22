@@ -17,19 +17,32 @@ import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
-/** Short-circuits Memory.advance when both timed collections are empty; counts the fast path. */
+/** Short-circuits Memory.advance when both timed collections are empty; optionally counts the fast path. */
 public final class MemoryAdvanceTransformer implements ClassFileTransformer {
     private static final String OWNER = "com/fs/starfarer/campaign/rules/Memory";
     private static final String PROBE = "perf/galaxy/parallel/HotspotProbe";
+    private final boolean diagnostics;
+
+    public MemoryAdvanceTransformer() {
+        this(true);
+    }
+
+    public MemoryAdvanceTransformer(final boolean diagnostics) {
+        this.diagnostics = diagnostics;
+    }
 
     @Override
     public byte[] transform(final ClassLoader loader, final String className, final Class<?> redefined,
                             final ProtectionDomain domain, final byte[] bytes) {
         if (!OWNER.equals(className)) return null;
-        try { return patch(bytes); } catch (Throwable failure) { GalaxyAgent.log("memory fastpath patch failed: " + failure); return null; }
+        try { return patch(bytes, diagnostics); } catch (Throwable failure) { GalaxyAgent.log("memory fastpath patch failed: " + failure); return null; }
     }
 
     public static byte[] patch(final byte[] bytes) {
+        return patch(bytes, true);
+    }
+
+    public static byte[] patch(final byte[] bytes, final boolean diagnostics) {
         if (bytes == null) return null;
         ClassNode node = new ClassNode(); new ClassReader(bytes).accept(node, 0);
         if (!OWNER.equals(node.name)) return null;
@@ -59,7 +72,7 @@ public final class MemoryAdvanceTransformer implements ClassFileTransformer {
         fast.add(new FieldInsnNode(Opcodes.GETFIELD, OWNER, require.name, require.desc));
         fast.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "java/util/LinkedHashMap", "isEmpty", "()Z", false));
         fast.add(new JumpInsnNode(Opcodes.IFEQ, cont));
-        fast.add(new MethodInsnNode(Opcodes.INVOKESTATIC, PROBE, "memoryEmpty", "()V", false));
+        if (diagnostics) fast.add(new MethodInsnNode(Opcodes.INVOKESTATIC, PROBE, "memoryEmpty", "()V", false));
         fast.add(new InsnNode(Opcodes.RETURN));
         fast.add(cont);
         method.instructions.insertBefore(anchor, fast);

@@ -17,6 +17,7 @@ final class BatchExecutor {
         }
         if (nested || PerfRuntime.isWorkerThread() || PerfRuntime.workers() <= 1) {
             runSerial(works);
+            reportWorkFailures(stage, works, "serial-");
         } else {
             runParallel(stage, works, total);
         }
@@ -64,10 +65,10 @@ final class BatchExecutor {
                 for (BatchWork work : works) {
                     if (!allDone(work)) {
                         work.recordFailure(failure);
-                        BatchDiagnostics.trip("worker-" + stage.metricName(), work.phase(), failure);
                     }
                 }
             }
+            reportWorkFailures(stage, works, "worker-");
             BatchMetrics.recordBatchWall(wall);
             recordPhases(works, wall, slices, sliceCount);
         } finally {
@@ -83,6 +84,15 @@ final class BatchExecutor {
             }
         }
         return only.metricName();
+    }
+
+    private static void reportWorkFailures(final FrameStage stage, final List<BatchWork> works, final String prefix) {
+        for (BatchWork work : works) {
+            Throwable failure = work.failure();
+            if (failure != null) {
+                BatchDiagnostics.trip(prefix + stage.metricName(), work.phase(), failure);
+            }
+        }
     }
 
     private static void recordPhases(final List<BatchWork> works, final long wallNanos, final BatchSlice[] slices, final int sliceCount) {
@@ -121,10 +131,11 @@ final class BatchExecutor {
                 }
                 try {
                     work.retry(index);
+                    state.addToGate(work.phase(), work.item(index));
                 } catch (Throwable failure) {
+                    work.recordFailure(failure);
                     BatchDiagnostics.trip("main-retry", work.phase(), failure);
                 }
-                state.addToGate(work.phase(), work.item(index));
             }
         }
     }

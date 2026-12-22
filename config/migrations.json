@@ -1,0 +1,402 @@
+{
+  "schemaVersion": 1,
+  "product": "StarCore Engine",
+  "minEngineVersion": "0.70.0",
+  "conflictModsFile": "config/overlap-mod-rules.json",
+  "retention": {
+    "keepPerFile": 2,
+    "compatBackups": 2,
+    "oldDays": 30
+  },
+  "neverPaths": [
+    "saves",
+    "screenshots",
+    "mods/*/",
+    "starsector-core/",
+    "fr-resource-cache",
+    "mods/DDSCache"
+  ],
+  "managedRoots": [
+    "game",
+    "package",
+    "temp"
+  ],
+  "retiredKeys": [
+    "patch.render-sprite-batch",
+    "patch.render-engine-flame-batch",
+    "patch.campaign-pattern-cache",
+    "patch.campaign-reach-economy-cache",
+    "patch.campaign-fleet-broadphase",
+    "telemetry.enabled",
+    "patch.method-timing.enabled"
+  ],
+  "rules": [
+    {
+      "id": "DEP-CT-RETIRED-5KEYS",
+      "category": "deprecated",
+      "scope": "game",
+      "type": "properties-keys",
+      "files": [
+        "mods/galaxy-kernel/config/combat_turbo.properties",
+        "mods/galaxy-kernel/config/galaxy-kernel.properties"
+      ],
+      "keys": [
+        "patch.render-sprite-batch",
+        "patch.render-engine-flame-batch",
+        "patch.campaign-pattern-cache",
+        "patch.campaign-reach-economy-cache",
+        "patch.campaign-fleet-broadphase"
+      ],
+      "reason": "Combat Turbo 0.9.5 退役 5 个实验键（普通配置忽略并告警）",
+      "evidence": "docs/0.63-LICENSE-INVENTORY.md §3.2; Combat Turbo README L146-148; docs/FLAGS.md"
+    },
+    {
+      "id": "DEP-CT-DIAG-KEYS",
+      "category": "deprecated",
+      "scope": "game",
+      "type": "properties-keys",
+      "files": [
+        "mods/galaxy-kernel/config/combat_turbo.properties",
+        "mods/galaxy-kernel/config/galaxy-kernel.properties"
+      ],
+      "keys": [
+        "telemetry.enabled",
+        "patch.method-timing.enabled"
+      ],
+      "reason": "Combat Turbo 0.9.5 从发行配置移除两个诊断键",
+      "evidence": "Combat Turbo README L148; docs/FLAGS.md"
+    },
+    {
+      "id": "DEP-JDK28-OLD-DIR",
+      "category": "deprecated",
+      "scope": "game",
+      "type": "move-dir",
+      "path": "jdk-28+13",
+      "dest": "starcore-data/backups/<stamp>-compat/jdk-28+13",
+      "requires": "java25-ok",
+      "keepGenerations": 1,
+      "reason": "JDK25 生效后旧 JDK28 目录移入备份保留 1 代",
+      "evidence": "docs/0.63-LICENSE-INVENTORY.md §3.4; docs/DESIGN-0.63.md D63-1"
+    },
+    {
+      "id": "DEP-OLD-BUNDLED-ARCHIVE",
+      "category": "deprecated",
+      "scope": "package",
+      "type": "move-file",
+      "path": "bundled/jdk28.zip",
+      "dest": "starcore-data/backups/<stamp>-compat/jdk28.zip",
+      "requires": "jdk25.zip-exists",
+      "reason": "旧 JDK28 组件归档已退役（仅当 jdk25.zip 存在）",
+      "evidence": "docs/DESIGN-0.63.md D63-1; docs/0.63-LICENSE-INVENTORY.md §3.4"
+    },
+    {
+      "id": "HARM-DUP-JAVAAGENT",
+      "category": "harmful",
+      "scope": "game",
+      "type": "launch-dedupe-agent",
+      "files": [
+        "vmparams",
+        "fr.vmparams",
+        "Miko_*.txt"
+      ],
+      "reason": "同一 -javaagent jar 重复行归一（保留首条）",
+      "evidence": "scripts/Install-GalaxyKernel.ps1:253-269; docs/DESIGN-0.63-COMPAT.md §2.3"
+    },
+    {
+      "id": "HARM-CONFLICT-AGENT",
+      "category": "harmful",
+      "scope": "game",
+      "type": "launch-remove-conflict-agent",
+      "rulesFile": "config/overlap-mod-rules.json",
+      "reason": "移除注册表冲突 agent 行（如 combat-turbo-agent.jar）",
+      "evidence": "docs/0.63-LICENSE-INVENTORY.md §3.2; docs/DESIGN-0.63-COMPAT.md §2.3"
+    },
+    {
+      "id": "HARM-HYPERNOVA-FRAMEPROBE",
+      "category": "harmful",
+      "scope": "game",
+      "type": "launch-remove-line",
+      "match": "-Dhypernova\\.frameProbe=true\\b",
+      "reason": "Hypernova frameProbe 默认关（D63-14 风险项）",
+      "evidence": "docs/DESIGN-0.63.md D63-14; docs/0.63-LICENSE-INVENTORY.md §3.2"
+    },
+    {
+      "id": "DEP-MIKO-OLD-MARKER",
+      "category": "deprecated",
+      "scope": "game",
+      "type": "move-file",
+      "path": "mikohime/galaxy-kernel-component-version.txt",
+      "reason": "Mikohime 组件退役后仅清理我方写入的组件版本标记文件；用户 mikohime 其余文件未知不动",
+      "evidence": "compat-cleanup-design.md §3.1 DEP-MIKO-OLD-MARKER; ComponentManager.cs:263-293"
+    },
+    {
+      "id": "HARM-STALE-NEW",
+      "category": "harmful",
+      "scope": "game",
+      "type": "cleanup-stale-new",
+      "files": [
+        "GalaxyKernelLauncher.exe.new",
+        "GalaxyKernelCore.exe.new"
+      ],
+      "staleHours": 24,
+      "reason": "遗留超过 24h 的 .new 更新排队文件是无主旧更新残留；新鲜 .new 视为待应用更新仅告警不移动",
+      "evidence": "compat-cleanup-design.md §3.2 HARM-STALE-NEW"
+    },
+    {
+      "id": "HARM-BROKEN-TMP",
+      "category": "harmful",
+      "scope": "game",
+      "type": "cleanup-temp-files",
+      "patterns": [
+        ".gk-preflight-*",
+        ".gk-wtest-*",
+        ".gk-write-probe-*"
+      ],
+      "reason": "清理我方工具遗留的探针/临时文件（无用户数据），移入 compat 备份",
+      "evidence": "compat-env-design.md §9.3; compat-cleanup-design.md §3.2 HARM-BROKEN-TMP"
+    },
+    {
+      "id": "HARM-DUP-PROP-KEYS",
+      "category": "harmful",
+      "scope": "game",
+      "type": "duplicate-keys",
+      "files": [
+        "mods/galaxy-kernel/config/combat_turbo.properties",
+        "mods/galaxy-kernel/config/galaxy-kernel.properties"
+      ],
+      "reason": "同一属性文件重复 key 只保留最后一行生效值，删除较早重复行（先备份；未知 key 保留）",
+      "evidence": "compat-cleanup-design.md §3.2 HARM-DUP-PROP-KEYS"
+    },
+    {
+      "id": "DEP-OLD-PACKAGE-DIR",
+      "category": "deprecated",
+      "scope": "package",
+      "type": "warn-only",
+      "paths": [
+        "../GalaxyKernel/package"
+      ],
+      "reason": "旧包目录位于 gameRoot 之外，越界移动不安全；仅检测并告警（skipped OUTSIDE_GAME_ROOT_WARN_ONLY），不自动移动",
+      "evidence": "compat-cleanup-design.md §3.1 DEP-OLD-PACKAGE-DIR"
+    },
+    {
+      "id": "DEP-FR-VMPARAMS-AGENT",
+      "category": "deprecated",
+      "scope": "game",
+      "type": "mapped-existing",
+      "mapsTo": [
+        "OWNED-AGENT-VMPARAMS",
+        "UNINSTALL-AGENT",
+        "MANAGED_AGENT_ORDER_FIXED"
+      ],
+      "policy": "FR/HN agent lines are managed by launch transform; retired component agents are removed by uninstall/owned rules (equivalent mapping, no duplicate action)",
+      "reason": "fr.vmparams/vmparams 中已退役组件 agent 行清理（等价映射到现有 launch 变换/卸载规则）",
+      "evidence": "compat-cleanup-design.md §3.1 DEP-FR-VMPARAMS-AGENT; GalaxyEnv.Transforms.psm1 Get-EnvLaunchTransform"
+    },
+    {
+      "id": "DEP-OLD-CONFIG-KEYS",
+      "category": "deprecated",
+      "scope": "game",
+      "type": "mapped-existing",
+      "mapsTo": [
+        "DEP-CT-RETIRED-5KEYS",
+        "DEP-CT-DIAG-KEYS"
+      ],
+      "policy": "retired keys handled by DEP-CT-RETIRED-5KEYS + DEP-CT-DIAG-KEYS actions; unknown user keys kept",
+      "reason": "退役 GK/CT 配置键（等价映射到 DEP-CT-RETIRED-5KEYS 与 DEP-CT-DIAG-KEYS，不重复动作）",
+      "evidence": "compat-cleanup-design.md §3.1 DEP-OLD-CONFIG-KEYS; GalaxyEnv.Plan.psm1"
+    },
+    {
+      "id": "HARM-BAD-AGENT-PATH",
+      "category": "harmful",
+      "scope": "game",
+      "type": "launch-invalid-agent",
+      "files": [
+        "vmparams",
+        "fr.vmparams",
+        "Miko_*.txt"
+      ],
+      "reason": "托管/注册表 agent 行指向不存在 jar 时移除（未知自定义 agent 保留）",
+      "evidence": "compat-cleanup-design.md §3.2 HARM-BAD-AGENT-PATH; GalaxyEnv.Transforms.psm1"
+    },
+    {
+      "id": "HARM-ORPHAN-MOD-ENABLE",
+      "category": "harmful",
+      "scope": "game",
+      "type": "mapped-existing",
+      "mapsTo": [
+        "edit-enabled-mods"
+      ],
+      "policy": "unknown enabled ids are kept (never delete unknown user mod ids); overlap/conflict ids disabled by overlap rules",
+      "reason": "enabled_mods 孤立启用项（等价映射到 enabled_mods 保真策略：未知用户 id 保留，重叠/冲突由 overlap 规则禁用）",
+      "evidence": "compat-cleanup-design.md §3.2 HARM-ORPHAN-MOD-ENABLE; overlap-mod-rules.json"
+    },
+    {
+      "id": "HARM-CONFLICT-MOD",
+      "category": "harmful",
+      "scope": "game",
+      "type": "mapped-existing",
+      "mapsTo": [
+        "OVERLAP-STANDALONE-COMBAT-TURBO",
+        "OVERLAP-SSOPTIMIZER",
+        "OVERLAP-STARSECTOR-PARALLEL",
+        "OVERLAP-MIXINFR-MIXINLIB",
+        "OVERLAP-ACTIVE-STATS",
+        "edit-enabled-mods"
+      ],
+      "policy": "overlap rules auto-disable conflict ids and record disabled-mods state; third-party mod files never deleted",
+      "reason": "冲突/重叠优化 Mod 禁用（等价映射到 overlap-mod-rules 自动禁用与 disabled-mods.json）",
+      "evidence": "compat-cleanup-design.md §3.2 HARM-CONFLICT-MOD; overlap-mod-rules.json"
+    },
+    {
+      "id": "UNN-BACKUP-RETENTION",
+      "category": "unneeded",
+      "scope": "game",
+      "type": "prune-backups",
+      "globs": [
+        "*.bak-galaxykernel-*",
+        "starsector-core/*.bak-galaxykernel-*",
+        "mods/*.bak-galaxykernel-*",
+        "mikohime/*.bak-galaxykernel-*"
+      ],
+      "keepLatest": 2,
+      "maxAgeDays": 30,
+      "reason": "逐文件备份保留最近 2 份且超过 30 天移入 compat 备份",
+      "evidence": "compat-cleanup-design.md §3.3 UNN-BACKUP-RETENTION; migrations.json retention"
+    },
+    {
+      "id": "UNN-BAKE-BACKUP-RETENTION",
+      "category": "unneeded",
+      "scope": "game",
+      "type": "prune-bake-backups",
+      "path": "starcore-data/backups/*-bake",
+      "keepLatest": 2,
+      "maxAgeDays": 30,
+      "reason": "bake 备份保留最近 2 份且超过 30 天移入 compat 备份",
+      "evidence": "compat-cleanup-design.md §3.3 UNN-BAKE-BACKUP-RETENTION"
+    },
+    {
+      "id": "UNN-MOD-BACKUP-DIRS",
+      "category": "unneeded",
+      "scope": "game",
+      "type": "prune-mod-backup-dirs",
+      "patterns": [
+        "mods/hypernova_infinite_engine.bak-galaxykernel-*",
+        "mods/VramOptimizer.bak-galaxykernel-*"
+      ],
+      "keepLatest": 1,
+      "maxAgeDays": 30,
+      "reason": "旧组件目录备份保留最近 1 份且超过 30 天移入 compat 备份",
+      "evidence": "compat-cleanup-design.md §3.3 UNN-MOD-BACKUP-DIRS"
+    },
+    {
+      "id": "UNN-OLD-BUNDLED-ARCHIVE",
+      "category": "unneeded",
+      "scope": "package",
+      "type": "cleanup-package-archive",
+      "pattern": "StarCore-Engine-v*-bundled.7z",
+      "minAgeDays": 7,
+      "requiresBundledComplete": true,
+      "reason": "旧 bundled 7z 归档超过 7 天且 bundled 必需组件齐全时移入 compat 备份（bundled/jdk28.zip 由 DEP-OLD-BUNDLED-ARCHIVE 处理）",
+      "evidence": "compat-cleanup-design.md §3.3 UNN-OLD-BUNDLED-ARCHIVE; DEP-OLD-BUNDLED-ARCHIVE"
+    },
+    {
+      "id": "UNN-OLD-DOWNLOAD-ZIP",
+      "category": "unneeded",
+      "scope": "user",
+      "type": "report-only",
+      "pattern": "~/Downloads/StarCore-Engine-v*-final.zip",
+      "note": "user scope default report-only; never executes in env entry",
+      "reason": "用户下载目录旧安装包仅报告不执行（user scope 默认 dryRunOnly）",
+      "evidence": "compat-cleanup-design.md §3.3 UNN-OLD-DOWNLOAD-ZIP"
+    },
+    {
+      "id": "UNN-ORPHAN-DDSCACHE",
+      "category": "unneeded",
+      "scope": "game",
+      "type": "orphan-cache-dirs",
+      "root": "mods/DDSCache",
+      "minAgeDays": 30,
+      "reason": "孤立 DDSCache 缓存目录（对应 mods/<mod> 不存在且超过 30 天）移入 compat 备份；现役缓存保留",
+      "evidence": "compat-cleanup-design.md §3.3 UNN-ORPHAN-DDSCACHE"
+    },
+    {
+      "id": "UNN-OUR-LOGS",
+      "category": "unneeded",
+      "scope": "game",
+      "type": "our-logs",
+      "files": [
+        "galaxy-kernel-launcher-update.log",
+        "galaxy-parallel-metrics.log",
+        "frame-probes.log",
+        "gc-probes.log",
+        "hotspot-probes.log",
+        "render-probes.log",
+        "commodity-debug.log",
+        "starsector-core/galaxy-agent.log"
+      ],
+      "minAgeDays": 14,
+      "maxBytes": 5242880,
+      "reason": "我方日志超过 14 天或 5MB 轮转移入 compat 备份；不动 starsector.log 与第三方日志",
+      "evidence": "compat-cleanup-design.md §3.3 UNN-OUR-LOGS"
+    },
+    {
+      "id": "UNN-STALE-CACHE-GENS",
+      "category": "unneeded",
+      "scope": "game",
+      "type": "stale-cache-gens",
+      "root": "starcore-data/cache-prev",
+      "keepLatest": 1,
+      "maxAgeDays": 7,
+      "reason": "starcore-data/cache-prev 旧代缓存保留最近 1 代且超过 7 天移入 compat 备份",
+      "evidence": "compat-cleanup-design.md §3.3 UNN-STALE-CACHE-GENS"
+    },
+    {
+      "id": "UNN-TEMP-UPDATE-DIRS",
+      "category": "unneeded",
+      "scope": "temp",
+      "type": "report-only",
+      "patterns": [
+        "%TEMP%/galaxy-kernel-update-*",
+        "%TEMP%/gk-selfupdate-backup-*",
+        "%TEMP%/GalaxyKernelDownloads/*.part"
+      ],
+      "minAgeDays": 7,
+      "note": "temp scope default report-only; never executes in env entry",
+      "reason": "临时更新目录/分片仅报告不执行（temp scope 默认 dryRunOnly）",
+      "evidence": "compat-cleanup-design.md §3.3 UNN-TEMP-UPDATE-DIRS"
+    }
+  ],
+  "modAdapters": {
+    "schemaVersion": 1,
+    "descriptorFile": "galaxy-compat.json",
+    "apiVersion": "1.0",
+    "maxBytes": 262144,
+    "mode": "declarative-read-only",
+    "knownFields": [
+      "schemaVersion",
+      "id",
+      "name",
+      "version",
+      "apiVersion",
+      "adapterJar",
+      "yields",
+      "requires",
+      "conflicts",
+      "parallel",
+      "batch",
+      "render",
+      "patches"
+    ],
+    "knownFeatures": [
+      "campaign.parallel",
+      "campaign.market.parallel",
+      "combat.ai.parallel",
+      "render.genir-batch",
+      "render.frame-probe",
+      "agent.instrument",
+      "converter.market",
+      "converter.collision-grid"
+    ],
+    "unknownFieldWarning": "WARN_UNKNOWN_MOD_HINT"
+  }
+}

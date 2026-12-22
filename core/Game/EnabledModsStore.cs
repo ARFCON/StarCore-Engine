@@ -28,7 +28,12 @@ namespace GalaxyKernelCore.Game
 
         public static void Save(string path, IList<string> ids)
         {
-            Dictionary<string, object> data = new Dictionary<string, object>();
+            Dictionary<string, object> data = null;
+            if (File.Exists(path))
+            {
+                try { data = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(path)); } catch { data = null; }
+            }
+            if (data == null) data = new Dictionary<string, object>();
             data["enabledMods"] = ids;
             FileTransaction.WriteAllTextAtomic(path, Json.Serialize(data));
         }

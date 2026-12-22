@@ -11,6 +11,7 @@ import perf.galaxy.batch.BatchDiagnostics;
 import perf.galaxy.batch.BatchPhase;
 import perf.galaxy.batch.FrameBatch;
 import perf.galaxy.batch.FrameStage;
+import perf.galaxy.compat.CompatRuntime;
 import perf.galaxy.config.GalaxySettings;
 import perf.galaxy.parallel.PerfRuntime;
 
@@ -37,24 +38,31 @@ public final class AggressiveFleetBatch {
     private static volatile long cachedCheckedAt;
 
     static boolean enabled() {
+        if (!FrameBatch.enabled() || CompatRuntime.isCampaignParallelYielded()) {
+            cachedEnabled = false;
+            cachedCheckedAt = System.currentTimeMillis();
+            return false;
+        }
+        String override = System.getProperty("starsector.galaxy.aggressiveCampaignParallel");
+        if (override != null) {
+            boolean forced = Boolean.parseBoolean(override.trim());
+            cachedEnabled = forced;
+            cachedCheckedAt = System.currentTimeMillis();
+            return forced;
+        }
         long now = System.currentTimeMillis();
         if (now - cachedCheckedAt < 1000L) return cachedEnabled;
         cachedCheckedAt = now;
         boolean value = false;
         try {
-            String override = System.getProperty("starsector.galaxy.aggressiveCampaignParallel");
-            if (override != null) {
-                value = Boolean.parseBoolean(override.trim());
+            java.nio.file.Path config = externalConfigFile();
+            if (config != null && java.nio.file.Files.isRegularFile(config)) {
+                java.util.Properties properties = new java.util.Properties();
+                try (java.io.InputStream input = java.nio.file.Files.newInputStream(config)) { properties.load(input); }
+                String text = properties.getProperty("aggressiveCampaignParallel");
+                value = text != null ? Boolean.parseBoolean(text.trim()) : GalaxySettings.getBoolean("aggressiveCampaignParallel", true);
             } else {
-                java.nio.file.Path config = externalConfigFile();
-                if (config != null && java.nio.file.Files.isRegularFile(config)) {
-                    java.util.Properties properties = new java.util.Properties();
-                    try (java.io.InputStream input = java.nio.file.Files.newInputStream(config)) { properties.load(input); }
-                    String text = properties.getProperty("aggressiveCampaignParallel");
-                    value = text != null ? Boolean.parseBoolean(text.trim()) : GalaxySettings.getBoolean("aggressiveCampaignParallel", true);
-                } else {
-                    value = GalaxySettings.getBoolean("aggressiveCampaignParallel", false);
-                }
+                value = GalaxySettings.getBoolean("aggressiveCampaignParallel", false);
             }
         } catch (Throwable failure) { value = true; }
         cachedEnabled = value;
@@ -96,6 +104,7 @@ public final class AggressiveFleetBatch {
             for (Object item : raw) {
                 CampaignFleet fleet = (CampaignFleet) item;
                 if (fleet == null || fleet.isPlayerFleet()) continue;
+                if (!CompatRuntime.isParallelItemAllowed("campaign.fleet", fleet, fleet.getClass().getName())) continue;
                 jobs.add(fleet);
             }
         } catch (Throwable failure) { return; }
@@ -122,7 +131,9 @@ public final class AggressiveFleetBatch {
             if (raw == null) return;
             for (Object item : raw) {
                 CampaignFleet fleet = (CampaignFleet) item;
-                if (fleet != null && !fleet.isPlayerFleet() && seen.add(fleet)) jobs.add(fleet);
+                if (fleet != null && !fleet.isPlayerFleet()
+                        && CompatRuntime.isParallelItemAllowed("campaign.fleet", fleet, fleet.getClass().getName())
+                        && seen.add(fleet)) jobs.add(fleet);
             }
         } catch (Throwable ignored) { }
     }

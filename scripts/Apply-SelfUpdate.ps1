@@ -4,7 +4,8 @@
     [string]$PackageRoot,
     [string]$GameRoot,
     [string]$LogPath,
-    [switch]$NoRestart
+    [switch]$NoRestart,
+    [switch]$NoEnvConfig
 )
 $ErrorActionPreference = 'Stop'
 $NL = [string][char]10
@@ -232,7 +233,7 @@ try {
 
     $bundledDir = Join-Path $PackageRoot 'bundled'
     $bundledBefore = 0
-    if (Test-Path -LiteralPath $bundledDir) { $bundledBefore = @(Get-ChildItem -LiteralPath $bundledDir -Recurse -File).Count }
+    if (Test-Path -LiteralPath $bundledDir) { $bundledBefore = @(Get-ChildItem -LiteralPath $bundledDir -Recurse -File | Where-Object { $_.Name -ne 'jdk28.zip' }).Count }
     Write-UpdateLog ("SELF_UPDATE_PRESERVE bundledFiles=$bundledBefore config=" + ($configFound -join ','))
 
     $installer = $stageInstaller
@@ -261,7 +262,7 @@ try {
         Write-UpdateLog "SELF_UPDATE_SAME_ROOT $PackageRoot"
     }
     $bundledAfterCopy = 0
-    if (Test-Path -LiteralPath $bundledDir) { $bundledAfterCopy = @(Get-ChildItem -LiteralPath $bundledDir -Recurse -File).Count }
+    if (Test-Path -LiteralPath $bundledDir) { $bundledAfterCopy = @(Get-ChildItem -LiteralPath $bundledDir -Recurse -File | Where-Object { $_.Name -ne 'jdk28.zip' }).Count }
     if ($bundledBefore -gt 0 -and $bundledAfterCopy -lt $bundledBefore) { throw ("bundled lost during package copy: before=$bundledBefore after=$bundledAfterCopy") }
     if ($bundledBefore -gt 0) { Write-UpdateLog "SELF_UPDATE_BUNDLED_PRESERVED files=$bundledAfterCopy dir=$bundledDir" }
 
@@ -299,7 +300,7 @@ try {
             Write-UpdateLog 'SELF_UPDATE_BACKUP_CLEANED'
         }
         $bundledFinal = 0
-        if (Test-Path -LiteralPath $bundledDir) { $bundledFinal = @(Get-ChildItem -LiteralPath $bundledDir -Recurse -File).Count }
+        if (Test-Path -LiteralPath $bundledDir) { $bundledFinal = @(Get-ChildItem -LiteralPath $bundledDir -Recurse -File | Where-Object { $_.Name -ne 'jdk28.zip' }).Count }
         if ($bundledBefore -gt 0 -and $bundledFinal -lt $bundledBefore) { Write-UpdateLog ("SELF_UPDATE_BUNDLED_LOST before=$bundledBefore after=$bundledFinal") }
         throw ('installer failed: ' + $installError)
     }
@@ -309,15 +310,41 @@ try {
         Write-Utf8File (Join-Path $liveConfigDir $name) $mergedTexts[$name]
     }
     if ($mergedTexts.Count -gt 0) { Write-UpdateLog ("SELF_UPDATE_CONFIG_KEPT names=" + (($mergedTexts.Keys | Sort-Object) -join ',')) }
-    if ($copyNeeded -and (Test-Path -LiteralPath $backupRoot)) {
-        Remove-Item -LiteralPath $backupRoot -Recurse -Force -ErrorAction SilentlyContinue
-        Write-UpdateLog 'SELF_UPDATE_BACKUP_CLEANED'
-    }
     $bundledFinal = 0
-    if (Test-Path -LiteralPath $bundledDir) { $bundledFinal = @(Get-ChildItem -LiteralPath $bundledDir -Recurse -File).Count }
+    if (Test-Path -LiteralPath $bundledDir) { $bundledFinal = @(Get-ChildItem -LiteralPath $bundledDir -Recurse -File | Where-Object { $_.Name -ne 'jdk28.zip' }).Count }
     if ($bundledBefore -gt 0 -and $bundledFinal -lt $bundledBefore) { throw ("bundled missing after update: before=$bundledBefore after=$bundledFinal") }
     if ($bundledBefore -gt 0) { Write-UpdateLog "SELF_UPDATE_BUNDLED_KEPT files=$bundledFinal dir=$bundledDir" }
 
+    if (-not $NoEnvConfig) {
+        $envScript = Join-Path $PSScriptRoot 'Configure-GalaxyEnv.ps1'
+        if (Test-Path -LiteralPath $envScript) {
+            & 'powershell.exe' -NoProfile -ExecutionPolicy Bypass -File $envScript -Mode Upgrade -AfterSelfUpdate -GameRoot $GameRoot -PackageRoot $PackageRoot -Silent | Out-Null
+            $envCode = $LASTEXITCODE
+            Write-UpdateLog ('ENV_UPGRADE exit=' + $envCode)
+            if ($envCode -ne 0) {
+                Restore-LiveConfigs $liveSnapshots $liveConfigDir
+                Write-UpdateLog 'SELF_UPDATE_CONFIG_RESTORED mode=env-failure'
+                if ($copyNeeded) {
+                    Restore-StagedFiles $PackageRoot $backupRoot $backedUp $createdFiles $createdDirs
+                    Write-UpdateLog ('SELF_UPDATE_ROLLED_BACK stage=env restored=' + $backedUp.Count + ' removed=' + $createdFiles.Count)
+                    if (Test-Path -LiteralPath $backupRoot) { Remove-Item -LiteralPath $backupRoot -Recurse -Force -ErrorAction SilentlyContinue }
+                    Write-UpdateLog 'SELF_UPDATE_BACKUP_CLEANED'
+                }
+                throw ('Configure-GalaxyEnv Upgrade failed exit=' + $envCode)
+            }
+        } else {
+            Write-UpdateLog 'ENV_UPGRADE_SKIPPED env script missing'
+        }
+    }
+    if ($copyNeeded -and (Test-Path -LiteralPath $backupRoot)) { Remove-Item -LiteralPath $backupRoot -Recurse -Force -ErrorAction SilentlyContinue; Write-UpdateLog 'SELF_UPDATE_BACKUP_CLEANED' }
+    $oldArchive = Join-Path (Join-Path $PackageRoot 'bundled') 'jdk28.zip'
+    if (Test-Path -LiteralPath $oldArchive) {
+        $oldBakDir = Join-Path (Join-Path $GameRoot 'starcore-data\backups') 'old-bundled'
+        if (-not (Test-Path -LiteralPath $oldBakDir)) { New-Item -ItemType Directory -Force -Path $oldBakDir | Out-Null }
+        $oldDest = Join-Path $oldBakDir ('jdk28.zip.' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+        try { Move-Item -LiteralPath $oldArchive -Destination $oldDest -Force; Write-UpdateLog ('SELF_UPDATE_OLD_ARCHIVE_REMOVED bundled/jdk28.zip -> ' + $oldDest) }
+        catch { Write-UpdateLog ('SELF_UPDATE_OLD_ARCHIVE_REMOVE_FAILED ' + $_.Exception.Message) }
+    }
     $core = Join-Path $GameRoot 'GalaxyKernelCore.exe'
     if (-not (Test-Path -LiteralPath $core)) { $core = Join-Path $PackageRoot 'GalaxyKernelCore.exe' }
     if (-not (Test-Path -LiteralPath $core)) { $core = Join-Path $Staging 'GalaxyKernelCore.exe' }

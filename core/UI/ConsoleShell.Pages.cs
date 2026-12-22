@@ -107,7 +107,7 @@ namespace GalaxyKernelCore.UI
         {
             Panel page = NewPage("安装与修复 // INSTALL", "安装器会先恢复再 patch 游戏 JAR、完整替换 Mod 目录；已有旧版本也能覆盖更新。");
             GlassPanel checklist = new GlassPanel(); checklist.TitleText = "CHECKLIST // 安装前提"; checklist.Location = new Point(24, 104); checklist.Size = new Size(980, 134); checklist.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; checklist.CornerRadius = 14; page.Controls.Add(checklist);
-            Label checkText = new Label(); checkText.Text = "1. 游戏目录正确（包含 starsector-core）   2. 关闭游戏和官方启动器   3. Java 28 存在（缺失时自动下载）   4. 网络可访问 GitHub/Adoptium。"; checkText.Font = ConsoleTheme.MonoSmall; checkText.ForeColor = ConsoleTheme.Muted; checkText.BackColor = Color.Transparent; checkText.Location = new Point(18, 44); checkText.AutoSize = true; checkText.MaximumSize = new Size(920, 0); checklist.Controls.Add(checkText);
+            Label checkText = new Label(); checkText.Text = "1. 游戏目录正确（包含 starsector-core）   2. 关闭游戏和官方启动器   3. Java 25 存在（缺失时自动下载）   4. 网络可访问 GitHub/Adoptium。"; checkText.Font = ConsoleTheme.MonoSmall; checkText.ForeColor = ConsoleTheme.Muted; checkText.BackColor = Color.Transparent; checkText.Location = new Point(18, 44); checkText.AutoSize = true; checkText.MaximumSize = new Size(920, 0); checklist.Controls.Add(checkText);
             FlowLayoutPanel actions = new FlowLayoutPanel(); actions.Location = new Point(24, 252); actions.Size = new Size(980, 46); actions.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; actions.WrapContents = false; actions.BackColor = Color.Transparent; page.Controls.Add(actions);
             ConsoleButton install = AddAction(page, "开始安装 / 修复", 0, 0, InstallAction); install.Primary = true; install.Size = new Size(190, 36); MoveToFlow(page, actions, install);
             ConsoleButton check = AddAction(page, "环境检查（只读）", 0, 0, CheckEnvironment); check.Size = new Size(190, 36); MoveToFlow(page, actions, check);
@@ -128,7 +128,7 @@ namespace GalaxyKernelCore.UI
 
         private Panel BuildBake()
         {
-            Panel page = NewPage("组件工坊 // COMPONENTS", "统一安装/校验 FR、Hypernova、Miko/JDK28、VramOptimizer；DDS 转换由外部 DDSCreator.exe 执行，不自动启动游戏。");
+            Panel page = NewPage("组件工坊 // COMPONENTS", "统一安装/校验 FR、Hypernova、JDK 25、VramOptimizer；DDS 转换由外部 DDSCreator.exe 执行，不自动启动游戏。");
             BuildBakeControls(page);
             return page;
         }

@@ -6,7 +6,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Forms;
 using GalaxyKernelCore.Game;
-using GalaxyKernelShared;
 
 namespace GalaxyKernelCore.UI
 {
@@ -18,16 +17,17 @@ namespace GalaxyKernelCore.UI
         {
             try
             {
-                if (!File.Exists(paths.JavaExe)) { log.Error("Java 28 尚未安装，请先点一键安装/修复"); return; }
-                if (!HasMikoArgFile(paths.GameRoot))
+                if (!File.Exists(paths.JavaExe)) { log.Error("Java 25 尚未安装，请先点一键安装/修复"); return; }
+                if (!HasMikoArgFile(paths.GameRoot) && !File.Exists(Path.Combine(paths.GameRoot, "vmparams")))
                 {
-                    log.Error("未找到 Miko 启动参数（Miko_Simple.txt / Miko_Lite.txt）；请先安装 Miko 前置，或检查游戏目录: " + paths.GameRoot);
+                    log.Error("未找到启动参数（Miko_Simple.txt / Miko_Lite.txt / vmparams）；请运行一键安装 / 修复，或检查游戏目录: " + paths.GameRoot);
                     return;
                 }
-                string argFile = PrepareSanitizedLaunchArgFile();
+                string argFile = FindLaunchArgFile();
                 string launcher = ResolveLaunchLauncher();
-                string args = "--game-root \"" + paths.GameRoot + "\"";
+                string args = "--game-root \"" + paths.GameRoot + "\" --package-root \"" + paths.PackageRoot + "\"";
                 if (argFile != null) args += " --argfile \"" + argFile + "\"";
+                if (GameConfig.ReadPerformance(paths).SafeMode) args += " --safe-mode";
                 if (highPriority) args += " --priority high";
                 if (launcher != null)
                 {
@@ -38,7 +38,7 @@ namespace GalaxyKernelCore.UI
                 string bat = Path.Combine(paths.GameRoot, "Miko_Rouge.bat");
                 if (File.Exists(bat))
                 {
-                    log.Warn("GalaxyKernelLauncher 缺失，回退启动 Miko_Rouge.bat");
+                    log.Warn("GalaxyKernelLauncher 缺失，回退启动 Miko_Rouge.bat（兼容旧名）");
                     StartWithVerb(bat, string.Empty, elevated);
                     return;
                 }
@@ -58,29 +58,6 @@ namespace GalaxyKernelCore.UI
             info.FileName = fileName; info.Arguments = arguments ?? string.Empty; info.WorkingDirectory = paths.GameRoot; info.UseShellExecute = true;
             if (elevated) info.Verb = "runas";
             Process.Start(info);
-        }
-
-        private string PrepareSanitizedLaunchArgFile()
-        {
-            string source = FindLaunchArgFile();
-            if (source == null) return null;
-            try
-            {
-                string[] lines = File.ReadAllLines(source);
-                int removed;
-                string[] cleaned = JvmArgumentSanitizer.SanitizeLines(lines, paths.JavaExe, out removed);
-                if (removed <= 0) return null;
-                string temp = Path.Combine(Path.GetTempPath(), "galaxy-kernel-core-sanitized-args-" + Process.GetCurrentProcess().Id + "-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".txt");
-                File.WriteAllLines(temp, cleaned, new UTF8Encoding(false));
-                log.Warn("检测到 " + removed + " 项不兼容或旧版 JVM 参数，已生成净化启动参数（不改原 Miko 文件）");
-                ShowFallbackAlert("检测到 " + removed + " 项旧版/不兼容 JVM 参数，已自动净化后启动（不改原 Miko 文件）。\n\n若反复出现，请在控制台点击「一键更新 / 修复」。");
-                return temp;
-            }
-            catch (Exception error)
-            {
-                log.Warn("JVM 参数净化失败，使用原始参数继续: " + error.Message);
-                return null;
-            }
         }
 
         private string FindLaunchArgFile()

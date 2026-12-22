@@ -11,7 +11,7 @@ $ProjectRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Pa
 if (-not $AgentJar) { $AgentJar = Join-Path $ProjectRoot 'dist\galaxy-agent.jar' }
 if (-not $OutputDir) { $OutputDir = Join-Path $ProjectRoot 'runtime\generated' }
 $miko = Join-Path $GameRoot 'Miko_Simple.txt'
-$javaExe = Join-Path $GameRoot 'jdk-28+13\bin\java.exe'
+$javaExe = Join-Path $GameRoot 'jdk-25\bin\java.exe'
 $coreDir = Join-Path $GameRoot 'starsector-core'
 foreach ($required in @($miko, $AgentJar, $javaExe, $coreDir)) {
     if (-not (Test-Path -LiteralPath $required)) { throw "missing required path: $required" }

@@ -30,6 +30,20 @@ final class BatchWork {
         firstFailure = null;
     }
 
+    /** Drops frame-scoped item/closure references while keeping the pooled BatchWork object. */
+    void release() {
+        items = null;
+        action = null;
+        mainRetry = false;
+        size = 0;
+        stop = false;
+        firstFailure = null;
+    }
+
+    boolean isReleased() {
+        return items == null && action == null && size == 0;
+    }
+
     BatchPhase phase() { return phase; }
     int size() { return size; }
     boolean mainRetry() { return mainRetry; }

@@ -1,10 +1,11 @@
 # 星核引擎 0.50.5 验收报告
 
-> Stale: 2026-12-19 已复核 ｜ 状态：已发布 0.50.5（PowerShell 依赖修复）
+> Stale: 2026-12-21 已复核（0.62.0 本地包复核；历史文档口径见正文） ｜ 状态：已发布 0.50.5（PowerShell 依赖修复）
+> 单一源入口：[INDEX.md](../INDEX.md)
 
 ## 1. 范围
 
-本轮目标：终端风格可视化 GUI、烘焙工作台、Mod 管理/预设/兼容提示、游戏配置/按键、备份回滚、架构/文档/离线验证。
+本轮目标：终端风格可视化 GUI、组件工坊、Mod 管理/预设/兼容提示、游戏配置/按键、备份回滚、架构/文档/离线验证。
 
 ## 2. 已交付
 
@@ -12,7 +13,7 @@
 |---|---|---|
 | 控制台 UI | `core/UI/ConsoleShell*.cs`、`core/UI/ConsoleTheme.cs` | 默认且唯一入口；无边框自绘窗口 |
 | 基础设置页 | 性能/屏幕/内存/组件 | 已迁移 |
-| 烘焙工作台 | `ConsoleShell.Bake.cs`、`core/Baking/*` | 进度/取消/重试/配置回滚；VramOptimizer 外部 GUI |
+| 组件工坊 | `ConsoleShell.Bake.cs`、`core/Baking/*` | 进度/取消/重试/配置回滚；VramOptimizer 外部 GUI |
 | Mod 管理 | `ConsoleShell.Mods.cs`、`core/Game/Mod*` | 启停/保存/预设/兼容确认 |
 | 游戏设置 | `ConsoleShell.GameConfig.cs`、`GameSettingsService` | 显示/玩法/音量/按键 diff/备份/回滚 |
 | 备份中心 | `ConsoleShell.Backup.cs`、`BackupStore` | 文件/偏好/JAR 恢复 |

@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntConsumer;
 import perf.galaxy.config.GalaxySettings;
+import perf.galaxy.compat.CompatRuntime;
 
 /** Unified adaptive parked-worker pool with explicit chunks and per-phase occupancy metrics. */
 public final class PerfRuntime {
@@ -26,7 +27,7 @@ public final class PerfRuntime {
     private static final int WORKERS = resolveWorkers();
     private static final WorkerPool POOL = createPool(WORKERS);
     private static final ParallelMetrics METRICS = new ParallelMetrics();
-    private static final boolean METRICS_LOG = GalaxySettings.getBoolean("parallelMetrics", true);
+    private static final boolean METRICS_LOG = GalaxySettings.getBoolean("parallelMetrics", false);
     private static final long METRICS_INTERVAL_NANOS = 5_000_000_000L;
     private static final Object METRICS_LOG_LOCK = new Object();
     private static final ConcurrentLinkedQueue<ChunkTask> TASK_POOL = new ConcurrentLinkedQueue<ChunkTask>();
@@ -72,7 +73,7 @@ public final class PerfRuntime {
     public static void forEach(String phase, int count, int minItems, IntConsumer action) {
         if (count <= 0) return;
         int threshold = Math.max(1, minItems);
-        if (WORKERS <= 1 || POOL == null || count < threshold) {
+        if (WORKERS <= 1 || POOL == null || count < threshold || compatYieldsParallel(phase)) {
             METRICS.recordSerialCall(phase);
             runSerial(0, count, action);
             return;
@@ -138,7 +139,7 @@ public final class PerfRuntime {
             }
         };
         int threshold = Math.max(1, minItems);
-        if (WORKERS <= 1 || POOL == null || count < threshold) {
+        if (WORKERS <= 1 || POOL == null || count < threshold || compatYieldsParallel(phase)) {
             METRICS.recordSerialCall(phase);
             runSerial(0, count, guarded);
             return CATCH_ERROR;
@@ -149,6 +150,22 @@ public final class PerfRuntime {
         try { runParallel(phase, guarded, count, chunk); }
         catch (Throwable failure) { if (CATCH_ERROR == null) CATCH_ERROR = failure; }
         return CATCH_ERROR;
+    }
+
+    /** Feature yields requested by active mods force the serial path on the main thread. */
+    private static boolean compatYieldsParallel(String phase) {
+        try {
+            String name = phase == null ? "" : phase;
+            if ("combat-ai".equals(name)) {
+                return CompatRuntime.isYielded("combat.ai.parallel");
+            }
+            if (CompatRuntime.isCampaignParallelYielded()) return true;
+            if (CompatRuntime.isMarketParallelYielded()
+                    && (name.contains("market") || name.contains("commodity"))) return true;
+            return false;
+        } catch (Throwable failure) {
+            return false;
+        }
     }
 
     private static void runParallel(String phase, IntConsumer action, int count, int chunk) {

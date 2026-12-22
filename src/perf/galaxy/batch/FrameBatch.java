@@ -1,7 +1,12 @@
 package perf.galaxy.batch;
 
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntConsumer;
+
+import perf.galaxy.api.Verdict;
+import perf.galaxy.compat.CompatRuntime;
 
 /**
  * Frame-level unified batch facade. The main thread registers pre-advance work per commit point
@@ -15,13 +20,24 @@ import java.util.function.IntConsumer;
  */
 public final class FrameBatch {
     private static final ThreadLocal<FrameState> CURRENT = new ThreadLocal<FrameState>();
+    private static final Set<String> COMPAT_SKIPPED_LOGGED = ConcurrentHashMap.newKeySet();
 
     private FrameBatch() {
+    }
+
+    /** True unless {@code -Dstarsector.galaxy.frameBatch=false}; when off FrameBatch is a hard no-op. */
+    public static boolean enabled() {
+        String raw = System.getProperty("starsector.galaxy.frameBatch");
+        return raw == null || Boolean.parseBoolean(raw.trim());
     }
 
     /** Starts a new frame, dropping pending work, outcomes and skip gates of the previous one. */
     public static void begin() {
         FrameState state = CURRENT.get();
+        if (!enabled()) {
+            if (state != null) state.reset();
+            return;
+        }
         if (state == null) CURRENT.set(new FrameState());
         else state.reset();
     }
@@ -40,8 +56,14 @@ public final class FrameBatch {
         if (phase == null) {
             throw new IllegalArgumentException("phase required");
         }
+        if (!enabled()) {
+            return;
+        }
         FrameState state = stateFor(stage);
         state.clearGate(phase);
+        if (deniedByCompat(stage, phase, items)) {
+            return;
+        }
         if (items == null || items.isEmpty()) {
             return;
         }
@@ -53,8 +75,42 @@ public final class FrameBatch {
         state.addWork(stage, work);
     }
 
+    /** Layered compat gate: static BatchPolicy, campaign feature yields and main-thread hooks. */
+    private static boolean deniedByCompat(FrameStage stage, BatchPhase phase, List<?> items) {
+        try {
+            List<?> view = items == null ? List.of() : items;
+            if (CompatRuntime.admitBatch(stage.name(), phase.name(), view) != Verdict.DENY) return false;
+            String key = stage.name() + ":" + phase.name();
+            if (COMPAT_SKIPPED_LOGGED.add(key)) {
+                String campaign = CompatRuntime.yieldedBy("campaign.parallel");
+                String market = CompatRuntime.yieldedBy("campaign.market.parallel");
+                String phaseName = phase.name();
+                String reason;
+                if (campaign != null) {
+                    reason = "YIELDED_TO_MOD:" + campaign;
+                } else if (market != null && ("MARKET".equals(phaseName) || "COMMODITY".equals(phaseName))) {
+                    reason = "YIELDED_TO_MOD:" + market;
+                } else {
+                    reason = "BATCH_POLICY_DENY";
+                }
+                CompatRuntime.log("COMPAT_BATCH_SKIPPED stage=" + stage.name() + " phase=" + phaseName
+                        + " reason=" + reason);
+            }
+            return true;
+        } catch (Throwable failure) {
+            // Compatibility failure must never break campaign advance; fall through to the normal path.
+            return false;
+        }
+    }
+
     /** Executes all pending work of the stage in one barrier, publishes gates and returns the outcome. */
     public static StageOutcome commit(final FrameStage stage) {
+        if (stage == null) {
+            throw new IllegalArgumentException("stage required");
+        }
+        if (!enabled()) {
+            return StageOutcome.empty(stage);
+        }
         FrameState state = stateFor(stage);
         List<BatchWork> works = state.takePending(stage);
         if (works.isEmpty()) {

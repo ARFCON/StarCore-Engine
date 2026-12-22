@@ -44,14 +44,14 @@ namespace GalaxyKernelCore.UI
             BundledArchiveService.EnsureExtractedForInstall(paths, delegate(string message) { log.Info(message); }, out archiveUsed);
             if (!File.Exists(paths.JavaExe))
             {
-                log.Info("Java 28 缺失，开始下载并安装 Adoptium JDK 28...");
-                ComponentManager.EnsureJdk28(paths);
+                log.Info("Java 25 缺失，开始下载并安装 Azul Zulu JDK 25...");
+                ComponentManager.EnsureJdk25(paths);
             }
             RunInstaller();
             if (!HasMikoArgFile(paths.GameRoot))
             {
-                log.Warn("安装器返回成功，但未找到 Miko 启动参数（Miko_Simple.txt / Miko_Lite.txt），当前无法启动游戏");
-                throw new InvalidOperationException("安装文件已写入，但缺少 Miko 启动参数；请先安装 Miko 前置（Miko_Simple.txt）或检查游戏根目录后再启动");
+                log.Warn("安装器返回成功，但未找到启动参数（Miko_Simple.txt / Miko_Lite.txt / vmparams），当前无法启动游戏");
+                throw new InvalidOperationException("安装文件已写入，但缺少启动参数（Miko_Simple.txt / vmparams）；请检查游戏根目录后再启动");
             }
             if (archiveUsed != null)
             {
@@ -87,7 +87,7 @@ namespace GalaxyKernelCore.UI
             if (!File.Exists(paths.Installer)) throw new FileNotFoundException("安装器缺失", paths.Installer);
             if (!Directory.Exists(Path.Combine(paths.GameRoot, "mods"))) throw new DirectoryNotFoundException("mods 目录缺失: " + Path.Combine(paths.GameRoot, "mods"));
             if (!File.Exists(Path.Combine(paths.GameRoot, "mods", "enabled_mods.json"))) throw new FileNotFoundException("enabled_mods.json 缺失；请先启动一次游戏生成，或检查 mods 目录", Path.Combine(paths.GameRoot, "mods", "enabled_mods.json"));
-            if (!HasMikoArgFile(paths.GameRoot) && !File.Exists(Path.Combine(paths.GameRoot, "vmparams"))) throw new InvalidOperationException("未找到 Miko 启动参数（Miko_Simple.txt / Miko_Lite.txt），且游戏根目录缺少 vmparams，无法自动生成 Miko_Simple.txt");
+            if (!HasMikoArgFile(paths.GameRoot) && !File.Exists(Path.Combine(paths.GameRoot, "vmparams"))) throw new InvalidOperationException("未找到启动参数（Miko_Simple.txt / Miko_Lite.txt / vmparams），无法启动游戏；请先运行一次 Starsector 生成 vmparams 或修复安装");
         }
 
         private void RunInstaller()
@@ -97,8 +97,10 @@ namespace GalaxyKernelCore.UI
 
         private void RunInstallerCore()
         {
-            if (!File.Exists(paths.Installer)) throw new FileNotFoundException("安装器缺失", paths.Installer);
-            ProcessStartInfo info = new ProcessStartInfo(PowerShellLocator.Resolve(), "-NoProfile -ExecutionPolicy Bypass -File \"" + paths.Installer + "\" -GameRoot \"" + paths.GameRoot + "\"");
+            string entry = (paths.EnvEntry != null && File.Exists(paths.EnvEntry)) ? paths.EnvEntry : paths.Installer;
+            if (!File.Exists(entry)) throw new FileNotFoundException("安装器缺失", entry);
+            string entryArgs = (entry == paths.EnvEntry) ? (" -Mode Auto -GameRoot \"" + paths.GameRoot + "\" -PackageRoot \"" + paths.PackageRoot + "\"") : (" -GameRoot \"" + paths.GameRoot + "\"");
+            ProcessStartInfo info = new ProcessStartInfo(PowerShellLocator.Resolve(), "-NoProfile -ExecutionPolicy Bypass -File \"" + entry + "\"" + entryArgs);
             info.WorkingDirectory = paths.PackageRoot; info.UseShellExecute = false; info.RedirectStandardOutput = true; info.RedirectStandardError = true; info.CreateNoWindow = true;
             using (Process process = new Process())
             {
@@ -119,8 +121,8 @@ namespace GalaxyKernelCore.UI
             RunBackground("环境检查", delegate
             {
                 log.Info("游戏核心: " + (File.Exists(Path.Combine(paths.GameRoot, "starsector-core", "starfarer_obf.jar")) ? "OK" : "缺失"));
-                log.Info("Java 28: " + (File.Exists(paths.JavaExe) ? "OK" : "缺失"));
-                log.Info("Miko 启动参数: " + (HasMikoArgFile(paths.GameRoot) ? "OK" : "缺失（有 vmparams 时可自动生成）"));
+                log.Info("Java 25: " + (File.Exists(paths.JavaExe) ? "OK" : "缺失"));
+                log.Info("启动参数: " + (HasMikoArgFile(paths.GameRoot) ? "OK" : (File.Exists(Path.Combine(paths.GameRoot, "vmparams")) ? "仅 vmparams（启动时由星核模板合成）" : "缺失")));
                 log.Info("mods/enabled_mods: " + (File.Exists(Path.Combine(paths.GameRoot, "mods", "enabled_mods.json")) ? "OK" : "缺失"));
                 log.Info("安装器: " + (File.Exists(paths.Installer) ? "OK" : "缺失"));
                 log.Info("Live JAR state: " + (File.Exists(Path.Combine(paths.GameRoot, "starsector-core", "starfarer_obf.jar.galaxy-kernel.state")) ? "OK" : "未转换"));
@@ -186,7 +188,7 @@ namespace GalaxyKernelCore.UI
         {
             try
             {
-                string text = "FR: " + Show(ComponentManager.InstalledFr(paths)) + "\r\nHypernova: " + Show(ComponentManager.InstalledHypernova(paths)) + "\r\nMiko/JDK: " + Show(ComponentManager.InstalledMiko(paths)) + "\r\nVramOptimizer: " + Show(ComponentManager.InstalledVram(paths)) + "（DDS 转换入口：外部交互式 DDSCreator.exe）";
+                string text = "FR: " + Show(ComponentManager.InstalledFr(paths)) + "\r\nHypernova: " + Show(ComponentManager.InstalledHypernova(paths)) + "\r\nJDK 25: " + Show(File.Exists(paths.JavaExe) ? "已安装" : null) + "\r\nVramOptimizer: " + Show(ComponentManager.InstalledVram(paths)) + "（DDS 转换入口：外部交互式 DDSCreator.exe）";
                 SetLabel(bakeLabel, text);
             }
             catch (Exception error) { SetLabel(bakeLabel, "读取组件状态失败: " + error.Message); }

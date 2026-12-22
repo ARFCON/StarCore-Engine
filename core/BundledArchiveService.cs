@@ -17,7 +17,8 @@ namespace GalaxyKernelCore
     /// <summary>Finds, extracts and (after a verified install) removes our separate Java/components archive.</summary>
     internal static class BundledArchiveService
     {
-        private static readonly string[] RequiredZips = { "jdk28.zip", "fr.zip", "hypernova.zip", "mikohime.zip", "vramoptimizer.zip" };
+        private static readonly string[] RequiredZips = { "jdk25.zip", "fr.zip", "hypernova.zip", "vramoptimizer.zip" };
+        private static readonly string[] EmbeddedComponentZips = { "fr.zip", "hypernova.zip", "vramoptimizer.zip" };
 
         public static BundledArchiveInfo Find(PathOptions paths)
         {
@@ -93,7 +94,7 @@ namespace GalaxyKernelCore
                 if (archivePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) ZipFile.ExtractToDirectory(archivePath, temp);
                 else if (!Extract7z(archivePath, temp, log)) { error = "未找到 7-Zip 或 Windows tar 无法解压该 7z；请安装 7-Zip 或手动解压到程序目录生成 bundled 文件夹"; return false; }
                 string source = FindBundledSource(temp);
-                if (source == null) { error = "压缩包内未找到 bundled 组件目录（jdk28.zip/fr.zip/...）"; return false; }
+                if (source == null) { error = "压缩包内未找到 bundled 组件目录（jdk25.zip/fr.zip/...）"; return false; }
                 ValidateBundle(source, out error);
                 if (error != null) return false;
                 string target = System.IO.Path.Combine(paths.PackageRoot, "bundled");
@@ -110,7 +111,7 @@ namespace GalaxyKernelCore
         {
             try
             {
-                string[] hits = Directory.GetFiles(temp, "jdk28.zip", SearchOption.AllDirectories);
+                string[] hits = Directory.GetFiles(temp, "jdk25.zip", SearchOption.AllDirectories);
                 if (hits.Length > 0) return System.IO.Path.GetDirectoryName(hits[0]);
                 string bundled = System.IO.Path.Combine(temp, "bundled");
                 return Directory.Exists(bundled) ? bundled : null;
@@ -121,10 +122,10 @@ namespace GalaxyKernelCore
         private static void ValidateBundle(string source, out string error)
         {
             error = null;
-            if (!File.Exists(System.IO.Path.Combine(source, "jdk28.zip"))) { error = "组件压缩包缺少 jdk28.zip"; return; }
+            if (!File.Exists(System.IO.Path.Combine(source, "jdk25.zip"))) { error = "组件压缩包缺少 jdk25.zip"; return; }
             int count = 0;
             foreach (string name in RequiredZips) if (File.Exists(System.IO.Path.Combine(source, name))) count++;
-            if (count < 2) error = "组件压缩包内容不完整（至少需要 jdk28.zip 与组件 zip）";
+            if (count < 2) error = "组件压缩包内容不完整（至少需要 jdk25.zip 与组件 zip）";
         }
 
         private static bool Extract7z(string archivePath, string temp, Action<string> log)
@@ -207,10 +208,9 @@ namespace GalaxyKernelCore
         public static bool IsFullyInstalled(PathOptions paths)
         {
             string root = paths.GameRoot;
-            return File.Exists(System.IO.Path.Combine(root, "jdk-28+13", "bin", "java.exe"))
+            return File.Exists(System.IO.Path.Combine(root, "jdk-25", "bin", "java.exe"))
                 && File.Exists(System.IO.Path.Combine(root, "starsector-core", "fr.version.txt"))
                 && File.Exists(System.IO.Path.Combine(root, "mods", "hypernova_infinite_engine", "mod_info.json"))
-                && (File.Exists(System.IO.Path.Combine(root, "mikohime", "galaxy-kernel-component-version.txt")) || File.Exists(System.IO.Path.Combine(root, "Miko_Info.txt")))
                 && File.Exists(System.IO.Path.Combine(root, "mods", "VramOptimizer", "bin", "DDSCreator.exe"));
         }
 
@@ -247,10 +247,11 @@ namespace GalaxyKernelCore
         public static bool EnsureExtractedForInstall(PathOptions paths, Action<string> log, out string archivePath)
         {
             archivePath = null;
+            string target = System.IO.Path.Combine(paths.PackageRoot, "bundled");
+            if (AllEmbeddedComponentsPresent(target)) return false;
             BundledArchiveInfo archive = Find(paths);
             if (archive == null) return false;
             archivePath = archive.Path;
-            string target = System.IO.Path.Combine(paths.PackageRoot, "bundled");
             if (AllBundledZipsPresent(target)) return true;
             string error;
             if (ExtractToBundled(paths, archive.Path, log, out error)) return true;
@@ -262,6 +263,13 @@ namespace GalaxyKernelCore
         {
             if (!Directory.Exists(dir)) return false;
             foreach (string name in RequiredZips) if (!File.Exists(System.IO.Path.Combine(dir, name))) return false;
+            return true;
+        }
+
+        private static bool AllEmbeddedComponentsPresent(string dir)
+        {
+            if (!Directory.Exists(dir)) return false;
+            foreach (string name in EmbeddedComponentZips) if (!File.Exists(System.IO.Path.Combine(dir, name))) return false;
             return true;
         }
 

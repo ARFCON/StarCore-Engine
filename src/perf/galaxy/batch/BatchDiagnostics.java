@@ -58,6 +58,7 @@ public final class BatchDiagnostics {
 
     private static void alertUser(final BatchPhase phase, final Throwable failure) {
         try {
+            if (Boolean.getBoolean("java.awt.headless")) return;
             final String message = "激进并行阶段 " + phase.name() + " 已自动回退到主线程 60 秒。\n\n"
                     + "原因: " + (failure == null ? "未知" : failure.getClass().getSimpleName()
                     + (failure.getMessage() == null ? "" : ": " + failure.getMessage()))

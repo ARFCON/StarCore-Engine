@@ -1,35 +1,55 @@
-# 星核引擎 · 文档索引
+# 星核引擎 · 文档总目录
 
-> 当前版本：0.62.0（0.62.0 更新见下方 CHANGELOG；本目录其余专题文档为历史/架构基线，随版本逐步修订）
+> Stale: 2026-12-23 已复核
+> 单一源入口：[INDEX.md](../INDEX.md)
 
-## 用户文档
+本页只做文档导航；**当前状态、最终包 hash 口径与首选入口一律见 [INDEX.md](../INDEX.md)**。0.70.0 发布准备中（未发布/未部署；启动验证由用户最后自做，我方未实机启动）；最终包大小/SHA256 以发布记录与 `SHA256SUMS.txt` 为准。
 
-| 文档 | 用途 |
-|---|---|
-| [README.md](../README.md) | 下载、安装与功能概览 |
-| [CHANGELOG-HUMAN.md](CHANGELOG-HUMAN.md) | 人话版更新日志 |
-| [CHANGELOG.md](CHANGELOG.md) | 完整更新日志 |
-| [COMPLIANCE.md](COMPLIANCE.md) | 许可、来源与第三方组件 |
-| [LIMITATIONS.md](LIMITATIONS.md) | 已知限制与验证边界 |
+## 公开文档子集（0.70.0 发布包 / GitHub 随附）
 
-## 架构与实现
+公开文档范围：根 `README.md` / `INDEX.md`、本页、下列 33 篇 docs 公开文档（含本页）+ `docs/LICENSE-SSOPTIMIZER-MIT.txt` 与 `docs/assets/` 两张收款码，以及 `mod/galaxy-kernel/README.md`（Mod 上报文另含上游 `README-UPSTREAM.md`/`CHANGELOG-UPSTREAM.md` 与许可文件）。公开文档只写公开可复现的构建/验证事实，按发布口径去敏。
 
-| 文档 | 用途 |
-|---|---|
-| [ARCHITECTURE-V2.md](ARCHITECTURE-V2.md) | 分层、数据流、写入锁与回滚 |
-| [OPTIMIZATION-INDEX.md](OPTIMIZATION-INDEX.md) | 优化总索引 |
-| [OPTIMIZATIONS.md](OPTIMIZATIONS.md) | 优化实现总览 |
-| [PARALLEL-DESIGN.md](PARALLEL-DESIGN.md) | 分核、阶段屏障与市场/星系调度 |
-| [FLAGS.md](FLAGS.md) | `-Dstarsector.galaxy.*` 开关与默认值 |
-| [HOOKS.md](HOOKS.md) | ASM 注入/钩子索引 |
-| [JAR-CONVERTER.md](JAR-CONVERTER.md) | JAR 转换器范围、用法与限制 |
-| [MOD-PACKAGING.md](MOD-PACKAGING.md) | Mod/agent/JAR 打包与 JDK28 兼容 |
-| [MOD-MANAGER.md](MOD-MANAGER.md) | Mod 列表/兼容性规则 |
-| [GAME-CONFIG.md](GAME-CONFIG.md) | 游戏设置/按键存储说明 |
-| [BAKING.md](BAKING.md) | 组件入口与烘焙后端边界 |
-| [TESTING.md](TESTING.md) | 测试清单与验证说明 |
-| [IMPLEMENTATION-INDEX.md](IMPLEMENTATION-INDEX.md) | 文件/任务索引 |
-| [ACCEPTANCE-0.50.md](ACCEPTANCE-0.50.md) | 0.50 历史验收记录 |
+### 0.70.0 当前文档
+- [CHANGELOG.md](CHANGELOG.md)：变更记录（0.70.0 发布准备中；0.62.0/0.61.5 历史）
+- [CHANGELOG-HUMAN.md](CHANGELOG-HUMAN.md)：人话版更新日志
+- [FLAGS.md](FLAGS.md)：功能开关与默认值（0.70.0 新键/安全模式/配置保留）
+- [TESTING.md](TESTING.md)：测试与验证（构建/TESTS 224/0、W1-2 259/0、C4 55/55、W6 359/359、B2–B7 已完成、未证边界）
+- [LIMITATIONS.md](LIMITATIONS.md)：已知限制与坑（0.70.0 未证/历史）
+- [UNFINISHED-0.70.md](UNFINISHED-0.70.md)：0.70.0 未完成/验证缺口汇总
+- [COMPLIANCE.md](COMPLIANCE.md)：合规、第三方许可与分发边界
+- [BAKING.md](BAKING.md)：组件、烘焙与 0.70.0 组件来源/许可
+- [DESIGN-0.63.md](DESIGN-0.63.md)：0.70.0 设计契约（原 0.63 开发线 D63-1～D63-18）
+- [DESIGN-0.63-COMPAT.md](DESIGN-0.63-COMPAT.md)：强兼容设计契约（C1–C4；C4 已补全 55/55，C1–C3 已实现（离线夹具 359/359；B2–B7 已完成；6 模块；未实机；发布前待独立复验））
+- [0.63-LICENSE-INVENTORY.md](0.63-LICENSE-INVENTORY.md)：组件许可与能力盘点（0.70.0 现状）
+- [MOD-COMPAT-API.md](MOD-COMPAT-API.md)：公开 Mod 适配接口 v1.0（C4 已补全 55/55）
+- [MOD-PACKAGING.md](MOD-PACKAGING.md)：Mod、安装/卸载与组件整合
+- [GAME-CONFIG.md](GAME-CONFIG.md)：游戏设置映射与配置保留
+- [IMPLEMENTATION-INDEX.md](IMPLEMENTATION-INDEX.md)：0.70.0 公开实现与文档索引
+- [MEMORY-INDEX.md](MEMORY-INDEX.md)：长期知识/文档主题索引（公开版）
 
-## 资源
-- `assets/donate-alipay.jpg`、`assets/donate-wechat.png`：支持作者的收款码（完全免费，自愿支持）。
+### 历史基线文档（仅追溯，不作 0.70.0 现状依据）
+- [DESIGN-0.62-UPLINK.md](DESIGN-0.62-UPLINK.md)：0.62 基线需求/UI 契约（D62-1～D62-30）
+- [UNFINISHED-0.62.md](UNFINISHED-0.62.md)：0.62 基线历史缺口
+- [RELEASE-READY-0.61.md](RELEASE-READY-0.61.md)：0.61.5 发布基线历史记录
+- [ACCEPTANCE-0.50.md](ACCEPTANCE-0.50.md)：0.50 基线验收
+- [ARCHITECTURE-V2.md](ARCHITECTURE-V2.md)：0.60 架构基线
+- [HOOKS.md](HOOKS.md)：ASM 注入/补丁目标参考
+- [JAR-CONVERTER.md](JAR-CONVERTER.md)：JAR 转换器说明
+- [MOD-MANAGER.md](MOD-MANAGER.md)：Mod 管理/启用项语义
+- [OPTIMIZATION-INDEX.md](OPTIMIZATION-INDEX.md)：优化目录（历史状态）
+- [OPTIMIZATIONS.md](OPTIMIZATIONS.md)：优化实现说明（历史）
+- [PARALLEL-DESIGN.md](PARALLEL-DESIGN.md)：0.60 并行设计与线程契约
+
+### 公开历史归档（仅追溯）
+- [archive/ARCHITECTURE-legacy.md](archive/ARCHITECTURE-legacy.md) ｜ [archive/CHANGELOG-2026-legacy.md](archive/CHANGELOG-2026-legacy.md) ｜ [archive/LIMITATIONS-HISTORY.md](archive/LIMITATIONS-HISTORY.md) ｜ [archive/TESTING-0.50.md](archive/TESTING-0.50.md) ｜ [archive/RUNTIME-TEST.md](archive/RUNTIME-TEST.md)
+- 根入口：[../README.md](../README.md) ｜ [../INDEX.md](../INDEX.md) ｜ Mod 前端：[../mod/galaxy-kernel/README.md](../mod/galaxy-kernel/README.md)
+- 公开附件：[LICENSE-SSOPTIMIZER-MIT.txt](LICENSE-SSOPTIMIZER-MIT.txt)、[assets/donate-alipay.jpg](assets/donate-alipay.jpg)、[assets/donate-wechat.png](assets/donate-wechat.png)
+
+## 公开文档写作规则
+
+1. **单一源**：当前状态与最终 hash 口径只由 [INDEX.md](../INDEX.md) 入口与发布记录/`SHA256SUMS.txt` 承载；各专题文档不复制状态表/hash。
+2. 每个活跃文档顶部须有 `Stale: YYYY-MM-DD 已复核` 与 `单一源入口：[INDEX.md](../INDEX.md)`（按所在目录调整相对路径）；新文档同时登记本页。
+3. 索引只做导航；已发布/本地已部署/未实机项不得写成已通过；0.70.0 验证缺口以 [UNFINISHED-0.70.md](UNFINISHED-0.70.md) 与 [TESTING.md](TESTING.md) 为准。
+4. 历史归档只保留原文并加归档/Stale 说明，不重写内容；超过 90 天复核或移入 archive。
+5. 公开文档只写公开可复现的构建/验证事实与仓库相对路径；不写工作目录名、人员名、本地绝对路径或非公开流程记录。修改后运行 docs-maintenance 与公开敏感扫描。
+

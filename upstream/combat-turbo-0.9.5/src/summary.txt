@@ -1,0 +1,80 @@
+Summary for upstream combat-turbo-agent.jar (v0.9.5)
+Decompiled with CFR 0.152
+
+
+io.combatturbo.agent.AiThreatEvalFastloopPatch
+----------------------------
+
+inspectDependencies(java.lang.ClassLoader io.combatturbo.shaded.org.objectweb.asm.tree.ClassNode io.combatturbo.agent.MatchPlan )
+  Unable to fully structure code
+
+
+io.combatturbo.agent.AttackAIFastpathPatch
+----------------------------
+
+inspectDependencies(java.lang.ClassLoader io.combatturbo.shaded.org.objectweb.asm.tree.ClassNode io.combatturbo.agent.MatchPlan )
+  Unable to fully structure code
+
+
+io.combatturbo.agent.DamageColorCachePatch
+----------------------------
+
+constant(float )
+  Unable to fully structure code
+
+
+io.combatturbo.agent.FogOfWarRevealPatch
+----------------------------
+
+c500()
+  Unable to fully structure code
+
+
+io.combatturbo.agent.RandomAccessLoop
+----------------------------
+
+inspect(io.combatturbo.shaded.org.objectweb.asm.tree.MethodNode io.combatturbo.shaded.org.objectweb.asm.tree.AbstractInsnNode java.lang.String )
+  Unable to fully structure code
+checkLiveUses(io.combatturbo.shaded.org.objectweb.asm.tree.MethodNode java.util.List<io.combatturbo.shaded.org.objectweb.asm.tree.AbstractInsnNode> int int int )
+  Could not resolve type clashes
+  Unable to fully structure code
+
+
+io.combatturbo.agent.ThreatShipSnapshotPatch
+----------------------------
+
+verifyPrefix(io.combatturbo.shaded.org.objectweb.asm.tree.MethodNode io.combatturbo.shaded.org.objectweb.asm.tree.ClassNode boolean io.combatturbo.agent.ThreatShipSnapshotPatch$Scan )
+  Unable to fully structure code
+  Could not resolve type clashes
+
+
+io.combatturbo.agent.ai.ParallelAiLoopPatch
+----------------------------
+
+scan(io.combatturbo.shaded.org.objectweb.asm.tree.ClassNode )
+  Could not resolve type clashes
+  Unable to fully structure code
+
+
+io.combatturbo.agent.ai.ParallelAiRuntime
+----------------------------
+
+finish(io.combatturbo.agent.ai.ParallelAiRuntime$Advance java.lang.Runnable java.lang.Runnable )
+  Loose catch block
+
+
+io.combatturbo.agent.campaign.MarketFastpathPatch
+----------------------------
+
+emptyRemoval(io.combatturbo.shaded.org.objectweb.asm.tree.ClassNode boolean )
+  Unable to fully structure code
+  Could not resolve type clashes
+edit(io.combatturbo.shaded.org.objectweb.asm.tree.ClassNode boolean )
+  Unable to fully structure code
+
+
+io.combatturbo.shaded.org.objectweb.asm.signature.SignatureReader
+----------------------------
+
+parseType(java.lang.String int io.combatturbo.shaded.org.objectweb.asm.signature.SignatureVisitor )
+  Unable to fully structure code

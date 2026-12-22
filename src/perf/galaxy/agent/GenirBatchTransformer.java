@@ -20,6 +20,7 @@ import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
+import perf.galaxy.compat.CompatRuntime;
 
 /**
  * P3 Genir bridge optimization (rollback: -Dstarsector.galaxy.genirBatch=false).
@@ -39,6 +40,7 @@ public final class GenirBatchTransformer implements ClassFileTransformer {
     private static final String SINK = "perf/galaxy/render/GenirRawSink";
     private static final String SINK_DESC = "L" + SINK + ";";
     private static final String BATCHER = "perf/galaxy/render/GenirCommandBatcher";
+    private static final String COMPAT = "perf/galaxy/compat/CompatRuntime";
     private static final String FRAME_MARK = "ssoptimizer$batch";
     private static final String RAW_ADD = "rawAdd";
     private static final String VERTEX_MARK = "ssoptimizer$genirBatch";
@@ -60,13 +62,49 @@ public final class GenirBatchTransformer implements ClassFileTransformer {
     }
 
     private static byte[] patchSafely(final byte[] bytes, final int target, final String label) {
+        String version = frVersionLabel();
         try {
-            if (target == 0) return patchFrame(bytes);
-            if (target == 1) return patchExecutor(bytes);
-            return patchVertex(bytes);
+            byte[] patched = target == 0 ? patchFrame(bytes) : target == 1 ? patchExecutor(bytes) : patchVertex(bytes);
+            if (patched == null) {
+                GalaxyAgent.log("genir batch " + label + " patch skipped version=" + version
+                        + " reason=" + skipReason(bytes, target));
+            } else {
+                GalaxyAgent.log("genir batch " + label + " patch ok version=" + version);
+            }
+            return patched;
         } catch (Throwable failure) {
-            GalaxyAgent.log("genir batch " + label + " patch failed: " + failure);
+            GalaxyAgent.log("genir batch " + label + " patch failed version=" + version + ": " + failure);
             return null;
+        }
+    }
+
+    /** fr.jar version for startup/patch diagnostics; never throws. */
+    public static String frVersionLabel() {
+        try {
+            Class<?> type = Class.forName("com.genir.renderer.Version", false,
+                    GenirBatchTransformer.class.getClassLoader());
+            Object value = type.getMethod("getVersion").invoke(null);
+            return value == null ? "unknown" : String.valueOf(value);
+        } catch (Throwable failure) {
+            return "unknown(" + failure.getClass().getSimpleName() + ")";
+        }
+    }
+
+    private static String skipReason(final byte[] bytes, final int target) {
+        if (bytes == null) return "NO_BYTES";
+        try {
+            ClassNode node = read(bytes);
+            String expected = target == 0 ? FRAME : target == 1 ? EXECUTOR : VERTEX;
+            if (!expected.equals(node.name)) return "UNEXPECTED_CLASS:" + node.name;
+            if (target == 0 && hasField(node, FRAME_MARK)) return "ALREADY_PATCHED";
+            if (target == 2 && hasField(node, VERTEX_MARK)) return "ALREADY_PATCHED";
+            if (target == 1) {
+                MethodNode swap = findMethod(node, "swapFrames", "()V");
+                if (swap != null && hasCall(swap, BATCHER, "flush", "(Ljava/lang/Object;)V")) return "ALREADY_PATCHED";
+            }
+            return "SHAPE_MISMATCH";
+        } catch (Throwable failure) {
+            return "UNREADABLE";
         }
     }
 
@@ -85,8 +123,9 @@ public final class GenirBatchTransformer implements ClassFileTransformer {
         if (!node.interfaces.contains(SINK)) node.interfaces.add(SINK);
         node.fields.add(new FieldNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_TRANSIENT | Opcodes.ACC_SYNTHETIC,
                 FRAME_MARK, "Ljava/lang/Object;", null, null));
-        node.methods.add(wrapperOne());
-        node.methods.add(wrapperArgs());
+        boolean compatGuard = CompatRuntime.hasRenderClassDenies();
+        node.methods.add(wrapperOne(compatGuard));
+        node.methods.add(wrapperArgs(compatGuard));
         node.methods.add(batchGetter());
         node.methods.add(batchSetter());
         return write(node, true);
@@ -111,30 +150,65 @@ public final class GenirBatchTransformer implements ClassFileTransformer {
         return true;
     }
 
-    private static MethodNode wrapperOne() {
+    private static MethodNode wrapperOne(boolean compatGuard) {
         MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC, "add", "(" + GL_COMMAND_DESC + ")V", null, null);
-        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
-        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
-        method.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, BATCHER, "append",
+        InsnList code = method.instructions;
+        if (compatGuard) addCompatGuard(code, false, method);
+        code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, BATCHER, "append",
                 "(" + SINK_DESC + GL_COMMAND_DESC + ")V", false));
-        method.instructions.add(new InsnNode(Opcodes.RETURN));
+        code.add(new InsnNode(Opcodes.RETURN));
         method.maxStack = 2;
         method.maxLocals = 2;
         return method;
     }
 
-    private static MethodNode wrapperArgs() {
+    private static MethodNode wrapperArgs(boolean compatGuard) {
         MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC, "add",
                 "(" + GL_COMMAND_DESC + "FFFF)V", null, null);
-        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
-        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
-        for (int slot = 2; slot <= 5; slot++) method.instructions.add(new VarInsnNode(Opcodes.FLOAD, slot));
-        method.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, BATCHER, "append",
+        InsnList code = method.instructions;
+        if (compatGuard) addCompatGuard(code, true, method);
+        code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        for (int slot = 2; slot <= 5; slot++) code.add(new VarInsnNode(Opcodes.FLOAD, slot));
+        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, BATCHER, "append",
                 "(" + SINK_DESC + GL_COMMAND_DESC + "FFFF)V", false));
-        method.instructions.add(new InsnNode(Opcodes.RETURN));
+        code.add(new InsnNode(Opcodes.RETURN));
         method.maxStack = 6;
         method.maxLocals = 6;
         return method;
+    }
+
+    /**
+     * Render denyBatchClasses gate. The check is generated only when the frozen snapshot has at
+     * least one deny rule (default batching keeps its original wrapper bytecode). On a denied
+     * command class the pending batch is flushed and the original Frame.rawAdd path is used.
+     */
+    private static void addCompatGuard(InsnList code, boolean withArgs, MethodNode method) {
+        LabelNode normal = new LabelNode();
+        code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "java/lang/Object", "getClass",
+                "()Ljava/lang/Class;", false));
+        code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "java/lang/Class", "getName",
+                "()Ljava/lang/String;", false));
+        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, COMPAT, "isRenderClassDenied",
+                "(Ljava/lang/String;)Z", false));
+        code.add(new JumpInsnNode(Opcodes.IFEQ, normal));
+        code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, BATCHER, "flush", "(Ljava/lang/Object;)V", false));
+        code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        code.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        if (withArgs) {
+            for (int slot = 2; slot <= 5; slot++) code.add(new VarInsnNode(Opcodes.FLOAD, slot));
+            code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, FRAME, RAW_ADD,
+                    "(" + GL_COMMAND_DESC + "FFFF)V", false));
+        } else {
+            code.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, FRAME, RAW_ADD,
+                    "(" + GL_COMMAND_DESC + ")V", false));
+        }
+        code.add(new InsnNode(Opcodes.RETURN));
+        code.add(normal);
     }
 
     private static MethodNode batchGetter() {

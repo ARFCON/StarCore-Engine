@@ -27,6 +27,7 @@ final class FrameState {
         pending.clear();
         outcomes.clear();
         for (Set<Object> gate : gates.values()) gate.clear();
+        for (BatchWork work : workPool.values()) work.release();
         lastStage = -1;
         executing = false;
     }

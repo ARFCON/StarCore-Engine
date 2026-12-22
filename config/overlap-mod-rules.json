@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "kind": "starcore-overlap-mod-rules",
+  "autoDisableOverlap": true,
+  "neverDisable": [
+    "galaxy_kernel",
+    "hypernova_infinite_engine",
+    "VramOptimizer"
+  ],
+  "rules": [
+    {
+      "id": "OVERLAP-STANDALONE-COMBAT-TURBO",
+      "group": "standalone-combat-turbo",
+      "kind": "hard-conflict",
+      "action": "auto-disable",
+      "ids": [
+        "starsector_combat_turbo"
+      ],
+      "dirs": [
+        "starsector_combat_turbo"
+      ],
+      "agentPatterns": [
+        "combat-turbo-agent\\.jar"
+      ],
+      "requiresConsent": false,
+      "reason": "独立 Combat Turbo 0.9.5 与星核硬冲突（StarCore-first 不生效 / CT-first 双方 halt）；移除冲突 agent 行并关闭 mod 启用项",
+      "evidence": "docs/0.63-LICENSE-INVENTORY.md §3.2; Combat Turbo README L12/L225-232",
+      "since": "0.70.0"
+    },
+    {
+      "id": "OVERLAP-SSOPTIMIZER",
+      "group": "ssoptimizer",
+      "kind": "hard-conflict",
+      "action": "auto-disable",
+      "ids": [
+        "ssoptimizer"
+      ],
+      "dirs": [
+        "SSOptimizer",
+        "ssoptimizer"
+      ],
+      "agentPatterns": [
+        "ssoptimizer[^/\\\\]*\\.jar"
+      ],
+      "requiresConsent": false,
+      "reason": "SSOptimizer 0.3.3 与星核/FR/Hypernova/VramOptimizer 二选一（原帖冲突字段）",
+      "evidence": "docs/MOD-PACKAGING.md:80; docs/archive/SSOPTIMIZER-AUDIT-CORE.md",
+      "since": "0.70.0"
+    },
+    {
+      "id": "OVERLAP-STARSECTOR-PARALLEL",
+      "group": "starsector-parallel",
+      "kind": "hard-conflict",
+      "action": "auto-disable",
+      "ids": [
+        "StarsectorParallel"
+      ],
+      "dirs": [
+        "StarsectorParallel"
+      ],
+      "agentPatterns": [],
+      "requiresConsent": false,
+      "reason": "StarsectorParallel 与星核已知互斥",
+      "evidence": "docs/MOD-PACKAGING.md:80; docs/archive/AGENT-PACKS-AUDIT.md",
+      "since": "0.70.0"
+    },
+    {
+      "id": "OVERLAP-MIXINFR-MIXINLIB",
+      "group": "mixinfr-mixinlib",
+      "kind": "hard-conflict",
+      "action": "auto-disable",
+      "ids": [
+        "MixinLib",
+        "MixinFR"
+      ],
+      "dirs": [
+        "MixinLib",
+        "MixinFR"
+      ],
+      "agentPatterns": [],
+      "requiresConsent": false,
+      "reason": "MixinFR/MixinLib 为 GPL-3.0 组合体且与已装 FR/VramOptimizer 冲突；绝不并入/不拷贝源码",
+      "evidence": "docs/0.63-LICENSE-INVENTORY.md §3.1; docs/archive/AGENT-PACKS-AUDIT.md",
+      "since": "0.70.0"
+    },
+    {
+      "id": "OVERLAP-ACTIVE-STATS",
+      "group": "active-stats",
+      "kind": "hard-conflict",
+      "action": "auto-disable",
+      "ids": [
+        "active-stats"
+      ],
+      "dirs": [
+        "active-stats"
+      ],
+      "agentPatterns": [
+        "active-stats[^/\\\\]*\\.jar"
+      ],
+      "requiresConsent": true,
+      "reason": "active-stats 1.0 快进合并与 CampaignEngine/Market/Economy 冲突且需改启动参数",
+      "evidence": "docs/CHANGELOG-2026-legacy.md:230; docs/archive/AGENT-PACKS-AUDIT.md:18",
+      "since": "0.70.0"
+    }
+  ],
+  "managed": [
+    {
+      "id": "galaxy_kernel",
+      "note": "星核本体，永不自动禁用"
+    },
+    {
+      "id": "hypernova_infinite_engine",
+      "note": "星核托管组件（W2），不按重叠关闭"
+    },
+    {
+      "id": "VramOptimizer",
+      "note": "星核托管组件（W2），不按重叠关闭"
+    },
+    {
+      "id": "FR",
+      "modId": null,
+      "path": "starsector-core/fr.jar",
+      "note": "星核托管组件（无 mod id）"
+    }
+  ],
+  "warnOnly": [
+    {
+      "id": "shaderLib",
+      "name": "GraphicsLib",
+      "reason": "框架 Mod，永不自动关闭"
+    },
+    {
+      "id": "BoxUtil",
+      "name": "BoxUtil",
+      "reason": "FR 已知不兼容项（仅告警，不自动禁用户 Mod）"
+    },
+    {
+      "id": "particleengine",
+      "name": "Particle Engine",
+      "reason": "FR 已知不兼容项（仅告警）"
+    },
+    {
+      "id": "aitweaks",
+      "name": "AITweaks",
+      "reason": "仅告警，不自动关闭"
+    },
+    {
+      "id": "speedUp",
+      "name": "SpeedUp",
+      "reason": "仅告警，不自动关闭"
+    },
+    {
+      "id": "Clean_Sector",
+      "name": "Clean_Sector",
+      "reason": "仅告警，不自动关闭"
+    }
+  ]
+}

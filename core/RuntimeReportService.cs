@@ -91,8 +91,8 @@ namespace GalaxyKernelCore
             AddState(report, "碰撞 BVH", bvh, agentOk, false, "collisionGridBvh + wave4BvhCertified");
             bool genir = RawBool(raw, "genirBatch", true);
             AddState(report, "渲染命令合批", genir, agentOk, rbRender, "genirBatch=" + BoolText(genir));
-            bool spriteBatch = RawBool(raw, "patch.render-sprite-batch", true) && RawBool(raw, "patch.render-engine-flame-batch", true);
-            AddState(report, "精灵/火焰合批", spriteBatch, agentOk, false, "render-sprite-batch + render-engine-flame-batch");
+            bool spriteBatch = false;
+            AddState(report, "精灵/火焰合批（CT 0.9.5 已退役）", spriteBatch, agentOk, false, "render-sprite-batch + render-engine-flame-batch 已于 Combat Turbo 0.9.5 退役，恒关闭");
             bool fleetCache = RawBool(raw, "fleetMembership", true) && RawBool(raw, "fleetCounts", true) && RawBool(raw, "fleetStrength", true) && RawBool(raw, "fleetHullMod", true);
             AddState(report, "舰队缓存", fleetCache, agentOk, rbFleet, "membership/counts/strength/hullmod 缓存");
             bool fastMath = RawBool(raw, "fastMathHypot", true) && RawBool(raw, "fastMathNormalizeAngle", true);
@@ -163,14 +163,13 @@ namespace GalaxyKernelCore
         {
             string root = paths.GameRoot;
             bool frInstalled = File.Exists(Path.Combine(root, "starsector-core", "fr.version.txt"));
-            bool frAgent = HasMikoFlag(paths, "fr.jar");
+            bool frAgent = HasLaunchFlag(paths, "fr.jar");
             AddComponent(report, "FR", frInstalled ? (frAgent ? "已安装" : "未更新") : "未安装", frInstalled ? (frAgent ? "fr.jar 已启用" : "fr.jar 未加入 Miko 参数") : "Fast Rendering 未安装");
             bool hyperInstalled = File.Exists(Path.Combine(root, "mods", "hypernova_infinite_engine", "mod_info.json"));
-            bool hyperAgent = File.Exists(Path.Combine(root, "mods", "hypernova_infinite_engine", "jars", "hypernova.agent.jar")) && HasMikoFlag(paths, "hypernova.agent.jar");
+            bool hyperAgent = File.Exists(Path.Combine(root, "mods", "hypernova_infinite_engine", "jars", "hypernova.agent.jar")) && HasLaunchFlag(paths, "hypernova.agent.jar");
             AddComponent(report, "Hypernova", hyperInstalled ? (hyperAgent ? "已安装" : "未更新") : "未安装", hyperInstalled ? (hyperAgent ? "Mod + Agent 已启用" : "Agent 未加入 Miko 参数") : "Hypernova 未安装");
-            bool java = File.Exists(Path.Combine(root, "jdk-28+13", "bin", "java.exe"));
-            bool miko = Directory.Exists(Path.Combine(root, "mikohime")) || File.Exists(Path.Combine(root, "Miko_Info.txt"));
-            AddComponent(report, "Miko + JDK28", java && miko ? "已安装" : ((java || miko) ? "未更新" : "未安装"), java ? (miko ? "Java 28 + Mikohime 就绪" : "缺少 Mikohime") : "缺少 Java 28");
+            bool java = File.Exists(Path.Combine(root, "jdk-25", "bin", "java.exe"));
+            AddComponent(report, "JDK 25", java ? "已安装" : "未安装", java ? "Java 25 已安装；启动参数由星核自有 JDK25 模板生成" : "缺少 Java 25");
             bool vram = File.Exists(Path.Combine(root, "mods", "VramOptimizer", "bin", "DDSCreator.exe"));
             bool vramDir = Directory.Exists(Path.Combine(root, "mods", "VramOptimizer"));
             AddComponent(report, "VramOptimizer", vram ? "已安装" : (vramDir ? "未更新" : "未安装"), vram ? "DDSCreator 就绪" : "VramOptimizer 未安装");
@@ -184,7 +183,7 @@ namespace GalaxyKernelCore
             FeatureStateItem item = new FeatureStateItem(); item.Name = name; item.State = state; item.Detail = detail; item.Enabled = state == "已安装"; report.Components.Add(item);
         }
 
-        private static bool HasMikoFlag(PathOptions paths, string flag)
+        private static bool HasLaunchFlag(PathOptions paths, string flag)
         {
             try
             {

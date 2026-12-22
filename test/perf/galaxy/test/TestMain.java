@@ -1,5 +1,7 @@
 package perf.galaxy.test;
 
+import io.combatturbo.agent.Ct095GuardTest;
+import io.combatturbo.agent.ai.CtParallelCompatTest;
 import perf.galaxy.parallel.CommodityBatchTest;
 import perf.galaxy.index.LocationEntityMapTest;
 import perf.galaxy.campaign.FleetViewBatchRegressionTest;
@@ -15,6 +17,16 @@ import perf.galaxy.batch.BatchMetricsRegressionTest;
 import perf.galaxy.config.GalaxySettingsTest;
 import perf.galaxy.test.FpsDisplayPatcherTest;
 import perf.galaxy.schedule.StarSystemScheduleTest;
+import perf.galaxy.compat.CompatCoreTest;
+import perf.galaxy.compat.CompatFaultTest;
+import perf.galaxy.compat.CompatIntegrationTest;
+import perf.galaxy.compat.CompatBatchLimitsTest;
+import perf.galaxy.compat.CompatBatchPolicyTest;
+import perf.galaxy.compat.CompatRenderIntegrationTest;
+import perf.galaxy.campaign.CompatParallelPolicyTest;
+import perf.galaxy.agent.W4SwitchSplitTest;
+import perf.galaxy.batch.W4BatchDefectTest;
+import perf.galaxy.campaign.W4FrameBatchCampaignTest;
 
 public final class TestMain {
     private TestMain() {
@@ -23,6 +35,8 @@ public final class TestMain {
     public static void main(String[] args) {
         TestRunner runner = new TestRunner();
         BatchReuseTest.register(runner);
+        W4BatchDefectTest.register(runner);
+        W4FrameBatchCampaignTest.register(runner);
         FleetViewBatchRegressionTest.register(runner);
         FleetCacheMetricsRegressionTest.register(runner);
         StringCaseCacheTest.register(runner);
@@ -74,6 +88,16 @@ public final class TestMain {
         StatIndexTest.register(runner);
         CompactStatMapTest.register(runner);
         CompactStatMapTransformerTest.register(runner);
+        CompatCoreTest.register(runner);
+        CompatFaultTest.register(runner);
+        CompatIntegrationTest.register(runner);
+        CompatBatchLimitsTest.register(runner);
+        CompatBatchPolicyTest.register(runner);
+        CompatRenderIntegrationTest.register(runner);
+        CompatParallelPolicyTest.register(runner);
+        CtParallelCompatTest.register(runner);
+        W4SwitchSplitTest.register(runner);
+        Ct095GuardTest.register(runner);
         if (runner.finish() != 0) {
             System.exit(1);
         }

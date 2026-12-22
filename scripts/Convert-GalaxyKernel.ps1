@@ -24,7 +24,7 @@ function Find-ConverterJar {
 function Find-Java([string]$root) {
     $candidates = @()
     if ($root) {
-        $candidates += (Join-Path $root 'jdk-28+13\bin\java.exe')
+        $candidates += (Join-Path $root 'jdk-25\bin\java.exe')
         $candidates += (Join-Path $root 'jre\bin\java.exe')
         $candidates += (Join-Path $root 'starsector-core\jre\bin\java.exe')
         $candidates += (Get-ChildItem -LiteralPath $root -Directory -Filter 'jdk*' -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'bin\java.exe' })

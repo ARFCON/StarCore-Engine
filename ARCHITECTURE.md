@@ -1,5 +1,7 @@
 # Starsector 星系运行时 CPU 内核重写（GRK）
 
+> 历史设计文档（2026-12-18 初稿）。0.70.0 已改为 JDK 25、移除 Mikohime，并加入 W6 强兼容/环境入口；文中提及的 JDK28/Miko 启动配置与旧计划仅作历史记录，当前架构与限制以 [README.md](README.md)、[INDEX.md](INDEX.md)、[docs/README.md](docs/README.md) 为准。
+
 日期：2026-12-18（初稿）；2026-12-18 晚更新（用户允许更激进）  
 状态：M1 进行中 — 索引/调度原语与 BaseLocation 索引补丁离线通过；调度接管与运行时验证待做  
 对象：Starsector 0.98a-RC8 大地图 / 战役 / 星系运行时（CPU 侧）

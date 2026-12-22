@@ -16,7 +16,7 @@ namespace GalaxyKernelCore.UI
             if (IsDisposed) return;
             EngineVersionInspection engine = EngineVersion.Inspect(paths, githubLatest, githubError);
             statusLine.Text = "游戏目录: " + paths.GameRoot + "\r\n" + engine.StatusLine
-                + "\r\nJava 28: " + (File.Exists(paths.JavaExe) ? paths.JavaExe : "缺失")
+                + "\r\nJava 25: " + (File.Exists(paths.JavaExe) ? paths.JavaExe : "缺失")
                 + "\r\nLive JAR: " + ShortHash(Path.Combine(paths.GameRoot, "starsector-core", "starfarer_obf.jar"))
                 + "\r\nAgent: " + ShortHash(Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "agent", "galaxy-kernel-agent.jar"));
         }

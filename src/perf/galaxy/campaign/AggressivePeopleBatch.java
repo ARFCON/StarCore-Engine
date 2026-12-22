@@ -10,6 +10,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import perf.galaxy.batch.BatchPhase;
+import perf.galaxy.compat.CompatRuntime;
 import perf.galaxy.batch.FrameBatch;
 import perf.galaxy.batch.FrameStage;
 import perf.galaxy.config.GalaxySettings;
@@ -31,13 +32,22 @@ public final class AggressivePeopleBatch {
     private AggressivePeopleBatch() { }
 
     public static boolean enabled() {
+        if (!AggressiveFleetBatch.enabled()) {
+            cachedEnabled = false;
+            cachedAt = System.currentTimeMillis();
+            return false;
+        }
+        String override = System.getProperty("starsector.galaxy.aggressiveManagerParallel");
+        if (override != null) {
+            cachedEnabled = Boolean.parseBoolean(override.trim());
+            cachedAt = System.currentTimeMillis();
+            return cachedEnabled;
+        }
         long now = System.currentTimeMillis();
         if (now - cachedAt < 1000L) return cachedEnabled;
         cachedAt = now;
-        boolean value = AggressiveFleetBatch.enabled() && GalaxySettings.getBoolean("aggressiveManagerParallel", true);
-        String override = System.getProperty("starsector.galaxy.aggressiveManagerParallel");
-        if (override != null) value = value && Boolean.parseBoolean(override.trim());
-        cachedEnabled = value; return value;
+        cachedEnabled = GalaxySettings.getBoolean("aggressiveManagerParallel", true);
+        return cachedEnabled;
     }
 
     public static boolean skipIfPreAdvanced(final Object person) {
@@ -59,7 +69,9 @@ public final class AggressivePeopleBatch {
             if (data == null) return;
             for (Object item : data) {
                 Object person = PERSON.get(item);
-                if (person instanceof Person && !((Person) person).isAdvanced() && seen.add(person)) jobs.add((Person) person);
+                if (person instanceof Person && !((Person) person).isAdvanced()
+                        && CompatRuntime.isParallelItemAllowed("campaign.people", person, person.getClass().getName())
+                        && seen.add(person)) jobs.add((Person) person);
             }
         } catch (Throwable ignored) { return; }
         if (!jobs.isEmpty()) {

@@ -1,6 +1,7 @@
 # 钩子与补丁索引
 
-> Stale: 2026-12-18 已复核
+> Stale: 2026-12-21 已复核（0.62.0 本地包复核；历史文档口径见正文）
+> 单一源入口：[INDEX.md](../INDEX.md)
 
 本文件只记录 ASM 注入/补丁目标的 JVM 描述符、用途、开关、风险和状态。为什么实现、验证证据与回滚详见 [OPTIMIZATIONS.md](OPTIMIZATIONS.md)；硬限制见 [LIMITATIONS.md](LIMITATIONS.md)。
 
@@ -47,4 +48,3 @@
 - 锚点：FSTORE 16 唯一；注入 CombatNaNGuard.shouldClampImpulse；helper 注入 perf/galaxy/combat/CombatNaNGuard。
 - 开关：collisionImpulseClamp=true。
 - 验证：原始 JAR PATCH_OK；未实机。
-

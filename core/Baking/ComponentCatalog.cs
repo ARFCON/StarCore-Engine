@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace GalaxyKernelCore.Baking
 {
     /// <summary>
-    /// Metadata catalog for the five audited components (FR, Hypernova, Miko, VramOptimizer, JDK 28).
+    /// Metadata catalog for the four audited components (FR, Hypernova, VramOptimizer, JDK 25).
     /// Read-only helpers: no network, no writes, no process launches. Download behavior is executed
     /// later through Infrastructure/TlsBootstrap; this class only projects the audited sources.
     /// </summary>
@@ -14,12 +14,11 @@ namespace GalaxyKernelCore.Baking
     {
         public const string FrId = "fr";
         public const string HypernovaId = "hypernova";
-        public const string MikoId = "miko";
         public const string VramOptimizerId = "vram";
-        public const string Jdk28Id = "jdk28";
+        public const string Jdk25Id = "jdk25";
         public const string MikoAgentFile = "Miko_Simple.txt";
         public const string EnabledModsFile = "mods\\enabled_mods.json";
-        public const string JavaHomeRelativePath = "jdk-28+13";
+        public const string JavaHomeRelativePath = "jdk-25";
 
         public static readonly string[] Mirrors = new string[]
         {
@@ -124,9 +123,8 @@ namespace GalaxyKernelCore.Baking
             {
                 CreateFrSpec(),
                 CreateHypernovaSpec(),
-                CreateMikoSpec(),
                 CreateVramSpec(),
-                CreateJdk28Spec()
+                CreateJdk25Spec()
             };
         }
 
@@ -146,7 +144,7 @@ namespace GalaxyKernelCore.Baking
             spec.AgentTokens = new string[] { "fr.jar" };
             spec.AgentLines = new string[] { "-javaagent:fr.jar", "-javaagent:fr-resource-cache-agent.jar" };
             spec.InstallDirectory = "starsector-core";
-            spec.EntryNote = "入口为 Miko_Simple.txt 的 -javaagent:fr.jar 行；安装器把 fr.jar 所在目录复制到 starsector-core。";
+            spec.EntryNote = "入口为星核 JDK25 启动参数（含 -javaagent:fr.jar）；安装器把 fr.jar 所在目录复制到 starsector-core。";
             spec.IsBuiltIn = false;
             spec.SupportsAutomatedBake = true;
             return spec;
@@ -168,30 +166,7 @@ namespace GalaxyKernelCore.Baking
             spec.AgentLines = new string[] { "-javaagent:../mods/hypernova_infinite_engine/jars/hypernova.agent.jar" };
             spec.EnabledModId = "hypernova_infinite_engine";
             spec.InstallDirectory = "mods\\hypernova_infinite_engine";
-            spec.EntryNote = "入口为 Miko_Simple.txt 的 hypernova.agent.jar 行与 enabled_mods.json 的 mod id；版本来自 mod_info.json。";
-            spec.IsBuiltIn = false;
-            spec.SupportsAutomatedBake = true;
-            return spec;
-        }
-
-        private static ComponentSpec CreateMikoSpec()
-        {
-            ComponentSpec spec = new ComponentSpec();
-            spec.Id = MikoId;
-            spec.DisplayName = "Miko / Mikohime + JDK 28";
-            spec.Description = "Mikohime 汉化/优化配置与原生 DLL；依赖 JDK 28 安装到游戏根 jdk-28+13。";
-            spec.Kind = ComponentKind.Mod;
-            spec.GithubRepo = "GaiusCassiusL/Starsector_Mikohime-Unofficial-Java28-Configurator";
-            spec.AssetMatch = "Windows.zip";
-            spec.VersionSource = VersionSourceKind.MarkerOrDirectory;
-            spec.VersionMarkerPath = "mikohime\\galaxy-kernel-component-version.txt";
-            spec.FallbackPaths = new string[] { "Miko_Info.txt", "mikohime" };
-            spec.EntryPaths = new string[] { "jdk-28+13\\bin\\java.exe" };
-            spec.RequiredDirectories = new string[] { "mikohime" };
-            spec.AgentTokens = new string[0];
-            spec.AgentLines = new string[0];
-            spec.InstallDirectory = "mikohime";
-            spec.EntryNote = "安装器复制 mikohime.properties、miko_jxp.properties、.rouge_owo 与 windows DLL，并调用 JDK 28 安装流程。";
+            spec.EntryNote = "入口为星核 JDK25 启动参数（含 hypernova.agent.jar）与 enabled_mods.json 的 mod id；版本来自 mod_info.json。";
             spec.IsBuiltIn = false;
             spec.SupportsAutomatedBake = true;
             return spec;
@@ -220,23 +195,23 @@ namespace GalaxyKernelCore.Baking
             return spec;
         }
 
-        private static ComponentSpec CreateJdk28Spec()
+        private static ComponentSpec CreateJdk25Spec()
         {
             ComponentSpec spec = new ComponentSpec();
-            spec.Id = Jdk28Id;
-            spec.DisplayName = "JDK 28（Adoptium）";
-            spec.Description = "Adoptium JDK 28 GA/EA Windows x64 压缩包；解压到游戏根 jdk-28+13。";
+            spec.Id = Jdk25Id;
+            spec.DisplayName = "JDK 25（Azul Zulu）";
+            spec.Description = "Azul Zulu JDK 25（25.0.5.1 CA；备选 Adoptium Temurin 25 GA）Windows x64 压缩包；解压到游戏根 jdk-25。";
             spec.Kind = ComponentKind.Runtime;
             spec.DirectDownloadUrls = new string[]
             {
-                "https://api.adoptium.net/v3/binary/latest/28/ga/windows/x64/jdk/hotspot/normal/eclipse",
-                "https://api.adoptium.net/v3/binary/latest/28/ea/windows/x64/jdk/hotspot/normal/eclipse"
+                "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jdk25.0.5.1-win_x64.zip",
+                "https://api.adoptium.net/v3/binary/latest/25/ga/windows/x64/jdk/hotspot/normal/eclipse"
             };
             spec.VersionSource = VersionSourceKind.ExecutablePresence;
-            spec.EntryPaths = new string[] { "jdk-28+13\\bin\\java.exe" };
+            spec.EntryPaths = new string[] { "jdk-25\\bin\\java.exe" };
             spec.AgentTokens = new string[0];
             spec.InstallDirectory = JavaHomeRelativePath;
-            spec.EntryNote = "当前版本检测仅判断 jdk-28+13\\bin\\java.exe 是否存在，未解析 java -version；下载顺序 GA 后 EA。";
+            spec.EntryNote = "当前版本检测仅判断 jdk-25\\bin\\java.exe 是否存在，未解析 java -version；下载顺序 Azul Zulu 25 CA 后 Adoptium 25 GA。";
             spec.IsBuiltIn = false;
             spec.SupportsAutomatedBake = true;
             return spec;

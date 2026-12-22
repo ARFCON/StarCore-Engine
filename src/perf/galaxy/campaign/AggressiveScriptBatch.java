@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
+import perf.galaxy.compat.CompatRuntime;
 import perf.galaxy.config.GalaxySettings;
 import perf.galaxy.parallel.PerfRuntime;
 
@@ -20,14 +21,22 @@ public final class AggressiveScriptBatch {
     private AggressiveScriptBatch() { }
 
     public static boolean enabled() {
+        if (!AggressiveFleetBatch.enabled()) {
+            cachedEnabled = false;
+            cachedAt = System.currentTimeMillis();
+            return false;
+        }
+        String override = System.getProperty("starsector.galaxy.aggressiveScriptParallel");
+        if (override != null) {
+            cachedEnabled = Boolean.parseBoolean(override.trim());
+            cachedAt = System.currentTimeMillis();
+            return cachedEnabled;
+        }
         long now = System.currentTimeMillis();
         if (now - cachedAt < 1000L) return cachedEnabled;
         cachedAt = now;
-        boolean value = AggressiveFleetBatch.enabled() && GalaxySettings.getBoolean("aggressiveScriptParallel", false);
-        String override = System.getProperty("starsector.galaxy.aggressiveScriptParallel");
-        if (override != null) value = value && Boolean.parseBoolean(override.trim());
-        cachedEnabled = value;
-        return value;
+        cachedEnabled = GalaxySettings.getBoolean("aggressiveScriptParallel", false);
+        return cachedEnabled;
     }
 
     public static boolean skipIfPreAdvanced(final EveryFrameScript script) {
@@ -38,12 +47,19 @@ public final class AggressiveScriptBatch {
 
     public static void preAdvance(final CampaignEngine engine, final float dt) {
         PRE.remove();
-        if (engine == null || !enabled()) return;
+        if (engine == null) return;
+        runScripts(engine.getScripts(), engine.getTransientScripts(), engine.isPaused(), dt);
+    }
+
+    /** Testable collection point; enforces frozen parallel policy before any worker submission. */
+    static void runScripts(final List<?> scripts, final List<?> transientScripts, final boolean paused,
+                           final float dt) {
+        PRE.remove();
+        if (!enabled()) return;
         List<EveryFrameScript> jobs = new ArrayList<EveryFrameScript>();
         Set<EveryFrameScript> seen = Collections.newSetFromMap(new IdentityHashMap<EveryFrameScript, Boolean>());
-        boolean paused = engine.isPaused();
-        collect(engine.getScripts(), jobs, seen, paused);
-        collect(engine.getTransientScripts(), jobs, seen, paused);
+        collect(scripts, jobs, seen, paused);
+        collect(transientScripts, jobs, seen, paused);
         if (!jobs.isEmpty()) run(jobs, dt);
     }
 
@@ -55,7 +71,8 @@ public final class AggressiveScriptBatch {
             try {
                 if (script.isDone()) continue;
                 if (paused && !script.runWhilePaused()) continue;
-                if (seen.add(script)) jobs.add(script);
+                if (CompatRuntime.isParallelItemAllowed("campaign.script", script, script.getClass().getName())
+                        && seen.add(script)) jobs.add(script);
             } catch (Throwable ignored) { }
         }
     }

@@ -1,4 +1,5 @@
 using System;
+using GalaxyKernelShared;
 using System.IO;
 using System.Windows.Forms;
 
@@ -11,6 +12,7 @@ namespace GalaxyKernelCore
         public string JavaHome;
         public string JavaExe;
         public string Installer;
+        public string EnvEntry;
         public string DetectionSource;
 
         public static PathOptions Detect(string[] args)
@@ -31,16 +33,17 @@ namespace GalaxyKernelCore
                 else { options.GameRoot = detected; options.DetectionSource = "默认路径回退（未自动识别到）"; }
             }
             options.PackageRoot = argPackage != null ? argPackage : FindPackageRoot(exeDir, options.GameRoot);
-            options.JavaHome = Path.Combine(options.GameRoot, "jdk-28+13");
+            options.JavaHome = Path.Combine(options.GameRoot, EnvContract.JavaDirName);
             options.JavaExe = Path.Combine(options.JavaHome, "bin", "java.exe");
             options.Installer = Path.Combine(options.PackageRoot, "scripts", "Install-GalaxyKernel.ps1");
+            options.EnvEntry = Path.Combine(options.PackageRoot, "scripts", "Configure-GalaxyEnv.ps1");
             return options;
         }
 
         public void ApplyGameRoot(string root, string source)
         {
             GameRoot = root; DetectionSource = source;
-            JavaHome = Path.Combine(root, "jdk-28+13");
+            JavaHome = Path.Combine(root, EnvContract.JavaDirName);
             JavaExe = Path.Combine(JavaHome, "bin", "java.exe");
         }
 

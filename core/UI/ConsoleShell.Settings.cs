@@ -18,7 +18,7 @@ namespace GalaxyKernelCore.UI
         private int memoryUnitIndex; private decimal memoryMinMb = 10240; private decimal memoryMaxMb = 10240;
         private static readonly string[] MemoryUnitNames = { "G", "MB", "KB" };
         private static readonly decimal[] MemoryUnitMbPer = { 1024M, 1M, 0.0009765625M };
-        private CheckBox frBox; private CheckBox hypernovaBox; private CheckBox mikoBox; private CheckBox vramBox; private CheckBox autoLatestBox; private ConsoleSelect qualityBox;
+        private CheckBox frBox; private CheckBox hypernovaBox; private CheckBox jdkBox; private CheckBox vramBox; private CheckBox autoLatestBox; private ConsoleSelect qualityBox;
         private bool uiLoaded;
 
         private void BuildAdvancedControls(Panel page)
@@ -69,9 +69,9 @@ namespace GalaxyKernelCore.UI
             bakeLabel = new Label(); bakeLabel.Font = ConsoleTheme.MonoSmall; bakeLabel.ForeColor = ConsoleTheme.Text; bakeLabel.BackColor = Color.Transparent; bakeLabel.AutoSize = false; bakeLabel.Location = new Point(18, 42); bakeLabel.Size = new Size(940, 100); bakeLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; statusCard.Controls.Add(bakeLabel);
             int y = 270; frBox = AddCheck(page, "FR / Fast Rendering（含资源缓存）", ref y); frBox.Checked = true;
             hypernovaBox = AddCheck(page, "Hypernova Infinite Engine（mod + agent）", ref y); hypernovaBox.Checked = true;
-            mikoBox = AddCheck(page, "Miko / Mikohime + JDK 28", ref y); mikoBox.Checked = true;
+            jdkBox = AddCheck(page, "JDK 25（Java 25 运行时；启动参数由星核自有模板生成，不再依赖 Mikohime）", ref y); jdkBox.Checked = true;
             vramBox = AddCheck(page, "VramOptimizer（DDS 贴图优化组件）", ref y); vramBox.Checked = true;
-            autoLatestBox = AddCheck(page, "内置预置包优先（含组件与 JDK 28），随后检查官方最新版（GitHub API，自动选择最快镜像）", ref y); autoLatestBox.Checked = true;
+            autoLatestBox = AddCheck(page, "内置预置包优先（含组件与 JDK 25），随后检查官方最新版（GitHub API，自动选择最快镜像）", ref y); autoLatestBox.Checked = true;
             Label ql = new Label(); ql.Text = "组件安装档位 profile"; ql.ForeColor = ConsoleTheme.Text; ql.Font = ConsoleTheme.MonoSmall; ql.BackColor = Color.Transparent; ql.Location = new Point(24, y + 4); ql.AutoSize = true; page.Controls.Add(ql);
             qualityBox = new ConsoleSelect(); qualityBox.Location = new Point(260, y); qualityBox.Width = 300; qualityBox.Font = ConsoleTheme.MonoSmall;
             qualityBox.Items.AddRange(new object[] { "安全（基础索引/快路径）", "均衡（经济调度）", "极限（全部优化，推荐）" }); qualityBox.SelectedIndex = 2; page.Controls.Add(qualityBox); y += 40;
@@ -174,8 +174,8 @@ namespace GalaxyKernelCore.UI
                 MemoryValues values = new MemoryValues(); values.MinMb = minMb; values.MaxMb = maxMb;
                 GameConfig.WriteMemory(paths, values);
                 if (maxMb > 12288) log.Warn("运行内存 " + MemoryAdvice.FormatGb(maxMb) + " GB 超过 12G（仅提示，不设硬上限），可能出现性能问题或其他错误");
-                log.Info("内存分配已写入 Miko_Simple.txt / vmparams: " + minMb + "–" + maxMb + " MB（" + MemoryAdvice.FormatGb(minMb) + "–" + MemoryAdvice.FormatGb(maxMb) + " GB），请重启游戏");
                 MemoryAdvice advice = MemoryAdvice.Detect();
+                log.Info("内存分配已写入旧参数文件 Miko_Simple.txt / vmparams: " + minMb + "–" + maxMb + " MB（" + MemoryAdvice.FormatGb(minMb) + "–" + MemoryAdvice.FormatGb(maxMb) + " GB）；0.63 启动器按 MemoryAdvisor 自动分配堆（推荐 " + advice.RecommendText + "），实际堆以启动日志 PROFILE_ARGS heapMb 为准");
                 if (memoryAdviceLabel != null) memoryAdviceLabel.Text = advice.Summary;
                 RefreshUplinkReport();
             }
@@ -207,7 +207,6 @@ namespace GalaxyKernelCore.UI
                 string[][] sources = new string[][] {
                     new string[] { "FR", "Halke1986/starsector-render", ".zip" },
                     new string[] { "Hypernova", "f25h-233/Hypernova-Infinite-Engine", ".zip" },
-                    new string[] { "Miko", "GaiusCassiusL/Starsector_Mikohime-Unofficial-Java28-Configurator", "Windows.zip" },
                     new string[] { "VramOptimizer", "DeCEll-1/VramOptimizer", "win-x64-sc.zip" } };
                 int failures = 0;
                 foreach (string[] entry in sources)

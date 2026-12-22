@@ -1,8 +1,8 @@
 package io.combatturbo.agent;
 
 import java.io.InputStream;
-import java.lang.reflect.Field;
 import java.util.Properties;
+import perf.galaxy.agent.GalaxyAgent;
 import perf.galaxy.config.GalaxySettings;
 
 /** Certifies Galaxy Kernel's BVH path for wave4 AI without faking the upstream collision-grid status. */
@@ -19,23 +19,16 @@ public final class GalaxyBvhGuard {
             return;
         }
         try {
-            Class<?> wave4 = Class.forName("io.combatturbo.agent.ai.Wave4Ai", true, GalaxyBvhGuard.class.getClassLoader());
-            Field requiredField = wave4.getDeclaredField("REQUIRED");
-            requiredField.setAccessible(true);
-            String[] required = (String[]) requiredField.get(null);
-            boolean replaced = false;
-            for (int i = 0; i < required.length; i++) {
-                if ("collision-grid".equals(required[i])) {
-                    required[i] = MARKER;
-                    replaced = true;
-                }
-            }
+            boolean replaced = TurboRuntime.replaceWave4RequiredId("collision-grid", MARKER);
             if (!replaced) {
+                GalaxyAgent.log("BVH_GUARD fail-closed reason=wave4-required-id-not-found marker=" + MARKER);
                 return;
             }
             TurboRuntime.report(MARKER, TurboRuntime.State.APPLIED, "GalaxyKernel", "converter collisionGridBvh active", 0L);
-        } catch (Throwable ignored) {
+            GalaxyAgent.log("BVH_GUARD certified marker=" + MARKER + " replaced=collision-grid");
+        } catch (Throwable failure) {
             // If certification fails, wave4 stays gated rather than running unverified.
+            GalaxyAgent.log("BVH_GUARD fail-closed reason=" + failure);
         }
     }
 
