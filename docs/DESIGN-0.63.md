@@ -1,6 +1,7 @@
 # 0.70.0 设计契约（原 0.63 开发线）· Java 25 换装 / 组件内化 / 免烘焙启动 / 探针与合批审查
 
-> Stale: 2026-12-23 已复核 ｜ 状态：0.70.0 发布准备中（0.63 开发线特性归入 0.70.0；未发布/未部署；启动验证由用户最后自做，我方未实机启动）｜ 本文件记录需求、边界、回滚与验收判据；发布记录/最终 hash 以 INDEX 与发布区 `SHA256SUMS.txt` 为准
+> Stale: 2026-12-23 已复核 ｜ 本文件为 0.70.0/0.63 设计历史原文；**0.70.1 已取代其中涉及强制 JDK25/在线下载 Java/Miko 或 vmparams 旧启动文件/内置组件包 bundled 安装/runtime/agents/launchFiles/components 清单的条款**；0.70.1 现状以 [INDEX.md](../INDEX.md)、[FLAGS.md](FLAGS.md)、[BAKING.md](BAKING.md)、[TESTING.md](TESTING.md) 为准（已发布 GitHub Release v0.70.1；本地验证/打包并已部署本地 live；用户自备 Java 17+；启动参数自建直传；旧 Miko_Rouge.bat 仅备份改写；旧 Miko/vmparams 不读取不生成；组件可选、默认不勾选、不强制；仅保留官方最新版渠道与提示）。
+> **0.70.1 取代说明（2026-12-23）**：以下正文保留 0.70.0/0.63 设计历史原文，不再作为 0.70.1 现状依据；凡与 0.70.1 口径冲突处以本说明与 INDEX/TESTING/FLAGS/BAKING 为准。
 > 单一源入口：[INDEX.md](../INDEX.md)
 > 依据：[DESIGN-0.62-UPLINK.md](DESIGN-0.62-UPLINK.md)、[COMPLIANCE.md](COMPLIANCE.md)、[BAKING.md](BAKING.md)、[0.63-LICENSE-INVENTORY.md](0.63-LICENSE-INVENTORY.md)、[DESIGN-0.63-COMPAT.md](DESIGN-0.63-COMPAT.md)
 

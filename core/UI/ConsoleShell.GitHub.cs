@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading;
+using GalaxyKernelShared;
 
 namespace GalaxyKernelCore.UI
 {
@@ -16,9 +17,15 @@ namespace GalaxyKernelCore.UI
             if (IsDisposed) return;
             EngineVersionInspection engine = EngineVersion.Inspect(paths, githubLatest, githubError);
             statusLine.Text = "游戏目录: " + paths.GameRoot + "\r\n" + engine.StatusLine
-                + "\r\nJava 25: " + (File.Exists(paths.JavaExe) ? paths.JavaExe : "缺失")
+                + "\r\nJava 运行时: " + JavaStatusText()
                 + "\r\nLive JAR: " + ShortHash(Path.Combine(paths.GameRoot, "starsector-core", "starfarer_obf.jar"))
                 + "\r\nAgent: " + ShortHash(Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "agent", "galaxy-kernel-agent.jar"));
+        }
+
+        private string JavaStatusText()
+        {
+            JavaRuntimeResolution java = JavaRuntime.Resolve(paths.GameRoot, paths.PackageRoot, null, true);
+            return java.Ok ? ("Java " + java.Major + " @ " + java.Exe) : "未找到 Java 17+（可在设置中指定路径）";
         }
 
         private void StartGitHubVersionCheck()

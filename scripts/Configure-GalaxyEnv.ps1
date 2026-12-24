@@ -19,10 +19,7 @@ param(
     [switch]$RemoveEngine,
     [switch]$RemoveFr,
     [switch]$RemoveHypernova,
-    [switch]$RemoveMiko,
-    [switch]$RemoveJdk25,
     [switch]$RemoveVram,
-    [switch]$RemoveGeneratedMiko,
     [switch]$RemoveModFolder,
     [switch]$RestoreJar,
     [switch]$PurgeUserConfig,
@@ -75,7 +72,7 @@ function Write-EnvOut([object]$Result) {
 
 function Resolve-EnvMode([string]$Requested, [string]$GameRoot, [string]$PackageRoot) {
     if ($Requested -ne 'Auto') { return $Requested }
-    if ($RemoveEngine -or $RemoveFr -or $RemoveHypernova -or $RemoveMiko -or $RemoveJdk25 -or $RemoveVram -or $RemoveGeneratedMiko -or $RemoveModFolder -or $RestoreJar) { return 'Uninstall' }
+    if ($RemoveEngine -or $RemoveFr -or $RemoveHypernova -or $RemoveVram -or $RemoveModFolder -or $RestoreJar) { return 'Uninstall' }
     $pkgVer = ''; $pfile = Join-Path $PackageRoot 'config\engine-version.txt'; if (Test-Path -LiteralPath $pfile) { $pkgVer = ([System.IO.File]::ReadAllText($pfile)).Trim() }
     $liveMod = Join-Path $GameRoot 'mods\galaxy-kernel'
     if (-not (Test-Path -LiteralPath $liveMod -PathType Container)) { return "Install" }
@@ -103,8 +100,8 @@ function Invoke-ConfigureGalaxyEnv {
             GameRoot = $GameRoot; PackageRoot = $PackageRoot; ConfigDir = $ConfigDir; Mode = $resolvedMode; RequestedMode = $Mode;
             DryRun = [bool]$DryRun; Json = [bool]$Json; Silent = [bool]$Silent; NoAutoDisable = [bool]$NoAutoDisable; NoEnable = [bool]$NoEnable; SkipJarPatch = [bool]$SkipJarPatch;
             RestoreDisabledMods = [bool]$RestoreDisabledMods;
-            RemoveEngine = [bool]$RemoveEngine; RemoveFr = [bool]$RemoveFr; RemoveHypernova = [bool]$RemoveHypernova; RemoveMiko = [bool]$RemoveMiko; RemoveJdk25 = [bool]$RemoveJdk25;
-            RemoveVram = [bool]$RemoveVram; RemoveGeneratedMiko = [bool]$RemoveGeneratedMiko; RemoveModFolder = [bool]$RemoveModFolder; RestoreJar = [bool]$RestoreJar; PurgeUserConfig = [bool]$PurgeUserConfig;
+            RemoveEngine = [bool]$RemoveEngine; RemoveFr = [bool]$RemoveFr; RemoveHypernova = [bool]$RemoveHypernova;
+            RemoveVram = [bool]$RemoveVram; RemoveModFolder = [bool]$RemoveModFolder; RestoreJar = [bool]$RestoreJar; PurgeUserConfig = [bool]$PurgeUserConfig;
             TestFailAfter = [int]$TestFailAfter; TestAbortAfter = [int]$TestAbortAfter; AfterSelfUpdate = [bool]$AfterSelfUpdate; Consent = ([bool]$Consent -or [bool]$Confirm); Strict = [bool]$Strict; TestConsentAnswer = [string]$TestConsentAnswer; ManifestInfo = $manifestInfo
         }
         if ($RecoverStaleTxn) {

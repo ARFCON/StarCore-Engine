@@ -231,10 +231,7 @@ try {
     if ($blocked.Count -gt 0) { throw ('precheck blocked: ' + (@($blocked) -join '; ')) }
     Write-UpdateLog 'SELF_UPDATE_PRECHECK_OK'
 
-    $bundledDir = Join-Path $PackageRoot 'bundled'
-    $bundledBefore = 0
-    if (Test-Path -LiteralPath $bundledDir) { $bundledBefore = @(Get-ChildItem -LiteralPath $bundledDir -Recurse -File | Where-Object { $_.Name -ne 'jdk28.zip' }).Count }
-    Write-UpdateLog ("SELF_UPDATE_PRESERVE bundledFiles=$bundledBefore config=" + ($configFound -join ','))
+    Write-UpdateLog ("SELF_UPDATE_PRESERVE config=" + ($configFound -join ','))
 
     $installer = $stageInstaller
     $newPkgRoot = $Staging
@@ -261,10 +258,6 @@ try {
     } elseif ($sameRoot) {
         Write-UpdateLog "SELF_UPDATE_SAME_ROOT $PackageRoot"
     }
-    $bundledAfterCopy = 0
-    if (Test-Path -LiteralPath $bundledDir) { $bundledAfterCopy = @(Get-ChildItem -LiteralPath $bundledDir -Recurse -File | Where-Object { $_.Name -ne 'jdk28.zip' }).Count }
-    if ($bundledBefore -gt 0 -and $bundledAfterCopy -lt $bundledBefore) { throw ("bundled lost during package copy: before=$bundledBefore after=$bundledAfterCopy") }
-    if ($bundledBefore -gt 0) { Write-UpdateLog "SELF_UPDATE_BUNDLED_PRESERVED files=$bundledAfterCopy dir=$bundledDir" }
 
     try {
         foreach ($name in $ConfigNames) {
@@ -299,9 +292,6 @@ try {
             if (Test-Path -LiteralPath $backupRoot) { Remove-Item -LiteralPath $backupRoot -Recurse -Force -ErrorAction SilentlyContinue }
             Write-UpdateLog 'SELF_UPDATE_BACKUP_CLEANED'
         }
-        $bundledFinal = 0
-        if (Test-Path -LiteralPath $bundledDir) { $bundledFinal = @(Get-ChildItem -LiteralPath $bundledDir -Recurse -File | Where-Object { $_.Name -ne 'jdk28.zip' }).Count }
-        if ($bundledBefore -gt 0 -and $bundledFinal -lt $bundledBefore) { Write-UpdateLog ("SELF_UPDATE_BUNDLED_LOST before=$bundledBefore after=$bundledFinal") }
         throw ('installer failed: ' + $installError)
     }
     Write-UpdateLog 'SELF_UPDATE_INSTALL_OK'
@@ -310,10 +300,6 @@ try {
         Write-Utf8File (Join-Path $liveConfigDir $name) $mergedTexts[$name]
     }
     if ($mergedTexts.Count -gt 0) { Write-UpdateLog ("SELF_UPDATE_CONFIG_KEPT names=" + (($mergedTexts.Keys | Sort-Object) -join ',')) }
-    $bundledFinal = 0
-    if (Test-Path -LiteralPath $bundledDir) { $bundledFinal = @(Get-ChildItem -LiteralPath $bundledDir -Recurse -File | Where-Object { $_.Name -ne 'jdk28.zip' }).Count }
-    if ($bundledBefore -gt 0 -and $bundledFinal -lt $bundledBefore) { throw ("bundled missing after update: before=$bundledBefore after=$bundledFinal") }
-    if ($bundledBefore -gt 0) { Write-UpdateLog "SELF_UPDATE_BUNDLED_KEPT files=$bundledFinal dir=$bundledDir" }
 
     if (-not $NoEnvConfig) {
         $envScript = Join-Path $PSScriptRoot 'Configure-GalaxyEnv.ps1'
@@ -337,14 +323,6 @@ try {
         }
     }
     if ($copyNeeded -and (Test-Path -LiteralPath $backupRoot)) { Remove-Item -LiteralPath $backupRoot -Recurse -Force -ErrorAction SilentlyContinue; Write-UpdateLog 'SELF_UPDATE_BACKUP_CLEANED' }
-    $oldArchive = Join-Path (Join-Path $PackageRoot 'bundled') 'jdk28.zip'
-    if (Test-Path -LiteralPath $oldArchive) {
-        $oldBakDir = Join-Path (Join-Path $GameRoot 'starcore-data\backups') 'old-bundled'
-        if (-not (Test-Path -LiteralPath $oldBakDir)) { New-Item -ItemType Directory -Force -Path $oldBakDir | Out-Null }
-        $oldDest = Join-Path $oldBakDir ('jdk28.zip.' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
-        try { Move-Item -LiteralPath $oldArchive -Destination $oldDest -Force; Write-UpdateLog ('SELF_UPDATE_OLD_ARCHIVE_REMOVED bundled/jdk28.zip -> ' + $oldDest) }
-        catch { Write-UpdateLog ('SELF_UPDATE_OLD_ARCHIVE_REMOVE_FAILED ' + $_.Exception.Message) }
-    }
     $core = Join-Path $GameRoot 'GalaxyKernelCore.exe'
     if (-not (Test-Path -LiteralPath $core)) { $core = Join-Path $PackageRoot 'GalaxyKernelCore.exe' }
     if (-not (Test-Path -LiteralPath $core)) { $core = Join-Path $Staging 'GalaxyKernelCore.exe' }

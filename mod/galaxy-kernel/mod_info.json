@@ -3,7 +3,7 @@
   "name": "Galaxy Kernel 多核无损性能优化",
   "author": "Galaxy Kernel + Starsector Combat Turbo Contributors (yaoshi)",
   "utility": "true",
-  "version": "0.70.0",
+  "version": "0.70.1",
   "description": "Galaxy Kernel 性能合集：战役 JAR 索引/市场加速补丁 + 已内化/合并进自有 JAR 的上游 Starsector Combat Turbo 0.9.5 类与源码（MIT；shaded ASM 9.9.1 + unshaded ASM 9.11.1，兼容 JDK25）；统一 agent 入口 `perf.galaxy.agent.GalaxyCombinedAgent`（own-bundle 守卫，保留外部 CT/SSOptimizer 冲突拒绝），同时包含上游与 Galaxy Kernel agent 类。自带前端：加载时在日志/大地图消息显示自动分核 worker 数、JAR profile、商品并行、星系调度与 eMod 缓存状态。需要配套安装器同时启用战役 JAR 补丁和 -javaagent；不修改第三方 Mod，不写入新存档数据。",
   "gameVersion": "0.98a-RC8",
   "jars": [

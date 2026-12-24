@@ -9,8 +9,6 @@ namespace GalaxyKernelCore
     {
         public string GameRoot;
         public string PackageRoot;
-        public string JavaHome;
-        public string JavaExe;
         public string Installer;
         public string EnvEntry;
         public string DetectionSource;
@@ -33,8 +31,6 @@ namespace GalaxyKernelCore
                 else { options.GameRoot = detected; options.DetectionSource = "默认路径回退（未自动识别到）"; }
             }
             options.PackageRoot = argPackage != null ? argPackage : FindPackageRoot(exeDir, options.GameRoot);
-            options.JavaHome = Path.Combine(options.GameRoot, EnvContract.JavaDirName);
-            options.JavaExe = Path.Combine(options.JavaHome, "bin", "java.exe");
             options.Installer = Path.Combine(options.PackageRoot, "scripts", "Install-GalaxyKernel.ps1");
             options.EnvEntry = Path.Combine(options.PackageRoot, "scripts", "Configure-GalaxyEnv.ps1");
             return options;
@@ -43,8 +39,26 @@ namespace GalaxyKernelCore
         public void ApplyGameRoot(string root, string source)
         {
             GameRoot = root; DetectionSource = source;
-            JavaHome = Path.Combine(root, EnvContract.JavaDirName);
-            JavaExe = Path.Combine(JavaHome, "bin", "java.exe");
+        }
+
+        public string GameLauncherPath { get { return string.IsNullOrEmpty(GameRoot) ? null : Path.Combine(GameRoot, "GalaxyKernelLauncher.exe"); } }
+        public string PackageLauncherPath { get { return string.IsNullOrEmpty(PackageRoot) ? null : Path.Combine(PackageRoot, "GalaxyKernelLauncher.exe"); } }
+        public string PackageDistLauncherPath { get { return string.IsNullOrEmpty(PackageRoot) ? null : Path.Combine(PackageRoot, "dist", "GalaxyKernelLauncher.exe"); } }
+
+        /// <summary>已安装且实际使用的启动器：旧布局优先游戏根，0.70.1 包内布局优先 dist，再回退包根。</summary>
+        public string InstalledLauncherPath()
+        {
+            if (File.Exists(GameLauncherPath)) return GameLauncherPath;
+            if (File.Exists(PackageDistLauncherPath)) return PackageDistLauncherPath;
+            if (File.Exists(PackageLauncherPath)) return PackageLauncherPath;
+            return null;
+        }
+
+        /// <summary>包内用于比对的启动器基准：优先包根，其次 dist。</summary>
+        public string LauncherSourcePath()
+        {
+            if (File.Exists(PackageLauncherPath)) return PackageLauncherPath;
+            return File.Exists(PackageDistLauncherPath) ? PackageDistLauncherPath : null;
         }
 
         public static GameRootCandidate AutoDetect()

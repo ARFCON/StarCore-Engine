@@ -34,7 +34,7 @@ namespace GalaxyKernelCore.UI
             CollapseButton = MakeButton("–", true);
             LaunchButton = MakeButton("启动游戏", false);
             AdminButton = MakeButton("管理员启动", true);
-            BakeButton = MakeButton("一键烘焙", true);
+            BakeButton = MakeButton("组件工坊", true);
             MemoryButton = MakeButton("内存设置", true);
             ModsButton = MakeButton("Mod 管理", true);
             CopyLogsButton = MakeButton("复制日志", true);

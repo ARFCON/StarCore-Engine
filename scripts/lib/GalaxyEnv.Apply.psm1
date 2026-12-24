@@ -25,7 +25,6 @@ function Invoke-EnvExternalConverter([hashtable]$Data, [string]$ActionName) {
 function Test-EnvPreserveExisting([string]$Rel) {
     $r = $Rel.Replace('/', '\')
     if ($r -match '(^|\\)config\\') { return $true }
-    if ($r -match '(^|\\)fr\.vmparams$') { return $true }
     return $false
 }
 
@@ -58,7 +57,7 @@ function Copy-EnvPreservingTree([hashtable]$State, [string]$SourceRoot, [string]
                     if ($merged -ne $usrText) { $backup = Backup-EnvFile -Path $dest -Stamp $Stamp -Suffix $Suffix; $State.Backups.Add(@{ kind = 'file'; source = $dest; backup = $backup }) | Out-Null; Write-EnvTextAtomic -Path $dest -Text $merged -Bom $false; $State.Journal.Add(@{ type = 'file'; path = $dest; backupPath = $backup; created = $false }) | Out-Null; $State.ExpectedHashes[$dest] = Get-EnvFileSha256 $dest }
                 }
                 if (-not $State.PreservedRel.ContainsKey($relFwd)) { $State.PreservedRel[$relFwd] = $true }
-                if (-not $State.PreservedHashes.ContainsKey($dest)) { if (($rel -notlike '*.properties') -and ($rel -notlike 'fr.vmparams')) { $State.PreservedHashes[$dest] = Get-EnvFileSha256 $dest }; $relGame = $dest.Substring(([string]$State.GameRoot).TrimEnd([char]92, [char]47).Length + 1).Replace('\', '/'); [void]$State.Preserved.Add(@{ path = $relGame; reason = 'user-config-preserved' }) }
+                if (-not $State.PreservedHashes.ContainsKey($dest)) { if ($rel -notlike '*.properties') { $State.PreservedHashes[$dest] = Get-EnvFileSha256 $dest }; $relGame = $dest.Substring(([string]$State.GameRoot).TrimEnd([char]92, [char]47).Length + 1).Replace('\', '/'); [void]$State.Preserved.Add(@{ path = $relGame; reason = 'user-config-preserved' }) }
                 continue
             }
             if ((Get-EnvFileSha256 $dest) -eq (Get-EnvFileSha256 $f.FullName)) { continue }
@@ -77,43 +76,6 @@ function Invoke-EnvAction([hashtable]$Context, [hashtable]$Plan, [hashtable]$Sta
     $gameRoot = [string]$Context.GameRoot; $manifest = $Context.ManifestInfo.Manifest; $stamp = [string]$Plan.Stamp
     $suffix = [string]$manifest.backup.suffix
     switch ($Action.Kind) {
-        "ensure-jdk" {
-            $extract = Join-Path $TxnDir ("jdk-extract-" + $Index)
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            $zipPath = [string]$Action.Data.Zip
-            if (([string]$Action.Data.Source -eq "online") -or (-not $zipPath)) {
-                $urls = @($Action.Data.Online); $sha = [string]$Action.Data.Sha256; $dlOk = $false; $dlErr = "no online url"
-                for ($ui = 0; $ui -lt $urls.Count; $ui++) {
-                    $cand = Join-Path $TxnDir ("jdk-download-" + $ui + ".zip")
-                    try {
-                        $u = [string]$urls[$ui]
-                        if ($u -match "^file://") { $local = ([System.Uri]$u).LocalPath; Copy-Item -LiteralPath $local -Destination $cand -Force }
-                        elseif ($u -match "^[A-Za-z]:\\" -or $u.StartsWith("\\\\")) { Copy-Item -LiteralPath $u -Destination $cand -Force }
-                        else { $wc = New-Object System.Net.WebClient; $wc.DownloadFile($u, $cand) }
-                        $got = Get-EnvFileSha256 $cand
-                        if ($sha -and ($got -ne $sha.ToUpperInvariant())) { throw ("JDK_ONLINE_SHA_MISMATCH expected=" + $sha + " got=" + $got) }
-                        $zipPath = $cand; $dlOk = $true; break
-                    } catch { $dlErr = $_.Exception.Message }
-                }
-                if (-not $dlOk) { throw ("JDK_ONLINE_FAILED " + $dlErr) }
-            }
-            [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extract)
-            $javaHit = @(Get-ChildItem -LiteralPath $extract -Recurse -Filter "java.exe" -File | Where-Object { $_.Directory.Name -eq "bin" } | Select-Object -First 1)
-            if ($javaHit.Count -eq 0) { throw "JDK_ARCHIVE_INVALID no bin/java.exe" }
-            $srcHome = Split-Path -Parent (Split-Path -Parent $javaHit[0].FullName)
-            $info = Get-EnvJavaInfo -JavaExe $javaHit[0].FullName
-            if (-not $info.Ok -or $info.Major -lt [int]$Action.Data.AcceptMinMajor) { throw ("JDK_ARCHIVE_BAD_VERSION major=" + $info.Major) }
-            $target = Join-Path $gameRoot ([string]$Action.Data.DirName)
-            $oldPath = ""
-            if (Test-Path -LiteralPath $target) { $oldPath = Join-Path $TxnDir "old-jdk"; Move-Item -LiteralPath $target -Destination $oldPath -Force }
-            Move-Item -LiteralPath $srcHome -Destination $target
-            $targetJava = Join-Path $target "bin\java.exe"
-            $check = Get-EnvJavaInfo -JavaExe $targetJava
-            if (-not $check.Ok -or $check.Major -lt [int]$Action.Data.AcceptMinMajor) { throw ("JDK_INSTALL_VERIFY_FAILED major=" + $check.Major) }
-            $State.Journal.Add(@{ type = "jdk"; target = $target; oldPath = $oldPath }) | Out-Null
-            $State.Backups.Add(@{ kind = "jdk"; source = [string]$Action.Data.Zip; target = $target }) | Out-Null
-            $State.ExpectedJava = $targetJava
-        }
         "ensure-mod" {
             $src = [string]$Action.Data.SourceDir; $dst = [string]$Action.Data.TargetDir
             $baseLen = $src.TrimEnd([char]92, [char]47).Length + 1
@@ -139,7 +101,7 @@ function Invoke-EnvAction([hashtable]$Context, [hashtable]$Plan, [hashtable]$Sta
                             }
                         }
                         if (-not $State.PreservedRel.ContainsKey($relFwd)) { $State.PreservedRel[$relFwd] = $true }
-                        if (-not $State.PreservedHashes.ContainsKey($dest)) { if (($rel -notlike '*.properties') -and ($rel -notlike 'fr.vmparams')) { $State.PreservedHashes[$dest] = Get-EnvFileSha256 $dest }; $relGame = $dest.Substring(([string]$State.GameRoot).TrimEnd([char]92, [char]47).Length + 1).Replace('\', '/'); [void]$State.Preserved.Add(@{ path = $relGame; reason = 'user-config-preserved' }) }
+                        if (-not $State.PreservedHashes.ContainsKey($dest)) { if ($rel -notlike '*.properties') { $State.PreservedHashes[$dest] = Get-EnvFileSha256 $dest }; $relGame = $dest.Substring(([string]$State.GameRoot).TrimEnd([char]92, [char]47).Length + 1).Replace('\', '/'); [void]$State.Preserved.Add(@{ path = $relGame; reason = 'user-config-preserved' }) }
                         continue
                     }
                     if ((Get-EnvFileSha256 $dest) -eq (Get-EnvFileSha256 $f.FullName)) { continue }
@@ -169,30 +131,6 @@ function Invoke-EnvAction([hashtable]$Context, [hashtable]$Plan, [hashtable]$Sta
             }
             $marker = Join-Path $gameRoot ([string]$Action.Data.Marker).Replace('/', '\')
             if (-not (Test-Path -LiteralPath $marker)) { throw ("COMPONENT_MARKER_MISSING " + $marker) }
-        }
-        "edit-launchfile" {
-            $lf = @{ Path = [string]$Action.Data.Path; Leaf = [string]$Action.Data.Leaf; Kind = [string]$Action.Data.Kind; Rel = [string]$Action.Data.Rel }
-            if (-not (Test-Path -LiteralPath $lf.Path)) { return }
-            $overlapList = @(); if ($Plan.Overlap) { $overlapList = @($Plan.Overlap.rules) }
-            $tr = Get-EnvLaunchTransform -GameRoot $gameRoot -File $lf -Manifest $manifest -OverlapRules $overlapList -UninstallMode ($Plan.Mode -eq "Uninstall") -UninstallAgentIds @($Plan.UninstallAgentIds) -PlannedComponents @($Plan.PlannedComponents)
-            if (-not $tr.Changed -or -not $tr.Doc) { return }
-            $backup = Backup-EnvFile -Path $lf.Path -Stamp $stamp -Suffix $suffix; $State.Backups.Add(@{ kind = "file"; source = $lf.Path; backup = $backup }) | Out-Null
-            Write-EnvTextDoc -Path $lf.Path -Doc $tr.Doc
-            $State.Journal.Add(@{ type = "file"; path = $lf.Path; backupPath = $backup; created = $false }) | Out-Null
-            $State.ExpectedHashes[$lf.Path] = Get-EnvFileSha256 $lf.Path
-            $removedPath = [string]$lf.Rel; if (-not $removedPath) { $removedPath = [string]$lf.Leaf }
-            foreach ($r in @($tr.Removed)) { Add-EnvRemoved -State $State -RuleId ([string]$r.ruleId) -Category (Get-EnvRuleCategory ([string]$r.ruleId)) -Path $removedPath -Bytes ([string]$r.line).Length -BackupPath $backup -Detail ("line " + [string]$r.lineNo + ": " + [string]$r.line) }
-        }
-        "edit-bat" {
-            $lf = @{ Path = [string]$Action.Data.Path; Leaf = "Miko_Rouge.bat"; Kind = "bat" }
-            $bt = Get-EnvBatTransform -GameRoot $gameRoot -File $lf -Manifest $manifest
-            if (-not $bt.Changed) { return }
-            $backup = Backup-EnvFile -Path $lf.Path -Stamp $stamp -Suffix $suffix; $State.Backups.Add(@{ kind = "file"; source = $lf.Path; backup = $backup }) | Out-Null
-            $doc = Read-EnvTextDoc $lf.Path
-            $raw = [System.IO.File]::ReadAllText($lf.Path, [System.Text.Encoding]::UTF8).Replace("jdk-28+13", [string]$manifest.runtime.dir)
-            Write-EnvTextAtomic -Path $lf.Path -Text $raw -Bom ([bool]$doc.Bom)
-            $State.Journal.Add(@{ type = "file"; path = $lf.Path; backupPath = $backup; created = $false }) | Out-Null
-            $State.ExpectedHashes[$lf.Path] = Get-EnvFileSha256 $lf.Path
         }
         "edit-properties" {
             $path = [string]$Action.Data.Path; $doc = Read-EnvTextDoc $path; $keys = @($Action.Data.Keys)
@@ -228,6 +166,18 @@ function Invoke-EnvAction([hashtable]$Context, [hashtable]$Plan, [hashtable]$Sta
             $State.Journal.Add(@{ type = "file"; path = $path; backupPath = $backup; created = $false }) | Out-Null
             $State.ExpectedHashes[$path] = Get-EnvFileSha256 $path
             foreach ($r in $removed) { Add-EnvRemoved -State $State -RuleId ([string]$r.ruleId) -Category "harmful" -Path ([string]$Action.Data.Rel) -Bytes ([string]$r.line).Length -BackupPath $backup -Detail ("duplicate key kept-last line " + [string]$r.lineNo + ": " + [string]$r.line) }
+        }
+        "rewrite-miko-bat" {
+            $target = [string]$Action.Data.Path
+            if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { return }
+            $newContent = [string]$Action.Data.NewContent
+            $oldBytes = (Get-Item -LiteralPath $target).Length
+            $backup = Backup-EnvFile -Path $target -Stamp $stamp -Suffix $suffix
+            $State.Backups.Add(@{ kind = 'file'; source = $target; backup = $backup }) | Out-Null
+            [System.IO.File]::WriteAllText($target, $newContent, [System.Text.Encoding]::Default)
+            $State.Journal.Add(@{ type = 'file'; path = $target; backupPath = $backup; created = $false }) | Out-Null
+            $State.ExpectedHashes[$target] = Get-EnvFileSha256 $target
+            Add-EnvRemoved -State $State -RuleId ([string]$Action.RuleId) -Category 'deprecated' -Path ([string]$Action.Data.Rel) -Bytes ([long]$oldBytes) -BackupPath $backup -Detail 'legacy Miko_Rouge.bat backed up and rewritten to GalaxyKernelLauncher.exe'
         }
         "edit-enabled-mods" {
             $enabled = Read-EnvEnabledMods -GameRoot $gameRoot
@@ -305,6 +255,78 @@ function Invoke-EnvAction([hashtable]$Context, [hashtable]$Plan, [hashtable]$Sta
             $stPath2 = Join-Path $gameRoot ([string]$Context.ManifestInfo.Manifest.jar.stateFile).Replace("/", "\")
             if (Test-Path -LiteralPath $stPath2) { Remove-Item -LiteralPath $stPath2 -Force }
         }
+        "inject-frfix" {
+            $jarPath = [string]$Action.Data.JarPath
+            if (-not $jarPath) { $jarPath = Join-Path $gameRoot "starsector-core\starfarer_obf.jar" }
+            $statePath = [string]$Action.Data.StatePath
+            if (-not $statePath) { $statePath = Join-Path $gameRoot ([string]$manifest.jar.stateFile).Replace("/", "\") }
+            $asset = [string]$Action.Data.Asset
+            if (-not $asset -or -not (Test-Path -LiteralPath $asset -PathType Leaf)) { throw "FRFIX_ASSET_MISSING" }
+            $assetSha = Get-EnvFileSha256 $asset
+            if ($Action.Data.AssetSha256 -and ($assetSha -ne [string]$Action.Data.AssetSha256)) { throw "FRFIX_ASSET_CHANGED" }
+            if (-not (Test-Path -LiteralPath $jarPath -PathType Leaf)) { throw "FRFIX_JAR_MISSING" }
+            if (Test-EnvJarHasEntry -JarPath $jarPath -EntryName "frfix/CsvFix.class") { return }
+            $jarBackup = Backup-EnvFile -Path $jarPath -Stamp $stamp -Suffix $suffix
+            $State.Backups.Add(@{ kind = "file"; source = $jarPath; backup = $jarBackup }) | Out-Null
+            $State.Journal.Add(@{ type = "file"; path = $jarPath; backupPath = $jarBackup; created = $false }) | Out-Null
+            $stateExisted = Test-Path -LiteralPath $statePath -PathType Leaf
+            if ($stateExisted) {
+                $stateBackup = Backup-EnvFile -Path $statePath -Stamp $stamp -Suffix $suffix
+                $State.Backups.Add(@{ kind = "file"; source = $statePath; backup = $stateBackup }) | Out-Null
+                $State.Journal.Add(@{ type = "file"; path = $statePath; backupPath = $stateBackup; created = $false }) | Out-Null
+            } else {
+                $State.Journal.Add(@{ type = "file"; path = $statePath; backupPath = ""; created = $true }) | Out-Null
+            }
+            Initialize-EnvZipAssembly
+            $zip = [System.IO.Compression.ZipFile]::Open($jarPath, [System.IO.Compression.ZipArchiveMode]::Update)
+            try {
+                $existsEntry = $false
+                foreach ($entry in $zip.Entries) { if ([string]$entry.FullName -eq "frfix/CsvFix.class") { $existsEntry = $true; break } }
+                if (-not $existsEntry) { [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $asset, "frfix/CsvFix.class") }
+            } finally { $zip.Dispose() }
+            $entrySha = Get-EnvJarEntrySha256 -JarPath $jarPath -EntryName "frfix/CsvFix.class"
+            if (-not $entrySha -or ($entrySha -ne $assetSha)) { throw ("FRFIX_INJECT_VERIFY_FAILED asset=" + $assetSha + " entry=" + $entrySha) }
+            $newJarSha = Get-EnvFileSha256 $jarPath
+            $stObj = [ordered]@{ schema = 1; engineVersion = [string]$Context.ManifestInfo.Manifest.engineVersion; jarSha256 = $newJarSha; stamp = $stamp; updatedAt = (Get-Date).ToString("o") }
+            Write-EnvJsonAtomic -Path $statePath -Value $stObj
+            $State.ExpectedHashes[$jarPath] = $newJarSha
+            $State.ExpectedHashes[$statePath] = Get-EnvFileSha256 $statePath
+            $State.ExpectedExists += $jarPath
+            $State.ExpectedExists += $statePath
+        }
+        "repair-font-dds" {
+            $metaPath = [string]$Action.Data.MetadataPath
+            if (-not $metaPath) { $metaPath = Join-Path $gameRoot "mods\DDSCache\starsector-core\dds_metadata.json" }
+            if (-not (Test-Path -LiteralPath $metaPath -PathType Leaf)) { return }
+            $metaSha = Get-EnvFileSha256 $metaPath
+            if ($Action.Data.MetadataSha256 -and ($metaSha -ne [string]$Action.Data.MetadataSha256)) { throw "FONT_METADATA_CHANGED" }
+            $fi = Get-EnvFontDdsStaleEntries -GameRoot $gameRoot
+            if ([int]$fi.StaleCount -eq 0) { return }
+            $entries = @(Read-EnvJson $metaPath)
+            $backupDir = Join-Path (Join-Path $gameRoot $manifest.paths.compatBackups) ($stamp + "-compat")
+            $metaBackup = Backup-EnvFile -Path $metaPath -Stamp $stamp -Suffix $suffix
+            $State.Backups.Add(@{ kind = "file"; source = $metaPath; backup = $metaBackup }) | Out-Null
+            $State.Journal.Add(@{ type = "file"; path = $metaPath; backupPath = $metaBackup; created = $false }) | Out-Null
+            $staleIdx = @{}
+            foreach ($s in @($fi.Stale)) {
+                $staleIdx[[int]$s.Index] = $true
+                if ($s.DdsPath -and (Test-Path -LiteralPath ([string]$s.DdsPath) -PathType Leaf)) {
+                    $ddsDir = Join-Path $backupDir "font-dds"
+                    if (-not (Test-Path -LiteralPath $ddsDir)) { New-Item -ItemType Directory -Force -Path $ddsDir | Out-Null }
+                    $dest = Join-Path $ddsDir ([string]$s.Index + "-" + (Split-Path -Leaf ([string]$s.DdsPath)))
+                    Move-Item -LiteralPath ([string]$s.DdsPath) -Destination $dest -Force
+                    $State.Journal.Add(@{ type = "move"; from = [string]$s.DdsPath; to = $dest }) | Out-Null
+                    $State.Backups.Add(@{ kind = "file"; source = [string]$s.DdsPath; backup = $dest }) | Out-Null
+                }
+            }
+            $newEntries = New-Object System.Collections.ArrayList
+            for ($i = 0; $i -lt $entries.Count; $i++) { if (-not $staleIdx.ContainsKey($i)) { [void]$newEntries.Add($entries[$i]) } }
+            $newJson = (ConvertTo-EnvJson -Value @($newEntries.ToArray())) + [Environment]::NewLine
+            Write-EnvTextAtomic -Path $metaPath -Text $newJson -Bom $false
+            $State.ExpectedHashes[$metaPath] = Get-EnvFileSha256 $metaPath
+            $after = Get-EnvFontDdsStaleEntries -GameRoot $gameRoot
+            if ([int]$after.StaleCount -ne 0) { throw ("FONT_DDS_VERIFY_FAILED stale=" + [int]$after.StaleCount) }
+        }
         default { throw ("ENV_ACTION_UNKNOWN " + $Action.Kind) }
     }
 }
@@ -354,7 +376,6 @@ function Invoke-EnvRollback([hashtable]$Context, [hashtable]$Plan, [hashtable]$S
                     $rolled++
                 }
                 "dir" { if (Test-Path -LiteralPath ([string]$j.path)) { Remove-Item -LiteralPath ([string]$j.path) -Recurse -Force -ErrorAction SilentlyContinue }; $rolled++ }
-                "jdk" { if (Test-Path -LiteralPath ([string]$j.target)) { Remove-Item -LiteralPath ([string]$j.target) -Recurse -Force }; if ($j.oldPath -and (Test-Path -LiteralPath ([string]$j.oldPath))) { Move-Item -LiteralPath ([string]$j.oldPath) -Destination ([string]$j.target) -Force }; $rolled++ }
                 "moddir" { if (Test-Path -LiteralPath ([string]$j.target)) { Remove-Item -LiteralPath ([string]$j.target) -Recurse -Force }; if ($j.oldPath -and (Test-Path -LiteralPath ([string]$j.oldPath))) { Move-Item -LiteralPath ([string]$j.oldPath) -Destination ([string]$j.target) -Force }; $rolled++ }
                 "move" { if (Test-Path -LiteralPath ([string]$j.to)) { $parent = Split-Path -Parent ([string]$j.from); if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }; if (Test-Path -LiteralPath ([string]$j.from)) { Remove-Item -LiteralPath ([string]$j.from) -Recurse -Force }; Move-Item -LiteralPath ([string]$j.to) -Destination ([string]$j.from) -Force }; $rolled++ }
                 "external" {
@@ -431,7 +452,7 @@ function Invoke-EnvApply([hashtable]$Context, [hashtable]$Plan) {
     $txnDir = Join-Path $tmpDir ("env-" + $stamp); New-Item -ItemType Directory -Force -Path $txnDir | Out-Null
     Write-EnvJsonAtomic -Path (Join-Path $txnDir "plan.json") -Value $Plan
     $stateKept0 = New-Object System.Collections.ArrayList; foreach ($k0 in @($Plan.Kept)) { [void]$stateKept0.Add($k0) }
-    $state = @{ Journal = (New-Object System.Collections.ArrayList); Backups = (New-Object System.Collections.ArrayList); ExpectedHashes = @{}; PreservedHashes = @{}; PreservedRel = @{}; Preserved = (New-Object System.Collections.ArrayList); CreatedDirs = @{}; GameRoot = $gameRoot; Removed = @(); Kept = $stateKept0; Skipped = @($Plan.Skipped); Warnings = @($Plan.Warnings); Disabled = @(); Restored = @(); ExpectedJava = ""; ExpectedExists = @(); ExpectedEnabledIds = $null }
+    $state = @{ Journal = (New-Object System.Collections.ArrayList); Backups = (New-Object System.Collections.ArrayList); ExpectedHashes = @{}; PreservedHashes = @{}; PreservedRel = @{}; Preserved = (New-Object System.Collections.ArrayList); CreatedDirs = @{}; GameRoot = $gameRoot; Removed = @(); Kept = $stateKept0; Skipped = @($Plan.Skipped); Warnings = @($Plan.Warnings); Disabled = @(); Restored = @(); ExpectedExists = @(); ExpectedEnabledIds = $null }
     Write-EnvJsonAtomic -Path (Join-Path $txnDir "journal.json") -Value @{ Journal = @(); GameRoot = $gameRoot; Stamp = $stamp }
     $written = 0
     try {

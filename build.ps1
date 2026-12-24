@@ -98,6 +98,13 @@ if (Test-Path -LiteralPath $jar) { Remove-Item -LiteralPath $jar -Force }
 & $jarTool cf $jar -C $Classes .
 if ($LASTEXITCODE -ne 0) { throw 'jar packaging failed' }
 Write-Output ("MAIN_COMPILE_OK sources=" + $sources.Count + " jar=" + $jar)
+$frfixClass = Join-Path $Classes 'frfix\CsvFix.class'
+if (-not (Test-Path -LiteralPath $frfixClass)) { throw 'frfix/CsvFix.class missing after main compile' }
+$frfixAsset = Join-Path $Root 'scripts\lib\frfix\CsvFix.class'
+$frfixAssetDir = Split-Path -Parent $frfixAsset
+if (-not (Test-Path -LiteralPath $frfixAssetDir)) { New-Item -ItemType Directory -Force -Path $frfixAssetDir | Out-Null }
+Copy-Item -LiteralPath $frfixClass -Destination $frfixAsset -Force
+Write-Output ("FRFIX_CLASS_OK class=" + $frfixAsset + " bytes=" + (Get-Item -LiteralPath $frfixAsset).Length + " sha256=" + (Get-FileHash -LiteralPath $frfixAsset -Algorithm SHA256).Hash)
 $AgentJar = Join-Path $Dist 'galaxy-agent.jar'
 if (Test-Path -LiteralPath $AgentJar) { Remove-Item -LiteralPath $AgentJar -Force }
 New-Item -ItemType Directory -Force -Path $Fat | Out-Null
@@ -209,7 +216,10 @@ $launcherExe = Join-Path $Dist 'GalaxyKernelLauncher.exe'
 $launcherSilentExe = Join-Path $Dist 'GalaxyKernelLauncherSilent.exe'
 $launcherRefs = @(
     ('/r:' + (Join-Path 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319' 'System.Windows.Forms.dll')),
-    ('/r:' + (Join-Path 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319' 'System.Drawing.dll')))
+    ('/r:' + (Join-Path 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319' 'System.Drawing.dll')),
+    ('/r:' + (Join-Path 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319' 'System.IO.Compression.FileSystem.dll')),
+    ('/r:' + (Join-Path 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319' 'System.IO.Compression.dll')),
+    ('/r:' + (Join-Path 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319' 'System.Web.Extensions.dll')))
 & $csc /nologo /optimize+ /target:exe @launcherRefs /out:$launcherExe @launcherSources
 if ($LASTEXITCODE -ne 0) { throw 'launcher console compile failed' }
 & $csc /nologo /optimize+ /target:winexe @launcherRefs /out:$launcherSilentExe @launcherSources

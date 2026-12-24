@@ -23,8 +23,8 @@ function Find-ConverterJar {
 
 function Find-Java([string]$root) {
     $candidates = @()
+    if ($env:STARCORE_JAVA -and (Test-Path -LiteralPath $env:STARCORE_JAVA)) { $candidates += $env:STARCORE_JAVA }
     if ($root) {
-        $candidates += (Join-Path $root 'jdk-25\bin\java.exe')
         $candidates += (Join-Path $root 'jre\bin\java.exe')
         $candidates += (Join-Path $root 'starsector-core\jre\bin\java.exe')
         $candidates += (Get-ChildItem -LiteralPath $root -Directory -Filter 'jdk*' -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'bin\java.exe' })
@@ -35,7 +35,7 @@ function Find-Java([string]$root) {
     foreach ($candidate in $candidates) {
         if ($candidate -and (Test-Path -LiteralPath $candidate)) { return $candidate }
     }
-    throw 'Java 17+ not found; use -GameRoot with a bundled JDK/JRE or set JAVA_HOME'
+    throw 'Java 17+ not found; install any Java 17+ (JRE/JDK), set JAVA_HOME, or pass -GameRoot with a jre/ directory'
 }
 
 function Find-GameRoot {

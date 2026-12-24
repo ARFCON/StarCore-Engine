@@ -23,7 +23,7 @@ namespace GalaxyKernelCore.UI
             featBatch = AddFeatureCheck(toggleCard, "跨市场批次并行（batchCommodityParallel）", 102);
             featStar = AddFeatureCheck(toggleCard, "星系调度（starSystemSchedule）", 132);
             featEvent = AddFeatureCheck(toggleCard, "市场事件缓存（marketEventCache）", 162);
-            featSafeMode = AddFeatureCheck(toggleCard, "安全模式（关闭诊断探针/渲染合批/帧批次/激进并行/脚本并行/市场合批；启动时向临时 argfile 注入 -D…=false，不改原文件）", 192);
+            featSafeMode = AddFeatureCheck(toggleCard, "安全模式（关闭诊断探针/渲染合批/帧批次/激进并行/脚本并行/市场合批；启动时由星核启动器直接追加 -D…=false，不读取或改写旧启动参数文件）", 192);
             ButtonRowTo(toggleCard, 232, new string[] { "应用功能开关", "自动识别 CPU 并应用", "复制错误日志", "刷新状态" }, new int[] { 150, 210, 140, 110 }, new Action[] { ApplyFeatureToggles, ApplyCpuAutoTune, CopyErrorLogs, RefreshFeaturesPage });
             featureCpuLabel = new Label(); featureCpuLabel.Font = ConsoleTheme.MonoSmall; featureCpuLabel.ForeColor = ConsoleTheme.Text; featureCpuLabel.BackColor = Color.Transparent; featureCpuLabel.Location = new Point(20, 280); featureCpuLabel.Size = new Size(940, 22); featureCpuLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; toggleCard.Controls.Add(featureCpuLabel);
             AddHint(page, 24, 656, "说明", "状态来自配置、组件文件、Live JAR state 与 aggressive-errors.log 的静态检查；未启用/回退/异常会列在左侧星核链路。诊断类探针默认关闭（parallelMetrics/fleetCacheMetrics=false；hotspotProbe 仅安全模式强制关）；aggressiveScriptParallel/mergeMarketPhases/allowRetiredExperimental 默认关；帧级批次与渲染批处理由 JVM -D 开关控制。");
@@ -41,7 +41,8 @@ namespace GalaxyKernelCore.UI
             FlowLayoutPanel row = new FlowLayoutPanel(); row.Location = new Point(16, y); row.Size = new Size(940, 42); row.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; row.WrapContents = false; row.BackColor = Color.Transparent; host.Controls.Add(row);
             for (int i = 0; i < labels.Length; i++)
             {
-                ConsoleButton button = new ConsoleButton(); button.Text = labels[i]; button.Size = new Size(widths[i], 34); button.Margin = new Padding(0, 0, 8, 0); button.Click += delegate { handlers[i](); }; row.Controls.Add(button);
+                int index = i;
+                ConsoleButton button = new ConsoleButton(); button.Text = labels[index]; button.Size = new Size(widths[index], 34); button.Margin = new Padding(0, 0, 8, 0); button.Click += delegate { handlers[index](); }; row.Controls.Add(button);
             }
         }
 

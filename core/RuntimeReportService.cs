@@ -109,12 +109,14 @@ namespace GalaxyKernelCore
             AddState(report, "战役快路径补丁", turboFast, agentOk, false, "listener-range / campaign-market / campaign-memory-empty");
             bool launcherOk; string launcherDetail = CheckLauncher(paths, out launcherOk);
             AddState(report, "JVM 参数净化", true, launcherOk, false, launcherDetail);
+            CompatStatus compat = CompatHealth.Inspect(gameRoot);
+            AddState(report, "兼容修复", true, compat.Healthy, false, compat.Summary);
             BuildComponents(report, paths);
             BuildMemory(report, paths);
             BuildCpu(report, perf);
             BuildSystem(report);
             string marketState = perf.MarketCommodityParallel && perf.BatchCommodityParallel ? "正常" : (perf.MarketCommodityParallel || perf.BatchCommodityParallel ? "部分启用" : "未启用");
-            BuildTodos(report, paths, perf, frameBatch, genir, agent, liveState, launcherOk, marketState);
+            BuildTodos(report, paths, perf, frameBatch, genir, agent, liveState, launcherOk, marketState, compat);
             BuildLastCrash(report, paths, agentOk);
 
             foreach (FeatureStateItem item in report.Features)
@@ -162,39 +164,30 @@ namespace GalaxyKernelCore
         private static void BuildComponents(RuntimeReport report, PathOptions paths)
         {
             string root = paths.GameRoot;
-            bool frInstalled = File.Exists(Path.Combine(root, "starsector-core", "fr.version.txt"));
-            bool frAgent = HasLaunchFlag(paths, "fr.jar");
-            AddComponent(report, "FR", frInstalled ? (frAgent ? "已安装" : "未更新") : "未安装", frInstalled ? (frAgent ? "fr.jar 已启用" : "fr.jar 未加入 Miko 参数") : "Fast Rendering 未安装");
+            bool frMarker = File.Exists(Path.Combine(root, "starsector-core", "fr.version.txt"));
+            bool frJar = File.Exists(Path.Combine(root, "starsector-core", "fr.jar"));
+            bool frCache = File.Exists(Path.Combine(root, "starsector-core", "fr-resource-cache-agent.jar"));
+            bool frReady = frMarker && frJar;
+            string frState = frReady ? "已安装" : ((frMarker || frJar) ? "未更新" : "未安装");
+            string frDetail = frReady ? ("fr.jar 就绪" + (frCache ? "，资源缓存 Agent 就绪" : "（可选资源缓存 Agent 未安装）"))
+                : (frMarker ? "缺少 fr.jar" : (frJar ? "缺少 fr.version.txt" : "Fast Rendering 未安装"));
+            AddComponent(report, "FR", frState, frDetail);
             bool hyperInstalled = File.Exists(Path.Combine(root, "mods", "hypernova_infinite_engine", "mod_info.json"));
-            bool hyperAgent = File.Exists(Path.Combine(root, "mods", "hypernova_infinite_engine", "jars", "hypernova.agent.jar")) && HasLaunchFlag(paths, "hypernova.agent.jar");
-            AddComponent(report, "Hypernova", hyperInstalled ? (hyperAgent ? "已安装" : "未更新") : "未安装", hyperInstalled ? (hyperAgent ? "Mod + Agent 已启用" : "Agent 未加入 Miko 参数") : "Hypernova 未安装");
-            bool java = File.Exists(Path.Combine(root, "jdk-25", "bin", "java.exe"));
-            AddComponent(report, "JDK 25", java ? "已安装" : "未安装", java ? "Java 25 已安装；启动参数由星核自有 JDK25 模板生成" : "缺少 Java 25");
+            bool hyperAgent = File.Exists(Path.Combine(root, "mods", "hypernova_infinite_engine", "jars", "hypernova.agent.jar"));
+            AddComponent(report, "Hypernova", hyperInstalled && hyperAgent ? "已安装" : (hyperInstalled ? "未更新" : "未安装"), hyperInstalled && hyperAgent ? "Mod 与 Agent 就绪" : (hyperInstalled ? "缺少 hypernova.agent.jar" : "Hypernova 未安装"));
+            JavaRuntimeResolution java = JavaRuntime.Resolve(paths.GameRoot, paths.PackageRoot, null, true);
+            string javaDetail = java.Ok ? ("Java " + java.Major + "：" + java.Exe + "（" + java.Source + "）") : "未找到 Java 17+；可在设置中手动指定 javaPath，或安装任意 Java 17+";
+            AddComponent(report, "Java 运行时", java.Ok ? "已安装" : "未安装", javaDetail);
             bool vram = File.Exists(Path.Combine(root, "mods", "VramOptimizer", "bin", "DDSCreator.exe"));
             bool vramDir = Directory.Exists(Path.Combine(root, "mods", "VramOptimizer"));
             AddComponent(report, "VramOptimizer", vram ? "已安装" : (vramDir ? "未更新" : "未安装"), vram ? "DDSCreator 就绪" : "VramOptimizer 未安装");
             List<string> missing = new List<string>();
             foreach (FeatureStateItem item in report.Components) if (item.State != "已安装") missing.Add(item.Name + "(" + item.State + ")");
-            report.ComponentSummary = missing.Count == 0 ? "四项组件齐全且已启用" : "待烘焙: " + string.Join("、", missing.ToArray());
+            report.ComponentSummary = missing.Count == 0 ? "可选组件齐全且已启用" : "可选组件未安装（不强制，可在组件工坊按需从官方最新版下载）: " + string.Join("、", missing.ToArray());
         }
-
         private static void AddComponent(RuntimeReport report, string name, string state, string detail)
         {
             FeatureStateItem item = new FeatureStateItem(); item.Name = name; item.State = state; item.Detail = detail; item.Enabled = state == "已安装"; report.Components.Add(item);
-        }
-
-        private static bool HasLaunchFlag(PathOptions paths, string flag)
-        {
-            try
-            {
-                if (!Directory.Exists(paths.GameRoot)) return false;
-                foreach (string file in Directory.GetFiles(paths.GameRoot, "Miko_*.txt"))
-                {
-                    try { if (File.ReadAllText(file).IndexOf(flag, StringComparison.OrdinalIgnoreCase) >= 0) return true; } catch { }
-                }
-            }
-            catch { }
-            return false;
         }
 
         private static void BuildMemory(RuntimeReport report, PathOptions paths)
@@ -224,15 +217,21 @@ namespace GalaxyKernelCore
             report.SystemSummary = sys.Summary; report.SystemShort = sys.Short; report.SystemState = sys.State;
         }
 
-        private static void BuildTodos(RuntimeReport report, PathOptions paths, PerformanceValues perf, bool frameBatch, bool genir, bool agent, bool liveState, bool launcherOk, string marketState)
+        private static void BuildTodos(RuntimeReport report, PathOptions paths, PerformanceValues perf, bool frameBatch, bool genir, bool agent, bool liveState, bool launcherOk, string marketState, CompatStatus compat)
         {
+            if (compat != null && !compat.Healthy)
+            {
+                if (compat.NeedsFrfix && !compat.CoreHasFrfix) report.Todos.Add("修复 LunaLib 兼容：核心 JAR 缺少 frfix/CsvFix.class（运行一键安装 / 修复会自动注入）");
+                if (compat.FontStaleTotal > 0) report.Todos.Add("修复字体 DDS 缓存：发现 " + compat.FontStaleTotal + " 条过期字体缓存（运行一键安装 / 修复会自动清理）");
+            }
+            if (compat != null) foreach (string warning in compat.Warnings) if (!string.IsNullOrEmpty(warning)) report.Todos.Add("兼容检查提示：" + warning);
             if (report.SystemState == "注意") report.Todos.Add("系统兼容提示：" + report.SystemShort);
             if (!report.ModEnabled) report.Todos.Add("启用优化 Mod：" + ModName + " (" + ModId + ")");
             List<string> missing = new List<string>();
             foreach (FeatureStateItem item in report.Components) if (item.State != "已安装") missing.Add(item.Name + "（" + item.State + "）");
-            if (missing.Count > 0) report.Todos.Add("一键烘焙 / 安装组件：" + string.Join("、", missing.ToArray()));
+            if (missing.Count > 0) report.Todos.Add("可选组件（不强制安装；组件工坊手动选择后从官方最新版渠道下载）：" + string.Join("、", missing.ToArray()));
             if (!agent || !liveState) report.Todos.Add("修复 Live JAR / Agent（运行一键安装 / 更新）");
-            if (!launcherOk) report.Todos.Add("更新 Launcher / JVM 参数净化");
+            if (!launcherOk) report.Todos.Add("更新 Launcher / 检查 Java 运行时");
             if (!perf.AggressiveCampaignParallel) report.Todos.Add("开启激进并行（aggressiveCampaignParallel）");
             if (!frameBatch) report.Todos.Add("启用帧级批次（frameBatch）");
             if (!genir) report.Todos.Add("启用渲染批处理（genirBatch）");
@@ -281,14 +280,13 @@ namespace GalaxyKernelCore
 
         private static string CheckLauncher(PathOptions paths, out bool ok)
         {
-            string game = Path.Combine(paths.GameRoot, "GalaxyKernelLauncher.exe");
-            if (!File.Exists(game)) { ok = false; return "Launcher 未安装"; }
-            string package = Path.Combine(paths.PackageRoot, "GalaxyKernelLauncher.exe");
-            if (!File.Exists(package)) package = Path.Combine(paths.PackageRoot, "dist", "GalaxyKernelLauncher.exe");
-            if (!File.Exists(package)) { ok = true; return "Launcher 已安装（包内无对比文件）"; }
+            string installed = paths.InstalledLauncherPath();
+            if (string.IsNullOrEmpty(installed)) { ok = false; return "Launcher 未安装"; }
+            string package = paths.LauncherSourcePath();
+            if (string.IsNullOrEmpty(package)) { ok = true; return "Launcher 已安装（包内无对比文件）"; }
             try
             {
-                string a = FileTransaction.Sha256(game); string b = FileTransaction.Sha256(package);
+                string a = FileTransaction.Sha256(installed); string b = FileTransaction.Sha256(package);
                 if (!string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) { ok = false; return "Launcher 为旧版，请一键更新 / 修复"; }
                 ok = true; return "Launcher 已是最新";
             }

@@ -1,11 +1,25 @@
 # 更新日志 · 人话版
 
-> Stale: 2026-12-23 已复核 ｜ **0.70.0 两件套发布版**：本地发布目录与 GitHub Releases v0.70.0（tag v0.70.0）资产/SHA 以发布页与 `SHA256SUMS.txt` 为准；本地 live 保持 0.62.0 未部署；启动验证由用户最后自做（我方未实机启动）；0.62.0 历史见文末。
+> Stale: 2026-12-24 已复核 ｜ 当前版本 **0.70.1**：已发布 GitHub Release v0.70.1（tag v0.70.1）；本地验证、本地打包并已部署本机 live 与本地发布区；已用新启动器在 D 新装实机启动到 Starsector 主菜单并截图（中文正常），C 更新后也可正常进入游戏（用户确认）；完整游戏流程由用户自行验证；0.70.0 与 0.62.0 历史见下文。
 > 单一源入口：[INDEX.md](../INDEX.md)
 
 这里只说每个版本改了什么、对你有什么影响。0.50/0.60 旧细节归档在 [archive/CHANGELOG-2026-legacy.md](archive/CHANGELOG-2026-legacy.md)。
 
-## 0.70.0（两件套发布版；本地 live 保持 0.62.0 未部署；启动验证由用户最后自做，我方未实机启动）
+## 0.70.1（已发布 GitHub Release v0.70.1；本地验证、本地打包并已本地部署）
+
+- **装/修/更新时自动修两处兼容问题（2026-12-24 增量，版本仍 0.70.1）**：如果已装 LunaLib 需要 `frfix` 而核心 JAR 缺类，星核会先备份，再把项目自带的 `frfix/CsvFix.class` 注入 `starfarer_obf.jar`（不改原版 LunaLib）；如果 `mods/DDSCache` 的字体缓存与源 PNG 尺寸不符或缺失，会自动备份并清理过期字体条目（D 故障重放自动修 12 条 + 注入 frfix；C 首次启动 Hypernova 转 HD 字体后自动清 11 条）。启动前只读检查，发现问题写 `COMPAT_WARN` 提醒但仍允许启动、不改文件。- **Java 不用装星核的包了**：不再强制安装 Java 25，也不下载、不捆绑任何 Java；只要你电脑上已有任意 Java 17+（JRE/JDK、任意厂商）就行。启动器会按 `--java` → 设置里的 `javaPath` → 游戏目录 `jre\bin\java(w).exe` → `JAVA_HOME` → `PATH` 自动找；低于 17 会提示并阻止启动。
+- **启动参数由星核自己拼好直接传给 Java**：不再读或写 `Miko_Simple.txt`、`Miko_Lite.txt`、`vmparams`、`fr.vmparams` 和 argfile；内存从设置里写入 `galaxy-kernel.properties` 的 `memoryMinMb`/`memoryMaxMb`；安全模式也直接传参。`jcmd.exe` 只有 Java 同目录真有才启用。
+- **新安装启动失败修复**：全新 0.98a-RC8 的 `StarfarerLauncher` 里有 Java 17+ 校验器不接受的混淆方法名，原版启动会带 `-noverify` 和两条 `BytecodeVerification` 关闭参数；启动器界面还会因缺少 `-Djava.util.Arrays.useLegacyMergeSort=true` 在 `DisplayManager.detectResolutions` 报 `Comparison method violates its general contract!`。0.70.1 启动器初版漏了这 5 个参数，现已补齐。D 新装的旧 `vmparams` 残留也已备份并还原为原版单行内容（星核启动器本身不读它）。
+- **旧 `Miko_Rouge.bat` 会被备份后改写**：安装/修复时发现旧版调用（如 `jdk-25`、`Miko_Simple`），先备份成 `Miko_Rouge.bat.bak-galaxykernel-时间戳`，再改写为调用 `GalaxyKernelLauncher.exe`；其它旧启动文件不动、不删。
+- **组件包不要了**：发布包不再带 `bundled/` 组件包；FR / Hypernova / VramOptimizer 三个组件仍是可选项、默认不勾选、不强制安装。星核只保留官方最新版下载渠道与提示：组件工坊里「检查官方最新版」只提示；需要时手动勾选再点「下载并安装选中组件（官方最新版）」，由 GitHub 官方发布下载。一键安装/更新默认只装 Mod 和启动器。
+- **VIC 兼容修复**：检测到 `id=vic` 且缺 `alcoholism` 时，备份并删掉 `special_items.csv` 中的 `AlcoholItemPlugin` 行；重复运行不会重复改。
+- **两处崩溃/误判修复**：修复「功能与优化」页点击按钮时 `ButtonRowTo` 闭包索引越界崩溃；修复星核把自己程序（`GalaxyKernelCore.exe`、启动器等）或转换器当成游戏进程而阻止安装/更新的问题。
+- **已部署到本机**：live 与核心管理器包/本地发布区已升级 0.70.1；旧 `Miko_Rouge.bat` 已备份改写，旧 `Miko_Simple/Miko_Info/vmparams` 与已装组件保留；旧内存 10240/10240 迁到 `memoryMinMb`/`memoryMaxMb`；新版启动器只读参数检查通过（Java 17）。
+- **控制台状态兼容修复**：0.70.1 安装后 JAR 状态是 JSON，控制台以前只认旧 `profile=all`，会误报「旧组件/未完全覆盖」；现已同时识别两种状态并重新打包。
+- **一个已知升级注意**：从 0.62 旧 JAR 状态首次升级会先失败并自动回滚，再安装一次即可成功；后续版本会修正「先恢复原始 JAR 再重打补丁」的流程。
+- **验证结果**（2026-12-24 最终版）：构建通过（226 项单测全过、C# 0 错，`FRFIX_CLASS_OK bytes=4006`）；环境夹具 374/0；分片快速验证 PS5.1 374/0 + pwsh7 374/0 = 748/0（51.59s）；安装/启动器/卸载场景 15/15。D 实机到 Starsector 主菜单并截图（中文正常）；C 自动清理字体缓存后由用户确认可正常进入游戏。C/D 存档/战斗完整流程、真实安装器/卸载/自更新端到端、真实组件联网下载和 GUI 全页人工点击未验；后续已发布 GitHub Release v0.70.1。
+
+## 0.70.0（历史；0.70.1 已改为 Java 17+ 自备、组件包移除；本地 live 保持 0.62.0 未部署）
 
 - **换成 Java 25**：内置运行时改为 **Azul Zulu OpenJDK 25.0.5.1**，不再用 JDK28；启动参数改由星核自己的 JDK25 配置生成（内存、XML 深度等自动配好），ASM 升到 9.11.1。**Mikohime 已移除**，不再需要它生成或改写启动文件。**你原来的 GC/堆参数会保留**：真实 Zulu 25 接受 `-XX:+UseShenandoahGC -Xms… -Xmx…`（exit 0/25.0.5.1）；已退役的 `ShenandoahGCMode=iu` 等会被清理。**JDK25 适配测试 259 项全过（0 失败，12 组）**；仓库里提到 JDK28 的地方共 52 文件/170 行，均为迁移规则、历史注释、测试夹具或旧运行脚本，**生产版本判断为 0**（旧 `runtime/generated/*.bat` 与部分审计工具默认路径建议后续清理，不进公开包）。
 - **下载包改成两件套**：只需 `StarCore-Engine-v0.70.0-final.zip`（Fast Rendering **v1.0.10** + FR Resource Cache **v0.6.1**、Hypernova **1.9.11**、VramOptimizer **v1.0.51** 已内嵌在 `bundled/`，共 15 文件；**不再有 `bundled.7z`**）和 `mod.zip`；**JDK 25（Zulu 25.0.5.1）不随包携带，首次安装时自动在线下载并校验 SHA256**（env-manifest 2 个在线源；也可手动把 `jdk25.zip` 放到主程序包根 `bundled/` 离线安装）；打包清单仍记录 fr/frResourceCache/hypernova/vramoptimizer/jdk25 5 个条目（无 Mikohime），许可证/NOTICE 同步更新。**两件套 dry-run 99/99 PASS；夹具 Apply EXIT=0 actions=15（jdk-25 25.0.5.1、FR/Hypernova/VramOptimizer 落地、jdk-28+13 迁移）；两件套后全量快速验证 EXIT=0（PS5.1 359/0 + pwsh7 359/0 = 718/0，totalWall 107.88s，run 20261223-015120）；在线 JDK 仅 `file://` 夹具验证，真实整包 HTTPS 下载未跑；这些组件组合的运行时兼容还没实机验证**。

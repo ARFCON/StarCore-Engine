@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace GalaxyKernelCore.Baking
 {
     /// <summary>
-    /// Metadata catalog for the four audited components (FR, Hypernova, VramOptimizer, JDK 25).
+    /// Metadata catalog for the three audited components (FR, Hypernova, VramOptimizer).
     /// Read-only helpers: no network, no writes, no process launches. Download behavior is executed
     /// later through Infrastructure/TlsBootstrap; this class only projects the audited sources.
     /// </summary>
@@ -15,10 +15,7 @@ namespace GalaxyKernelCore.Baking
         public const string FrId = "fr";
         public const string HypernovaId = "hypernova";
         public const string VramOptimizerId = "vram";
-        public const string Jdk25Id = "jdk25";
-        public const string MikoAgentFile = "Miko_Simple.txt";
         public const string EnabledModsFile = "mods\\enabled_mods.json";
-        public const string JavaHomeRelativePath = "jdk-25";
 
         public static readonly string[] Mirrors = new string[]
         {
@@ -123,8 +120,7 @@ namespace GalaxyKernelCore.Baking
             {
                 CreateFrSpec(),
                 CreateHypernovaSpec(),
-                CreateVramSpec(),
-                CreateJdk25Spec()
+                CreateVramSpec()
             };
         }
 
@@ -144,7 +140,7 @@ namespace GalaxyKernelCore.Baking
             spec.AgentTokens = new string[] { "fr.jar" };
             spec.AgentLines = new string[] { "-javaagent:fr.jar", "-javaagent:fr-resource-cache-agent.jar" };
             spec.InstallDirectory = "starsector-core";
-            spec.EntryNote = "入口为星核 JDK25 启动参数（含 -javaagent:fr.jar）；安装器把 fr.jar 所在目录复制到 starsector-core。";
+            spec.EntryNote = "入口为星核启动器自建的 -javaagent:fr.jar / fr-resource-cache-agent.jar；安装器把 fr.jar 所在目录复制到 starsector-core。";
             spec.IsBuiltIn = false;
             spec.SupportsAutomatedBake = true;
             return spec;
@@ -166,7 +162,7 @@ namespace GalaxyKernelCore.Baking
             spec.AgentLines = new string[] { "-javaagent:../mods/hypernova_infinite_engine/jars/hypernova.agent.jar" };
             spec.EnabledModId = "hypernova_infinite_engine";
             spec.InstallDirectory = "mods\\hypernova_infinite_engine";
-            spec.EntryNote = "入口为星核 JDK25 启动参数（含 hypernova.agent.jar）与 enabled_mods.json 的 mod id；版本来自 mod_info.json。";
+            spec.EntryNote = "入口为星核启动器自建的 -javaagent:hypernova.agent.jar 与 enabled_mods.json 的 mod id；版本来自 mod_info.json。";
             spec.IsBuiltIn = false;
             spec.SupportsAutomatedBake = true;
             return spec;
@@ -192,28 +188,6 @@ namespace GalaxyKernelCore.Baking
             spec.EntryNote = VramOptimizerBridge.DescribeAuditConclusion();
             spec.IsBuiltIn = false;
             spec.SupportsAutomatedBake = false;
-            return spec;
-        }
-
-        private static ComponentSpec CreateJdk25Spec()
-        {
-            ComponentSpec spec = new ComponentSpec();
-            spec.Id = Jdk25Id;
-            spec.DisplayName = "JDK 25（Azul Zulu）";
-            spec.Description = "Azul Zulu JDK 25（25.0.5.1 CA；备选 Adoptium Temurin 25 GA）Windows x64 压缩包；解压到游戏根 jdk-25。";
-            spec.Kind = ComponentKind.Runtime;
-            spec.DirectDownloadUrls = new string[]
-            {
-                "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jdk25.0.5.1-win_x64.zip",
-                "https://api.adoptium.net/v3/binary/latest/25/ga/windows/x64/jdk/hotspot/normal/eclipse"
-            };
-            spec.VersionSource = VersionSourceKind.ExecutablePresence;
-            spec.EntryPaths = new string[] { "jdk-25\\bin\\java.exe" };
-            spec.AgentTokens = new string[0];
-            spec.InstallDirectory = JavaHomeRelativePath;
-            spec.EntryNote = "当前版本检测仅判断 jdk-25\\bin\\java.exe 是否存在，未解析 java -version；下载顺序 Azul Zulu 25 CA 后 Adoptium 25 GA。";
-            spec.IsBuiltIn = false;
-            spec.SupportsAutomatedBake = true;
             return spec;
         }
 
@@ -271,12 +245,18 @@ namespace GalaxyKernelCore.Baking
         private static bool AreAgentsConfigured(string[] agentTokens, string gameRoot)
         {
             if (agentTokens == null || agentTokens.Length == 0) return true;
-            string path = Path.Combine(gameRoot, MikoAgentFile);
-            if (!File.Exists(path)) return false;
-            string text = File.ReadAllText(path);
-            for (int i = 0; i < agentTokens.Length; i++)
+            foreach (string token in agentTokens)
             {
-                if (text.IndexOf(agentTokens[i], StringComparison.OrdinalIgnoreCase) < 0) return false;
+                if (string.IsNullOrEmpty(token)) continue;
+                string[] candidates = new string[]
+                {
+                    Path.Combine(gameRoot, "starsector-core", token),
+                    Path.Combine(gameRoot, "mods", "hypernova_infinite_engine", "jars", token),
+                    Path.Combine(gameRoot, "mods", "galaxy-kernel", "agent", token)
+                };
+                bool found = false;
+                foreach (string candidate in candidates) { if (File.Exists(candidate)) { found = true; break; } }
+                if (!found) return false;
             }
             return true;
         }

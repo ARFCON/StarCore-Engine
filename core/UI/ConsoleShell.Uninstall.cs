@@ -12,55 +12,51 @@ namespace GalaxyKernelCore.UI
         private void ShowUninstallDialog()
         {
             if (GameRunning()) { log.Error("请先退出游戏，再执行卸载/清理"); ConsoleDialog.Show(this, "一键卸载 / 选择性清理", "请先退出游戏和官方启动器，再执行卸载 / 清理。", DialogTone.Warning); return; }
-            bool removeEngine = true, restoreJar = true, removeGeneratedMiko = true;
-            bool removeFr = false, removeHypernova = false, removeJdk = false, removeVram = false;
-            using (ConsoleDialogForm dialog = new ConsoleDialogForm("一键卸载 / 选择性清理", 680, 460, DialogTone.Warning))
+            bool removeEngine = true, restoreJar = true;
+            bool removeFr = false, removeHypernova = false, removeVram = false;
+            using (ConsoleDialogForm dialog = new ConsoleDialogForm("一键卸载 / 选择性清理", 680, 420, DialogTone.Warning))
             {
-                dialog.AddMessage("只删除勾选的组件；启动文件/配置会先备份，不删除 saves 和 starcore-data 备份。\nJDK 25 勾选只删除游戏根 jdk-25；用户自行安装的 mikohime 目录不会删除。", 2, 0, 628, 44);
-                CheckBox engine = dialog.AddCheck("星核引擎本体（agent 行、启用项、Mod、启动器、控制台）", 2, 52, 620, removeEngine);
+                dialog.AddMessage("只删除勾选的组件；配置会先备份，不删除 saves 和 starcore-data 备份。\n星核不再管理或删除 Java 运行时；旧的 jdk-25、jdk-28+13、mikohime 目录如需清理请手动删除。", 2, 0, 628, 44);
+                CheckBox engine = dialog.AddCheck("星核引擎本体（启用项、Mod、启动器、控制台；不改任何旧启动参数文件）", 2, 52, 620, removeEngine);
                 CheckBox jar = dialog.AddCheck("同时恢复游戏 JAR 原始备份（converter restore）", 2, 82, 620, restoreJar);
-                CheckBox mikoFiles = dialog.AddCheck("删除星核生成的 Miko_Simple.txt / Miko_Rouge.bat", 2, 112, 620, removeGeneratedMiko);
-                CheckBox fr = dialog.AddCheck("卸载 FR / Fast Rendering", 2, 142, 620, removeFr);
-                CheckBox hypernova = dialog.AddCheck("卸载 Hypernova Infinite Engine", 2, 172, 620, removeHypernova);
-                CheckBox jdk = dialog.AddCheck("卸载 JDK 25（保留用户自行安装的 mikohime 目录）", 2, 202, 620, removeJdk);
-                CheckBox vram = dialog.AddCheck("卸载 VramOptimizer", 2, 232, 620, removeVram);
-                Label status = new Label(); status.Font = ConsoleTheme.MonoSmall; status.ForeColor = ConsoleTheme.Warning; status.BackColor = Color.Transparent; status.Location = new Point(2, 268); status.Size = new Size(620, 22); dialog.Body.Controls.Add(status);
+                CheckBox fr = dialog.AddCheck("卸载 FR / Fast Rendering", 2, 112, 620, removeFr);
+                CheckBox hypernova = dialog.AddCheck("卸载 Hypernova Infinite Engine", 2, 142, 620, removeHypernova);
+                CheckBox vram = dialog.AddCheck("卸载 VramOptimizer", 2, 172, 620, removeVram);
+                Label status = new Label(); status.Font = ConsoleTheme.MonoSmall; status.ForeColor = ConsoleTheme.Warning; status.BackColor = Color.Transparent; status.Location = new Point(2, 210); status.Size = new Size(620, 22); dialog.Body.Controls.Add(status);
                 ConsoleButton ok = dialog.AddFooterButton("开始卸载", true, DialogResult.None, 112);
                 ConsoleButton cancel = dialog.AddFooterButton("取消", false, DialogResult.Cancel, 92);
                 dialog.AcceptButton = ok; dialog.CancelButton = cancel;
                 ok.Click += delegate
                 {
-                    removeEngine = engine.Checked; restoreJar = jar.Checked; removeGeneratedMiko = mikoFiles.Checked;
-                    removeFr = fr.Checked; removeHypernova = hypernova.Checked; removeJdk = jdk.Checked; removeVram = vram.Checked;
-                    if (!removeEngine && !restoreJar && !removeGeneratedMiko && !removeFr && !removeHypernova && !removeJdk && !removeVram) { status.Text = "请至少勾选一项再开始卸载"; return; }
+                    removeEngine = engine.Checked; restoreJar = jar.Checked;
+                    removeFr = fr.Checked; removeHypernova = hypernova.Checked; removeVram = vram.Checked;
+                    if (!removeEngine && !restoreJar && !removeFr && !removeHypernova && !removeVram) { status.Text = "请至少勾选一项再开始卸载"; return; }
                     dialog.DialogResult = DialogResult.OK; dialog.Close();
                 };
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
             }
             RunBackground("卸载 / 清理", delegate
             {
-                RunUninstaller(removeEngine, restoreJar, removeGeneratedMiko, removeFr, removeHypernova, removeJdk, removeVram);
+                RunUninstaller(removeEngine, restoreJar, removeFr, removeHypernova, removeVram);
                 RefreshStatus();
                 RefreshComponents();
             });
         }
 
-        private void RunUninstaller(bool removeEngine, bool restoreJar, bool removeGeneratedMiko, bool removeFr, bool removeHypernova, bool removeJdk, bool removeVram)
+        private void RunUninstaller(bool removeEngine, bool restoreJar, bool removeFr, bool removeHypernova, bool removeVram)
         {
-            using (OperationLock.Acquire(paths.GameRoot)) { RunUninstallerCore(removeEngine, restoreJar, removeGeneratedMiko, removeFr, removeHypernova, removeJdk, removeVram); }
+            using (OperationLock.Acquire(paths.GameRoot)) { RunUninstallerCore(removeEngine, restoreJar, removeFr, removeHypernova, removeVram); }
         }
 
-        private void RunUninstallerCore(bool removeEngine, bool restoreJar, bool removeGeneratedMiko, bool removeFr, bool removeHypernova, bool removeJdk, bool removeVram)
+        private void RunUninstallerCore(bool removeEngine, bool restoreJar, bool removeFr, bool removeHypernova, bool removeVram)
         {
             string script = Path.Combine(paths.PackageRoot, "scripts", "Uninstall-GalaxyKernel.ps1");
             if (!File.Exists(script)) throw new FileNotFoundException("卸载脚本缺失", script);
             string arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" -GameRoot \"" + paths.GameRoot + "\"";
             if (removeEngine) arguments += " -RemoveEngine";
             if (restoreJar) arguments += " -RestoreJar";
-            if (removeGeneratedMiko) arguments += " -RemoveGeneratedMiko";
             if (removeFr) arguments += " -RemoveFr";
             if (removeHypernova) arguments += " -RemoveHypernova";
-            if (removeJdk) arguments += " -RemoveJdk25";
             if (removeVram) arguments += " -RemoveVram";
             ProcessStartInfo info = new ProcessStartInfo(PowerShellLocator.Resolve(), arguments);
             info.WorkingDirectory = paths.PackageRoot; info.UseShellExecute = false; info.RedirectStandardOutput = true; info.RedirectStandardError = true; info.CreateNoWindow = true;

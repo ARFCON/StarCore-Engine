@@ -15,6 +15,7 @@ import perf.galaxy.parallel.PerfRuntimeNestedTest;
 import perf.galaxy.batch.BatchReuseTest;
 import perf.galaxy.batch.BatchMetricsRegressionTest;
 import perf.galaxy.config.GalaxySettingsTest;
+import perf.galaxy.config.FrfixCsvTest;
 import perf.galaxy.test.FpsDisplayPatcherTest;
 import perf.galaxy.schedule.StarSystemScheduleTest;
 import perf.galaxy.compat.CompatCoreTest;
@@ -61,6 +62,7 @@ public final class TestMain {
         GalaxyParallelTest.register(runner);
         CommodityBatchTest.register(runner);
         GalaxySettingsTest.register(runner);
+        FrfixCsvTest.register(runner);
         FpsDisplayPatcherTest.register(runner);
         MarketCommodityPatcherTest.register(runner);
         StarSystemSchedulePatcherTest.register(runner);

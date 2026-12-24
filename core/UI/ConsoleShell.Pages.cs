@@ -18,17 +18,16 @@ namespace GalaxyKernelCore.UI
 
         private Panel BuildDashboard()
         {
-            Panel page = NewPage("总览 // DASHBOARD", "选游戏目录 → 一键安装/更新 → 启动；组件装用一键烘焙；左侧「星核链路」可拖拽查看全部功能状态与错误日志。");
+            Panel page = NewPage("总览 // DASHBOARD", "选游戏目录 → 一键安装/更新 → 启动；左侧「星核链路」可拖拽查看全部功能状态与错误日志；可选组件在「组件工坊」按需从官方渠道获取，不强制安装。");
             GlassPanel hero = new GlassPanel(); hero.Location = new Point(24, 104); hero.Size = new Size(980, 198); hero.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; hero.CornerRadius = 12; hero.TitleText = "ENGINE STATUS // 实时状态"; page.Controls.Add(hero);
             statusLine.Font = ConsoleTheme.MonoSmall; statusLine.ForeColor = ConsoleTheme.Text; statusLine.BackColor = Color.Transparent; statusLine.Location = new Point(20, 40); statusLine.Size = new Size(940, 152); statusLine.AutoSize = false; statusLine.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; hero.Controls.Add(statusLine);
             cpuLine.Font = ConsoleTheme.MonoSmall; cpuLine.ForeColor = ConsoleTheme.Muted; cpuLine.BackColor = Color.Transparent; cpuLine.Location = new Point(28, 264); cpuLine.Size = new Size(940, 20); cpuLine.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; page.Controls.Add(cpuLine);
             FlowLayoutPanel quickPrimary = new FlowLayoutPanel(); quickPrimary.Location = new Point(24, 330); quickPrimary.Size = new Size(980, 42); quickPrimary.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; quickPrimary.WrapContents = false; quickPrimary.BackColor = Color.Transparent; page.Controls.Add(quickPrimary);
             installUpdateButton = AddAction(page, "一键安装 / 更新", 0, 0, InstallOrUpdateAction); installUpdateButton.Primary = true; installUpdateButton.Size = new Size(160, 36); MoveToFlow(page, quickPrimary, installUpdateButton);
-            ConsoleButton bake = AddAction(page, "一键烘焙", 0, 0, ShowBakeDialog); bake.Size = new Size(112, 36); MoveToFlow(page, quickPrimary, bake);
+            ConsoleButton bake = AddAction(page, "可选组件", 0, 0, ShowBakeDialog); bake.Size = new Size(112, 36); MoveToFlow(page, quickPrimary, bake);
             ConsoleButton launch = AddAction(page, "启动游戏", 0, 0, LaunchAction); launch.Size = new Size(112, 36); MoveToFlow(page, quickPrimary, launch);
             ConsoleButton admin = AddAction(page, "管理员启动", 0, 0, ElevatedLaunchAction); admin.Size = new Size(122, 36); MoveToFlow(page, quickPrimary, admin);
             ConsoleButton moreToggle = AddAction(page, "更多操作 ▾", 0, 0, delegate { }); moreToggle.Size = new Size(112, 36); MoveToFlow(page, quickPrimary, moreToggle);
-            bundleInstallButton = AddAction(page, "安装组件包", 0, 0, ShowBakeDialog); bundleInstallButton.Size = new Size(112, 36); bundleInstallButton.Visible = false; MoveToFlow(page, quickPrimary, bundleInstallButton);
             FlowLayoutPanel quickSecondary = new FlowLayoutPanel(); quickSecondary.Location = new Point(24, 376); quickSecondary.Size = new Size(980, 42); quickSecondary.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; quickSecondary.WrapContents = false; quickSecondary.BackColor = Color.Transparent; page.Controls.Add(quickSecondary);
             ConsoleButton autoDetect = AddAction(page, "自动识别目录", 0, 0, AutoDetectGameRoot); autoDetect.Size = new Size(130, 36); MoveToFlow(page, quickSecondary, autoDetect);
             ConsoleButton choose = AddAction(page, "选择游戏目录", 0, 0, ChooseGameRoot); choose.Size = new Size(130, 36); MoveToFlow(page, quickSecondary, choose);
@@ -44,7 +43,7 @@ namespace GalaxyKernelCore.UI
             aggressiveBox.CheckedChanged += delegate { ToggleAggressiveCampaign(); };
             TableLayoutPanel cards = new TableLayoutPanel(); cards.Location = new Point(24, 494); cards.Size = new Size(980, 152); cards.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; cards.ColumnCount = 2; cards.RowCount = 1; cards.BackColor = Color.Transparent;
             cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F)); cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
-            GlassPanel tipCard = BuildHintCard("✦ 小白提示", "先选远行星号根目录（含 starsector-core）→ 一键安装/更新 → 一键烘焙 → 启动游戏。已安装且最新时不会重复安装。");
+            GlassPanel tipCard = BuildHintCard("✦ 小白提示", "先选远行星号根目录（含 starsector-core）→ 一键安装/更新 → 启动游戏。已安装且最新时不会重复安装；FR / Hypernova / VramOptimizer 均为可选组件，默认不安装、不强制，可按需在「组件工坊」从官方最新版渠道获取。");
             GlassPanel perfCard = BuildHintCard("默认性能", "profile=all / marketDivisor=4 / minParallelItems=256；parallelThreads=auto，按 CPU 自动识别核心上限（最多 64）。");
             cards.Controls.Add(tipCard, 0, 0); cards.Controls.Add(perfCard, 1, 0); page.Controls.Add(cards);
             moreToggle.Click += delegate
@@ -107,7 +106,7 @@ namespace GalaxyKernelCore.UI
         {
             Panel page = NewPage("安装与修复 // INSTALL", "安装器会先恢复再 patch 游戏 JAR、完整替换 Mod 目录；已有旧版本也能覆盖更新。");
             GlassPanel checklist = new GlassPanel(); checklist.TitleText = "CHECKLIST // 安装前提"; checklist.Location = new Point(24, 104); checklist.Size = new Size(980, 134); checklist.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; checklist.CornerRadius = 14; page.Controls.Add(checklist);
-            Label checkText = new Label(); checkText.Text = "1. 游戏目录正确（包含 starsector-core）   2. 关闭游戏和官方启动器   3. Java 25 存在（缺失时自动下载）   4. 网络可访问 GitHub/Adoptium。"; checkText.Font = ConsoleTheme.MonoSmall; checkText.ForeColor = ConsoleTheme.Muted; checkText.BackColor = Color.Transparent; checkText.Location = new Point(18, 44); checkText.AutoSize = true; checkText.MaximumSize = new Size(920, 0); checklist.Controls.Add(checkText);
+            Label checkText = new Label(); checkText.Text = "1. 游戏目录正确（包含 starsector-core）   2. 关闭游戏和官方启动器   3. 任意 Java 17+ 可用（星核不下载、不安装）   4. 网络可访问 GitHub（可选组件仅在手动勾选时从官方最新版渠道下载，不强制安装）。"; checkText.Font = ConsoleTheme.MonoSmall; checkText.ForeColor = ConsoleTheme.Muted; checkText.BackColor = Color.Transparent; checkText.Location = new Point(18, 44); checkText.AutoSize = true; checkText.MaximumSize = new Size(920, 0); checklist.Controls.Add(checkText);
             FlowLayoutPanel actions = new FlowLayoutPanel(); actions.Location = new Point(24, 252); actions.Size = new Size(980, 46); actions.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; actions.WrapContents = false; actions.BackColor = Color.Transparent; page.Controls.Add(actions);
             ConsoleButton install = AddAction(page, "开始安装 / 修复", 0, 0, InstallAction); install.Primary = true; install.Size = new Size(190, 36); MoveToFlow(page, actions, install);
             ConsoleButton check = AddAction(page, "环境检查（只读）", 0, 0, CheckEnvironment); check.Size = new Size(190, 36); MoveToFlow(page, actions, check);
@@ -128,7 +127,7 @@ namespace GalaxyKernelCore.UI
 
         private Panel BuildBake()
         {
-            Panel page = NewPage("组件工坊 // COMPONENTS", "统一安装/校验 FR、Hypernova、JDK 25、VramOptimizer；DDS 转换由外部 DDSCreator.exe 执行，不自动启动游戏。");
+            Panel page = NewPage("组件工坊 // COMPONENTS", "FR、Hypernova、VramOptimizer 均为可选组件，默认不安装、不强制；只在你手动勾选后从官方最新版渠道下载。DDS 转换由外部 DDSCreator.exe 执行，不自动启动游戏。");
             BuildBakeControls(page);
             return page;
         }

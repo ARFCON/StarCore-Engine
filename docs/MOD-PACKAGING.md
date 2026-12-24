@@ -1,38 +1,29 @@
-# Galaxy Kernel Mod、安装/卸载与第三方优化整合（0.70.0 两件套发布版；0.60 历史基线见文末）
+# Mod、安装与组件整合（0.70.1）
 
-> Stale: 2026-12-23 已复核 ｜ 状态：0.70.0 两件套发布版（0.63 开发线特性归入 0.70.0；本地发布目录与 GitHub Releases v0.70.0（tag v0.70.0）资产/SHA 以发布页与 `SHA256SUMS.txt` 为准；本地 live 保持 0.62.0 未部署；启动验证由用户最后自做，我方未实机启动）｜ 相关：[MOD-COMPAT-API.md](MOD-COMPAT-API.md)、[MOD-MANAGER.md](MOD-MANAGER.md)、[BAKING.md](BAKING.md)、[COMPLIANCE.md](COMPLIANCE.md)、[UNFINISHED-0.70.md](UNFINISHED-0.70.md)
-> 单一源入口：[INDEX.md](../INDEX.md)
+> Stale: 2026-12-23 已复核 ｜ 单一源入口：[INDEX.md](../INDEX.md) ｜ 相关：[BAKING.md](BAKING.md)、[GAME-CONFIG.md](GAME-CONFIG.md)、[COMPLIANCE.md](COMPLIANCE.md)
 
-## 1. Mod 结构与内容（0.70.0 当前）
+## 1. Mod 包结构
 
-- `mod/galaxy-kernel/`：`mod_info.json`（id `galaxy_kernel`，version **0.70.0**，gameVersion `0.98a-RC8`，modPlugin `perf.galaxy.mod.GalaxyKernelModPlugin`）；`jars/galaxy-kernel-mod.jar`；`agent/galaxy-kernel-agent.jar`；`api/galaxy-api-1.0.0.jar`；`config/galaxy-kernel.properties`、`config/combat_turbo.properties`（模板 72 键，两份一致）；`LICENSE-COMBAT-TURBO-MIT.txt`、`THIRD-PARTY-ASM.txt`；`README-UPSTREAM.md`、`CHANGELOG-UPSTREAM.md`。
-- 游戏本体补丁：`galaxy-converter` 把 JAR 索引/市场加速等补丁写入 `starfarer_obf.jar`（仅处理游戏本体 JAR，不改第三方 Mod 类或 JAR）；agent 负责运行时类转换与 Combat Turbo 0.9.5 补丁（近全量源码并入：上游 92/93 源 + 1 adapter = 93/93 覆盖；CFR/Vine 回退 0；仅 shaded ASM 9.9.1 二进制；见 [COMPLIANCE.md](COMPLIANCE.md)）。
-- 统一 agent 入口 `perf.galaxy.agent.GalaxyCombinedAgent`：`CombatTurboPremain.premain`（own-bundle 守卫，仅跳过自身 StarCore token；保留外部 CT/SSOptimizer/重复加载 latch 拒绝）→ `GalaxyAgent.premain` → `GalaxyBvhGuard`；入口/关键状态写 `galaxy-agent.log`，CT 补丁日志写 `config/log.path`（默认 `logs/combat-turbo.log`）。
-- 运行时配置由 `config/galaxy-kernel.properties`（及系统属性覆盖）提供；**安装/升级必须保留用户已有配置值与未知键、补缺合并，不得覆盖**（W6 离线夹具 359/359（PS5.1+pwsh7 各 359/0，合计 718/0；墙钟 95.21s；B2–B7 已完成）已验证；真实安装器/实机未跑）；默认模板 68→72 键（+4 FighterAI 键默认 true；CT campaign 3 键关闭 market/memory/entity 均 false；5 个退役键仅注释说明）；`safeMode=false`/`--safe-mode` 13 项见 [FLAGS.md](FLAGS.md)。
+- `mod/galaxy-kernel/`：`mod_info.json`、`engine-version.txt`（0.70.1）、`agent/galaxy-kernel-agent.jar`、`jars/galaxy-kernel-mod.jar`、`config/galaxy-kernel.properties`、`config/combat_turbo.properties`、README/许可/THIRD-PARTY-ASM。
+- 发布 `mod.zip` 根前缀 `galaxy-kernel/`；由 `New-ReleasePackage.ps1` 打包并校验条目。
+- Mod 启用 ID 为 `galaxy_kernel`；安装/修复时确保在 `mods/enabled_mods.json` 中启用；重复安装 `ENV_NOOP`。
 
-## 2. 安装/更新（0.70.0 当前；脚本/离线夹具已验证，真实安装器端到端未实机验证）
+## 2. 一键安装 / 更新（0.70.1 默认只装 Mod 与启动器）
 
-- 发布包结构（0.70.0 两件套改版）：**`StarCore-Engine-v0.70.0-final.zip`**（主程序 + 内嵌 `bundled/` 15 文件：`fr.zip`、`hypernova.zip`、`vramoptimizer.zip`、`manifest.json`（5 条目）、`NOTICE.txt`、`LICENSES/` 10 文件；**不含 `jdk25.zip`**；主程序含 `GalaxyKernelCore.exe`、脚本、`dist/` 程序/`galaxy-converter.jar`/`galaxy-agent.jar`/`galaxy-api-1.0.0.jar`、`config/`、`docs/` 公开文档子集、`INDEX.md`、`README.md`）+ **`StarCore-Engine-v0.70.0-mod.zip`**（顶层 `galaxy-kernel/`，14 条目）；**不再生成 `bundled.7z`**。**正式包尺寸/哈希不写死，以 `SHA256SUMS.txt`/发布记录为准**；`New-ReleasePackage.ps1` dry-run **99/99 PASS**（dry-run final.zip 98 条目/66,464,189 B 仅参考，非最终包尺寸/哈希；本地发布目录与 GitHub Releases v0.70.0（tag v0.70.0）资产/SHA 以发布页与 `SHA256SUMS.txt` 为准；本地 live 保持 0.62.0 未部署）。
-- 安装/更新流程（脚本/核心）：复制 Mod → 安装/更新启动器与核心 → 写入/更新 agent 配置（JDK25 自有启动参数；不依赖 Mikohime；统一顺序 galaxy→hypernova→fr-resource-cache→fr）→ 启用 `galaxy_kernel` → `restore→patch` 游戏 JAR（先备份 `.bak` + `.state`）→ 校验；失败自动回滚。W6 离线夹具 **359/359**（PS5.1+pwsh7 各 359/0，合计 718/0；墙钟 95.21s）PASS（Install/Upgrade/卸载/幂等/回滚/首启；用户配置/游戏参数逐键逐字节保留；9 个用户/存档文件哈希不变；7 个旧托管键迁移清理并留 `.bak-galaxykernel-*`；6 模块 Plan 408/Apply 464/Verify 89/Transforms 405/Compat 141/Common 358 行；26 条迁移/清理规则（20 执行型+4 映射+2 只报告）；`-Strict`/`--strict`、`-Consent/-Confirm`、退出码 0/2/3/10/11/12/20/21/22、stale txn 崩溃恢复、`-AfterSelfUpdate` 自更新联动/回滚/旧 `jdk28.zip` 清理、在线 JDK `file://` 夹具、FirstRun 同步闭环含 patch-jar、DryRun 动作 before/after/diff/不变量、启动链只读告警+vmparams 去重）；两件套后全量快速验证 EXIT=0（PS5.1 359/0 + pwsh7 359/0 = 718/0，totalWall 107.88s，run 20261223-015120）；**真实安装器/升级端到端/真实 http(s) 在线 JDK/真实 TTY 与 GUI/实机未跑**（启动验证由用户最后自做，我方未实机启动）；残余未证见 [UNFINISHED-0.70.md](UNFINISHED-0.70.md) §5。
-- 首次安装/在线 JDK25（0.70.0 两件套）：缺少 Java 25 时按 `config/env-manifest.json` 的 `runtime.online`（2 个在线源：Azul CDN 直链、Adoptium API→GitHub；`upstreamSha256` `01C1C4CF…20845E`）自动下载并校验 SHA256，安装到 `jdk-25/`；也可手动把原始 `jdk25.zip` 放到主程序包根 `bundled/` 供离线安装；旧 `jdk-28+13` 目录迁移到 compat 备份。**离线夹具已验证**：Plan `ensure-jdk=online(2 URL)` + 3 个内嵌组件；Apply（`file://` 原始 zulu zip，SHA `01C1C4CF…20845E`、`-SkipJarPatch`）EXIT=0、actions=15，`jdk-25/java.exe` 25.0.5.1、`fr.jar`/`fr.exe`/`FR_SS.ico`/`fr.noterminal.bat`、Hypernova/VramOptimizer markers 落地、`jdk-28+13` 已迁移；修复 Verify FR 附加文件白名单与 BundledArchiveService 内嵌组件短路。**真实整包 HTTPS 在线下载未跑**（仅 Azul HEAD 200/230,212,748B、Adoptium 302→GitHub 与 `file://` 夹具）；真实安装器/GUI 端到端仍未跑。
-- 旧版（0.62）安装基线：`Restore-GalaxyKernel.ps1` 先 restore 再 patch；0.70.0 换 JDK25 后由星核自有 JDK 探测/参数/内存逻辑接管（JDK28 与 Mikohime 不再随包）。
+- Core「一键安装 / 更新」调用环境统一入口 `Configure-GalaxyEnv.ps1`（安装包装器转发）。
+- 安装/修复内容：同步 `mods/galaxy-kernel`、更新 `mods/enabled_mods.json`（自动处理重叠 Mod，可用 `-NoAutoDisable` 关闭）、按迁移规则清理旧属性键/重复键/临时文件、按需处理旧 `Miko_Rouge.bat`（备份后改写为调用 `GalaxyKernelLauncher.exe`）。
+- **不安装任何 Java**、不下载 JDK、不生成 `Miko_Simple.txt` / `Miko_Lite.txt` / `vmparams` / `fr.vmparams`、不编辑旧启动文件中的 agent 行。
+- **不安装组件包**：FR / Hypernova / VramOptimizer 默认不勾选、不强制；环境脚本无 `-InstallComponents`，env manifest 无 `components`。需要时在 Core「组件工坊」手动勾选，由 Core 通过官方最新版渠道下载安装。
 
-## 3. 选择式卸载 / 清理（0.70.0 当前）
+## 3. 启动器与 Java
 
-- 卸载/清理脚本（`scripts/Uninstall-GalaxyKernel.ps1`）与 `core/UI/ConsoleShell.Uninstall.cs` 支持整体卸载（引擎 + 恢复 JAR）、按组件卸载（只移除对应 agent 行与 `enabled_mods.json` 条目，不误删 `galaxy_kernel` 自身 agent/启用项）、`-DryRun` 演练；**默认保留用户配置**（3 个 mod 目录仅剩 `config` + `fr-resource-cache` 保留），`-PurgeUserConfig` 显式清除（4 目录清除，saves/settings/DDSCache 仍逐字节不变）；二次卸载 `ENV_NOOP`。0.70.0 不再生成 Mikohime/JDK28 组件；W6 离线夹具已验证，真实安装器/实机未跑。
-- 卸载不删除用户 saves、`starcore-data`（备份目录除外）、第三方 Mod 与日志（除非明确选项）；操作前应备份；W6 C3 清理/迁移规则 **26 条**已落成配置（`config/migrations.json`：20 执行型 + 4 等价映射 + 2 只报告；旧 `jdk-28+13`/`jdk28.zip`、Mikohime 标记、旧 `.new`、临时探针、重复属性键、无效 agent 路径、备份保留、旧 bundled 7z、孤儿 DDSCache、旧日志、旧缓存代等；未知用户文件/键/agent 保留，移动入 compat 备份）；离线夹具回滚通过，**独立副本实机回滚演练未跑**；残余见 [UNFINISHED-0.70.md](UNFINISHED-0.70.md) §5。
+- 启动参数由 `GalaxyKernelLauncher` 自建并直传：classpath、主类、`--add-opens`（14 条）、agents（galaxy-kernel → hypernova → fr-resource-cache → fr，仅存在时加入）、`--enable-native-access`、`-Djdk.xml.maxElementDepth=300`、内存参数（`memoryMinMb`/`memoryMaxMb`）、safe-mode。
+- Java 解析顺序：`--java` → 星核配置 `javaPath` → 游戏根 `jre\bin\java(w).exe` → `JAVA_HOME` → `PATH`；最低 Java 17，低版本阻止启动并提示；不下载/不安装。
+- `jcmd.exe` 线程绑定仅在 Java 同目录存在时启用，否则日志记录跳过。
 
-## 4. 两件套内嵌组件与在线 JDK（0.70.0 当前）与许可
+## 4. 迁移规则（18 条）
 
-- 公开 `final.zip` 内嵌 `bundled/`（15 文件）：`fr.zip`（FR v1.0.10 + FRRC 0.6.1 + 2 个标注非上游的旧兼容文件；9 文件）、`hypernova.zip`（1.9.11，73 文件，扁平根布局）、`vramoptimizer.zip`（1.0.51）、`manifest.json`（5 条目：fr/frResourceCache/hypernova/vramoptimizer/jdk25）、`NOTICE.txt`（1,217 B）、`LICENSES/` 10 文件（FR/FRRC Unlicense、Hypernova Apache-2.0 + NOTICE、VramOptimizer MIT、Zulu25 SOURCE-NOTE、BUNDLED-SOURCES 等）；**无 `jdk25.zip`、无 Mikohime、无 jdk28**。本地工作区 `bundled/` 另有 `jdk25.zip`（Zulu 25.0.5.1，161,440,488 B/568 条目）作为在线下载/离线手动输入与本地校验源，不进入公开 `final.zip`。
-- 生成/校验：`scripts/Prepare-BundledComponents.ps1` 固定上游资产（字节数 + SHA256）与本地组件输入；`New-ReleasePackage.ps1` 两件套校验内嵌 bundled 15 文件（3 组件 zip + manifest + NOTICE + 10 LICENSES）、成员版本、无 `jdk25.zip`/无 `bundled.7z`、`env-manifest.runtime.online` ≥2 URL 与 upstreamSha256；**dry-run 99/99 PASS**（dry-run final.zip 98 条目/66,464,189 B 仅参考；mod 14 条目）；W3 上游三资产按 GitHub Release API digest 校验 3/3、独立离线校验 78/78 PASS、Parser PS5.1/PS7 0 error。**FRRC 0.6.1 + FR 1.0.10/JDK25 运行时兼容、FRRC agent 行顺序（须在 `-javaagent:fr.jar` 之前）、`resources.pack` 0B 根因均未验证**。
-- Mikohime：0.70.0 已剔除（无 `mikohime.zip`/无条目）；**0.62 已发布 `StarCore-Engine-v0.62.0-bundled.7z` 仍含 `mikohime.zip`（NOASSERTION 许可风险）——未取得作者明确许可前不得公开再分发；旧包不重分发/不擅自下架**。VramOptimizer/Hypernova/FR/FRRC/JDK25 的许可与来源见 [COMPLIANCE.md](COMPLIANCE.md) 与 [0.63-LICENSE-INVENTORY.md](0.63-LICENSE-INVENTORY.md)。
+- 执行型：`DEP-CT-RETIRED-5KEYS`、`DEP-CT-DIAG-KEYS`、`HARM-STALE-NEW`、`HARM-BROKEN-TMP`、`HARM-DUP-PROP-KEYS`、`UNN-BACKUP-RETENTION`、`UNN-BAKE-BACKUP-RETENTION`、`UNN-MOD-BACKUP-DIRS`、`UNN-ORPHAN-DDSCACHE`、`UNN-OUR-LOGS`、`UNN-STALE-CACHE-GENS`、`DEP-LEGACY-MIKO-BAT`；映射/报告/警告型：`DEP-OLD-PACKAGE-DIR`、`DEP-OLD-CONFIG-KEYS`、`HARM-ORPHAN-MOD-ENABLE`、`HARM-CONFLICT-MOD`、`UNN-OLD-DOWNLOAD-ZIP`、`UNN-TEMP-UPDATE-DIRS`。
+- 已移除 `UNN-OLD-BUNDLED-ARCHIVE` 与所有 JDK/旧启动文件迁移规则；`DEP-LEGACY-MIKO-BAT` 仅处理旧 `Miko_Rouge.bat`，其它旧启动文件不触碰。
+- 默认保留用户配置、未知键与 saves；`-PurgeUserConfig` 只在卸载时显式清除。
 
-## 5. 验证/未证（0.70.0）
-
-- 已做：两件套组件内嵌/在线 JDK 离线夹具（Plan online 2 URL + 3 组件；Apply `file://` 原始 zulu zip `-SkipJarPatch` EXIT=0 actions=15；`jdk-25/java.exe` 25.0.5.1、fr.jar/fr.exe/FR_SS.ico/fr.noterminal.bat、HN/Vram markers、jdk-28+13 迁移；修复 Verify FR 附加白名单与 BundledArchiveService 内嵌组件短路）；`New-ReleasePackage.ps1` dry-run **99/99 PASS**；C# 新 `GalaxyKernelCore.exe` SHA256 `2324fa2831491072d956bb1c87343e432c7a448e475ffb845f5636d9b331f17d`（以最终构建为准）；最新 Zulu25 主树全量构建 EXIT=0、**TESTS 224/0**、TEST_COMPILE_OK sources=76、6 项 agent smoke、PATCH_DUMP_OK、8 项 behavior/shadow OK；C4 **55/55**；W1-2 硬化 259 PASS/0 FAIL；W1-4 真实 Zulu25 Shenandoah @argfile exit 0/25.0.5.1；CT 93/93 覆盖、smoke 20 安全类 11/11/31/0/0；W6 离线夹具 359；两件套后全量快速验证 EXIT=0（PS5.1 359/0 + pwsh7 359/0 = 718/0，totalWall 107.88s，run 20261223-015120）；JDK17 本轮未单独复跑。
-- 未做：真实安装器/卸载/自更新端到端实机；旧存档/92 Mod/战斗/GPU 帧时/性能 A/B；独立副本回滚演练；**启动验证由用户最后自做，我方未实机启动**；W6 残余（真实游戏新 agent 顺序、真实整包 HTTPS 在线 JDK、真实 TTY/GUI、真实自更新包替换/重启、`-PurgeUserConfig` 后手工恢复等）；**真实整包 HTTPS 在线 JDK 下载未跑**（仅 Azul HEAD 200/230,212,748B、Adoptium 302→GitHub 与 `file://` 原始 zulu zip 夹具）；两件套后全量快速验证 EXIT=0（PS5.1 359/0 + pwsh7 359/0 = 718/0，totalWall 107.88s，run 20261223-015120）；W1-2 发现的外部 JDK 路径 `CompilerDirectivesFile` 探针缺陷已修复（FileOptions 加入该文件；维护者最终复跑通过（EXIT=0、failures=0）；见 LIMITATIONS）；W7 全面优化推迟到 0.70.0 之后；0.70.0 两件套发布版；本地发布目录与 GitHub Releases v0.70.0（tag v0.70.0）资产/SHA 以发布页与 `SHA256SUMS.txt` 为准；本地 live 保持 0.62.0 未部署；dry-run 99/99 PASS、夹具 Apply EXIT=0 actions=15（jdk-25 25.0.5.1、FR/Hypernova/VramOptimizer 落地、jdk-28+13 迁移）（dry-run final.zip 98 条目/66,464,189 B 仅参考，非正式包尺寸/哈希）。
-
-## 6. 历史基线（0.60/0.62）
-
-- 0.60/0.62 曾用 `Miko_Simple.txt`/`Miko_Lite.txt` + `vmparams`/`fr.vmparams` 写入 agent 行；0.62 的一键烘焙=组件安装/校验+5 文件快照（0 行纹理编码）；DDS/BC7 由外部 GUI `DDSCreator.exe` 手工执行。0.70.0 改为 JDK25 自有启动参数（`shared/Jdk25LaunchProfile.cs`），Miko_Simple/Miko_Lite 不再改写；完整历史见 [archive/CHANGELOG-2026-legacy.md](archive/CHANGELOG-2026-legacy.md) 与 [DESIGN-0.62-UPLINK.md](DESIGN-0.62-UPLINK.md)。

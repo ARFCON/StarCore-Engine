@@ -33,7 +33,7 @@ namespace GalaxyKernelCore
             MemoryAdvice advice = MemoryAdvice.Detect();
             info.Memory = advice.TotalText + "（可用 " + advice.AvailableText + "）";
             info.Gpu = ReadGpuSummary();
-            if (!info.Is64Bit) info.Warnings.Add("系统不是 64 位，Starsector/JDK25 需要 64 位 Windows");
+            if (!info.Is64Bit) info.Warnings.Add("系统不是 64 位，Starsector/Java 17+ 需要 64 位 Windows");
             if (info.BuildNumber > 0 && info.BuildNumber < 10240) info.Warnings.Add("仅支持 Windows 10/11（当前 " + info.OsName + "）");
             if (info.Gpu == "未识别" || info.Gpu.Length == 0) info.Warnings.Add("未识别到显卡驱动信息，如遇黑屏/闪烁请更新显卡驱动");
             if (advice.TotalMb > 0 && advice.TotalMb < 8192) info.Warnings.Add("物理内存低于 8G，容易内存不足；建议关闭后台程序");

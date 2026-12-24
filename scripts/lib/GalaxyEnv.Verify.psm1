@@ -9,8 +9,20 @@ function Test-EnvPostState([hashtable]$Context, [hashtable]$Plan, [hashtable]$St
     foreach ($h in @($State.ExpectedHashes.Keys)) { if ((Get-EnvFileSha256 ([string]$h)) -ne [string]$State.ExpectedHashes[$h]) { throw ("VERIFY_HASH_MISMATCH " + $h) } }
     foreach ($ph in @($State.PreservedHashes.Keys)) { if ((Get-EnvFileSha256 ([string]$ph)) -ne [string]$State.PreservedHashes[$ph]) { throw ("VERIFY_PRESERVED_CONFIG_CHANGED " + $ph) } }
     if ($null -ne $State.ExpectedEnabledIds) { $en = Read-EnvEnabledMods -GameRoot $gameRoot; if (($en.Ids -join "|") -ne (@($State.ExpectedEnabledIds) -join "|")) { throw "VERIFY_ENABLED_MODS_MISMATCH" } }
-    if ($State.ExpectedJava) { $ji = Get-EnvJavaInfo -JavaExe ([string]$State.ExpectedJava); if (-not $ji.Ok -or $ji.Major -lt [int]$manifest.runtime.acceptMinMajor) { throw "VERIFY_JAVA_FAILED" } }
     foreach ($ex in @($State.ExpectedExists)) { if (-not (Test-Path -LiteralPath ([string]$ex))) { throw ("VERIFY_TARGET_MISSING " + $ex) } }
+    foreach ($a in @($Plan.Actions)) {
+        if ($a.Kind -eq "inject-frfix") {
+            $jarPath = [string]$a.Data.JarPath; if (-not $jarPath) { $jarPath = Join-Path $gameRoot "starsector-core\starfarer_obf.jar" }
+            if (-not (Test-EnvJarHasEntry -JarPath $jarPath -EntryName "frfix/CsvFix.class")) { throw "VERIFY_FRFFIX_CLASS_MISSING" }
+            $stPath = [string]$a.Data.StatePath; if (-not $stPath) { $stPath = Join-Path $gameRoot ([string]$manifest.jar.stateFile).Replace("/", "\") }
+            try { $stObj = Read-EnvJson $stPath } catch { throw ("VERIFY_FRFFIX_STATE_INVALID " + $_.Exception.Message) }
+            if ([string]$stObj.jarSha256 -ne (Get-EnvFileSha256 $jarPath)) { throw "VERIFY_FRFFIX_STATE_MISMATCH" }
+        }
+        if ($a.Kind -eq "repair-font-dds") {
+            $fi = Get-EnvFontDdsStaleEntries -GameRoot $gameRoot
+            if ([int]$fi.StaleCount -gt 0) { throw ("VERIFY_FONT_DDS_STALE " + [int]$fi.StaleCount) }
+        }
+    }
     foreach ($j in @($State.Journal)) {
         if ($j.type -eq "move") { if ((-not $j.allowSource) -and (Test-Path -LiteralPath ([string]$j.from))) { throw ("VERIFY_MOVE_SOURCE_STILL_EXISTS " + $j.from) }; if (-not (Test-Path -LiteralPath ([string]$j.to))) { throw ("VERIFY_MOVE_BACKUP_MISSING " + $j.to) } }
     }

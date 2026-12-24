@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "StarCore Engine",
-  "minEngineVersion": "0.70.0",
+  "minEngineVersion": "0.70.1",
   "conflictModsFile": "config/overlap-mod-rules.json",
   "retention": {
     "keepPerFile": 2,
@@ -67,69 +67,6 @@
       "evidence": "Combat Turbo README L148; docs/FLAGS.md"
     },
     {
-      "id": "DEP-JDK28-OLD-DIR",
-      "category": "deprecated",
-      "scope": "game",
-      "type": "move-dir",
-      "path": "jdk-28+13",
-      "dest": "starcore-data/backups/<stamp>-compat/jdk-28+13",
-      "requires": "java25-ok",
-      "keepGenerations": 1,
-      "reason": "JDK25 生效后旧 JDK28 目录移入备份保留 1 代",
-      "evidence": "docs/0.63-LICENSE-INVENTORY.md §3.4; docs/DESIGN-0.63.md D63-1"
-    },
-    {
-      "id": "DEP-OLD-BUNDLED-ARCHIVE",
-      "category": "deprecated",
-      "scope": "package",
-      "type": "move-file",
-      "path": "bundled/jdk28.zip",
-      "dest": "starcore-data/backups/<stamp>-compat/jdk28.zip",
-      "requires": "jdk25.zip-exists",
-      "reason": "旧 JDK28 组件归档已退役（仅当 jdk25.zip 存在）",
-      "evidence": "docs/DESIGN-0.63.md D63-1; docs/0.63-LICENSE-INVENTORY.md §3.4"
-    },
-    {
-      "id": "HARM-DUP-JAVAAGENT",
-      "category": "harmful",
-      "scope": "game",
-      "type": "launch-dedupe-agent",
-      "files": [
-        "vmparams",
-        "fr.vmparams",
-        "Miko_*.txt"
-      ],
-      "reason": "同一 -javaagent jar 重复行归一（保留首条）",
-      "evidence": "scripts/Install-GalaxyKernel.ps1:253-269; docs/DESIGN-0.63-COMPAT.md §2.3"
-    },
-    {
-      "id": "HARM-CONFLICT-AGENT",
-      "category": "harmful",
-      "scope": "game",
-      "type": "launch-remove-conflict-agent",
-      "rulesFile": "config/overlap-mod-rules.json",
-      "reason": "移除注册表冲突 agent 行（如 combat-turbo-agent.jar）",
-      "evidence": "docs/0.63-LICENSE-INVENTORY.md §3.2; docs/DESIGN-0.63-COMPAT.md §2.3"
-    },
-    {
-      "id": "HARM-HYPERNOVA-FRAMEPROBE",
-      "category": "harmful",
-      "scope": "game",
-      "type": "launch-remove-line",
-      "match": "-Dhypernova\\.frameProbe=true\\b",
-      "reason": "Hypernova frameProbe 默认关（D63-14 风险项）",
-      "evidence": "docs/DESIGN-0.63.md D63-14; docs/0.63-LICENSE-INVENTORY.md §3.2"
-    },
-    {
-      "id": "DEP-MIKO-OLD-MARKER",
-      "category": "deprecated",
-      "scope": "game",
-      "type": "move-file",
-      "path": "mikohime/galaxy-kernel-component-version.txt",
-      "reason": "Mikohime 组件退役后仅清理我方写入的组件版本标记文件；用户 mikohime 其余文件未知不动",
-      "evidence": "compat-cleanup-design.md §3.1 DEP-MIKO-OLD-MARKER; ComponentManager.cs:263-293"
-    },
-    {
       "id": "HARM-STALE-NEW",
       "category": "harmful",
       "scope": "game",
@@ -179,20 +116,6 @@
       "evidence": "compat-cleanup-design.md §3.1 DEP-OLD-PACKAGE-DIR"
     },
     {
-      "id": "DEP-FR-VMPARAMS-AGENT",
-      "category": "deprecated",
-      "scope": "game",
-      "type": "mapped-existing",
-      "mapsTo": [
-        "OWNED-AGENT-VMPARAMS",
-        "UNINSTALL-AGENT",
-        "MANAGED_AGENT_ORDER_FIXED"
-      ],
-      "policy": "FR/HN agent lines are managed by launch transform; retired component agents are removed by uninstall/owned rules (equivalent mapping, no duplicate action)",
-      "reason": "fr.vmparams/vmparams 中已退役组件 agent 行清理（等价映射到现有 launch 变换/卸载规则）",
-      "evidence": "compat-cleanup-design.md §3.1 DEP-FR-VMPARAMS-AGENT; GalaxyEnv.Transforms.psm1 Get-EnvLaunchTransform"
-    },
-    {
       "id": "DEP-OLD-CONFIG-KEYS",
       "category": "deprecated",
       "scope": "game",
@@ -204,19 +127,6 @@
       "policy": "retired keys handled by DEP-CT-RETIRED-5KEYS + DEP-CT-DIAG-KEYS actions; unknown user keys kept",
       "reason": "退役 GK/CT 配置键（等价映射到 DEP-CT-RETIRED-5KEYS 与 DEP-CT-DIAG-KEYS，不重复动作）",
       "evidence": "compat-cleanup-design.md §3.1 DEP-OLD-CONFIG-KEYS; GalaxyEnv.Plan.psm1"
-    },
-    {
-      "id": "HARM-BAD-AGENT-PATH",
-      "category": "harmful",
-      "scope": "game",
-      "type": "launch-invalid-agent",
-      "files": [
-        "vmparams",
-        "fr.vmparams",
-        "Miko_*.txt"
-      ],
-      "reason": "托管/注册表 agent 行指向不存在 jar 时移除（未知自定义 agent 保留）",
-      "evidence": "compat-cleanup-design.md §3.2 HARM-BAD-AGENT-PATH; GalaxyEnv.Transforms.psm1"
     },
     {
       "id": "HARM-ORPHAN-MOD-ENABLE",
@@ -289,17 +199,6 @@
       "evidence": "compat-cleanup-design.md §3.3 UNN-MOD-BACKUP-DIRS"
     },
     {
-      "id": "UNN-OLD-BUNDLED-ARCHIVE",
-      "category": "unneeded",
-      "scope": "package",
-      "type": "cleanup-package-archive",
-      "pattern": "StarCore-Engine-v*-bundled.7z",
-      "minAgeDays": 7,
-      "requiresBundledComplete": true,
-      "reason": "旧 bundled 7z 归档超过 7 天且 bundled 必需组件齐全时移入 compat 备份（bundled/jdk28.zip 由 DEP-OLD-BUNDLED-ARCHIVE 处理）",
-      "evidence": "compat-cleanup-design.md §3.3 UNN-OLD-BUNDLED-ARCHIVE; DEP-OLD-BUNDLED-ARCHIVE"
-    },
-    {
       "id": "UNN-OLD-DOWNLOAD-ZIP",
       "category": "unneeded",
       "scope": "user",
@@ -364,6 +263,15 @@
       "note": "temp scope default report-only; never executes in env entry",
       "reason": "临时更新目录/分片仅报告不执行（temp scope 默认 dryRunOnly）",
       "evidence": "compat-cleanup-design.md §3.3 UNN-TEMP-UPDATE-DIRS"
+    },
+    {
+      "id": "DEP-LEGACY-MIKO-BAT",
+      "category": "deprecated",
+      "scope": "game",
+      "type": "rewrite-miko-bat",
+      "path": "Miko_Rouge.bat",
+      "reason": "旧 Miko_Rouge.bat（引用 jdk-25 / Miko_Simple.txt / vmparams）先备份再改写为调用 GalaxyKernelLauncher.exe；不再读取旧启动参数",
+      "evidence": "docs/DESIGN-0.63.md §0.70.1"
     }
   ],
   "modAdapters": {

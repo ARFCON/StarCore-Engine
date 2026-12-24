@@ -2,6 +2,9 @@ using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Web.Script.Serialization;
+using System.IO;
+using System.Collections.Generic;
 using System.Windows.Forms;
 using GalaxyKernelCore.UI;
 
@@ -17,6 +20,7 @@ namespace GalaxyKernelCore
         [STAThread]
         private static void Main(string[] args)
         {
+            if (Array.IndexOf(args, "--vic-fix") >= 0) { Environment.ExitCode = RunVicFix(args); return; }
             bool createdNew;
             using (Mutex single = new Mutex(true, SingleInstanceName, out createdNew))
             {
@@ -32,6 +36,57 @@ namespace GalaxyKernelCore
                 Application.Run(new ConsoleShell(args, autoInstall));
             }
         }
+
+        private static int RunVicFix(string[] args)
+        {
+            string report = Option(args, "--report");
+            try
+            {
+                PathOptions paths = PathOptions.Detect(args);
+                VicCompatResult result = VicCompatFixer.Apply(paths, null);
+                if (!string.IsNullOrEmpty(report))
+                {
+                    string full = Path.GetFullPath(report);
+                    string dir = Path.GetDirectoryName(full);
+                    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                    Dictionary<string, object> payload = new Dictionary<string, object>();
+                    payload["changed"] = result.Changed;
+                    payload["removed"] = result.Removed;
+                    payload["backupPath"] = result.BackupPath ?? "";
+                    payload["vicDir"] = result.VicDir ?? "";
+                    payload["csvPath"] = result.CsvPath ?? "";
+                    payload["message"] = result.Message ?? "";
+                    payload["gameRoot"] = paths.GameRoot ?? "";
+                    File.WriteAllText(full, new JavaScriptSerializer().Serialize(payload), new System.Text.UTF8Encoding(false));
+                }
+                return 0;
+            }
+            catch (Exception error)
+            {
+                try
+                {
+                    if (!string.IsNullOrEmpty(report))
+                    {
+                        Dictionary<string, object> payload = new Dictionary<string, object>();
+                        payload["error"] = error.Message;
+                        File.WriteAllText(Path.GetFullPath(report), new JavaScriptSerializer().Serialize(payload), new System.Text.UTF8Encoding(false));
+                    }
+                }
+                catch { }
+                return 1;
+            }
+        }
+
+        private static string Option(string[] args, string key)
+        {
+            for (int i = 0; indexSafe(args, i); i++)
+            {
+                if (key == args[i] && i + 1 < args.Length) return args[i + 1];
+            }
+            return null;
+        }
+
+        private static bool indexSafe(string[] args, int i) { return args != null && i < args.Length; }
 
         private static void ActivateExistingWindow()
         {

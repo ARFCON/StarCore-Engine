@@ -1,6 +1,7 @@
 # 0.70.0 强兼容设计契约（原 0.63 开发线）· 环境自动配置 / 重叠优化 Mod 自动关闭 / 升级清理 / 公开 Mod 适配接口（W6）
 
-> Stale: 2026-12-23 已复核 ｜ 状态：0.70.0 发布准备中（0.63 开发线特性归入 0.70.0；未发布/未部署；启动验证由用户最后自做，我方未实机启动）：**C4 已补全（B7：55/55；T1 10/T2 13/T3 6/T4 4 覆盖 5/T5 6/T6 5/T7 4/T8 5/T9 1 离线 9.88 ns/op；45 项计划全覆）**，最新 Zulu25 全量构建 EXIT=0、TESTS 224/0、CT 93/93（API jar 21 class/major 61）；**C1–C3 已实现**（w6b + B1–B7：统一入口 + 6 模块 Plan 408/Apply 464/Verify 89/Transforms 405/Compat 141/Common 358 行；26 条迁移/清理规则（20 执行型+4 映射+2 只报告）；`-Strict`/`--strict`、`-Consent/-Confirm`、退出码 0/2/3/10/11/12/20/21/22、stale txn 崩溃恢复、`-AfterSelfUpdate` 自更新联动、在线 JDK `file://` 夹具、FirstRun 同步闭环含 patch-jar、DryRun 动作/不变量、启动链只读告警+vmparams 去重；离线夹具 **359/359**（PS5.1 359/0 + pwsh7 359/0 = 718/0；墙钟 95.21s，维护者本地验证入口（本地开发脚本，不随公开发布包/公开仓库携带；Full5 结果）；基线 PS5.1 145.8s / pwsh7 ≥190s；B2–B7 已完成）；C# 编译 0 错 0 警；用户配置/参数逐键逐字节保留；托管 agent 顺序统一；未实机；残余见 [UNFINISHED-0.70.md](UNFINISHED-0.70.md) §5；发布前待独立复验）。
+> Stale: 2026-12-23 已复核 ｜ 本文件为 0.70.0/0.63 设计历史原文；**0.70.1 已取代其中涉及强制 JDK25/在线下载 Java/Miko 或 vmparams 旧启动文件/内置组件包 bundled 安装/runtime/agents/launchFiles/components 清单的条款**；0.70.1 现状以 [INDEX.md](../INDEX.md)、[FLAGS.md](FLAGS.md)、[BAKING.md](BAKING.md)、[TESTING.md](TESTING.md) 为准（已发布 GitHub Release v0.70.1；本地验证/打包并已部署本地 live；用户自备 Java 17+；启动参数自建直传；旧 Miko_Rouge.bat 仅备份改写；旧 Miko/vmparams 不读取不生成；组件可选、默认不勾选、不强制；仅保留官方最新版渠道与提示）。
+> **0.70.1 取代说明（2026-12-23）**：以下正文保留 0.70.0/0.63 设计历史原文，不再作为 0.70.1 现状依据；凡与 0.70.1 口径冲突处以本说明与 INDEX/TESTING/FLAGS/BAKING 为准。
 > 单一源入口：[INDEX.md](../INDEX.md)
 > 依据：[DESIGN-0.63.md](DESIGN-0.63.md)、[0.63-LICENSE-INVENTORY.md](0.63-LICENSE-INVENTORY.md)、[MOD-COMPAT-API.md](MOD-COMPAT-API.md)、[UNFINISHED-0.70.md](UNFINISHED-0.70.md)、[COMPLIANCE.md](COMPLIANCE.md)。
 

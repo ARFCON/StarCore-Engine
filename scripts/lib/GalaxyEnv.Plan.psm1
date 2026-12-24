@@ -70,22 +70,8 @@ function New-EnvPlan([hashtable]$Context) {
         $maAudit = Get-EnvModAdapterAudit -Context $Context -Migrations $migrations -Installed $installed -EnabledIds $auditIds
         $plan.ModHints = @($maAudit.Hints); foreach ($mw in @($maAudit.Warnings)) { if ($mw) { [void]$warnings.Add([string]$mw) } }
     } catch { [void]$warnings.Add("MOD_ADAPTER_AUDIT_ERROR " + $_.Exception.Message) }
-    $plannedComponents = New-Object System.Collections.ArrayList
-    $ensureModPlanned = $false; $jdkPlanned = $false
-    $javaExe = Join-Path (Join-Path $gameRoot ([string]$manifest.runtime.dir)) "bin\java.exe"
-    $javaInfo = Get-EnvJavaInfo -JavaExe $javaExe
-    $javaOk = ($javaInfo.Ok -and $javaInfo.Major -ge [int]$manifest.runtime.acceptMinMajor)
+    $ensureModPlanned = $false
     if (-not $uninstall) {
-        # ---- ensure-jdk ----
-        if (-not $javaOk) {
-            $zipCandidates = @((Join-Path $packageRoot ([string]$manifest.runtime.archive)), (Join-Path $gameRoot ([string]$manifest.runtime.archiveName)))
-            $zip = ""; foreach ($c in $zipCandidates) { if (Test-Path -LiteralPath $c -PathType Leaf) { $zip = $c; break } }
-            $onlineUrls = @(); if ($manifest.runtime.online) { $onlineUrls = @($manifest.runtime.online | Where-Object { $_ }) }
-            if ($zip) { [void]$actions.Add(@{ Id = "ensure-jdk"; Kind = "ensure-jdk"; TargetRel = [string]$manifest.runtime.dir; Summary = ("install " + $manifest.runtime.name + " from " + (Split-Path -Leaf $zip)); Owned = $true; Reversible = $true; RuleId = ""; Data = @{ Zip = $zip; Source = "bundled"; TargetDir = $javaExe; DirName = [string]$manifest.runtime.dir; AcceptMinMajor = [int]$manifest.runtime.acceptMinMajor } }); $jdkPlanned = $true }
-            elseif ($onlineUrls.Count -gt 0) { [void]$actions.Add(@{ Id = "ensure-jdk"; Kind = "ensure-jdk"; TargetRel = [string]$manifest.runtime.dir; Summary = ("install " + $manifest.runtime.name + " from online (sha256 verified)"); Owned = $true; Reversible = $true; RuleId = ""; Data = @{ Zip = ""; Source = "online"; Online = @($onlineUrls); Sha256 = [string]$manifest.runtime.upstreamSha256; TargetDir = $javaExe; DirName = [string]$manifest.runtime.dir; AcceptMinMajor = [int]$manifest.runtime.acceptMinMajor } }); $jdkPlanned = $true; [void]$warnings.Add("JDK_ONLINE_SOURCE planned urls=" + $onlineUrls.Count) }
-            elseif ($mode -eq "FirstRun") { [void]$warnings.Add("JDK_SOURCE_MISSING skipped-firstrun") }
-            else { [void]$blockers.Add(@{ code = "JDK_SOURCE_MISSING"; message = ("jdk-25 missing and bundled archive not found: " + $manifest.runtime.archive); exit = 10 }) }
-        }
         # ---- ensure-mod (galaxy-kernel) ----
         $pkgMod = Join-Path $packageRoot ([string]$manifest.mod.packageDir).Replace("/", "\")
         $liveMod = Join-Path $gameRoot ([string]$manifest.mod.dir).Replace("/", "\")
@@ -103,52 +89,11 @@ function New-EnvPlan([hashtable]$Context) {
             else {
                 foreach ($req in @("agent\galaxy-kernel-agent.jar", "jars\galaxy-kernel-mod.jar", "config\combat_turbo.properties", "mod_info.json")) { if (-not (Test-Path -LiteralPath (Join-Path $liveMod $req))) { $needMod = $true; break } }
             }
-            if ($needMod) { [void]$actions.Add(@{ Id = "ensure-mod-galaxy-kernel"; Kind = "ensure-mod"; TargetRel = [string]$manifest.mod.dir; Summary = ("sync mod " + $expectedModVersion + " (live=" + $liveVersion + ")"); Owned = $true; Reversible = $true; RuleId = ""; Data = @{ Mode = "mod-dir"; SourceDir = $pkgMod; TargetDir = $liveMod; MergeFiles = @("config\galaxy-kernel.properties", "config\combat_turbo.properties") } }); $ensureModPlanned = $true; [void]$plannedComponents.Add("mod:" + [string]$manifest.mod.id) }
-        }
-        # ---- ensure-mod components (FR/HN/Vram from bundled) ----
-        foreach ($comp in @($manifest.components)) {
-            $marker = Join-Path $gameRoot ([string]$comp.marker).Replace("/", "\")
-            $target = Join-Path $gameRoot ([string]$comp.target).Replace("/", "\")
-            if (-not (Test-Path -LiteralPath $marker)) {
-                $zip = ""; foreach ($c in @((Join-Path $packageRoot ([string]$comp.archive)), (Join-Path $gameRoot (Split-Path -Leaf ([string]$comp.archive))))) { if (Test-Path -LiteralPath $c -PathType Leaf) { $zip = $c; break } }
-                if ($zip) {
-                    [void]$actions.Add(@{ Id = ("ensure-mod-" + $comp.id); Kind = "ensure-mod-zip"; TargetRel = [string]$comp.target; Summary = ("install component " + $comp.id + " from " + (Split-Path -Leaf $zip)); Owned = $true; Reversible = $true; RuleId = ""; Data = @{ ComponentId = [string]$comp.id; Zip = $zip; TargetDir = $target; TargetRel = [string]$comp.target; Marker = [string]$comp.marker } })
-                    [void]$plannedComponents.Add([string]$comp.marker)
-                }
-            }
+            if ($needMod) { [void]$actions.Add(@{ Id = "ensure-mod-galaxy-kernel"; Kind = "ensure-mod"; TargetRel = [string]$manifest.mod.dir; Summary = ("sync mod " + $expectedModVersion + " (live=" + $liveVersion + ")"); Owned = $true; Reversible = $true; RuleId = ""; Data = @{ Mode = "mod-dir"; SourceDir = $pkgMod; TargetDir = $liveMod; MergeFiles = @("config\galaxy-kernel.properties", "config\combat_turbo.properties") } }); $ensureModPlanned = $true }
         }
     }
-
-    # ---- launch files (C1 edit + C3 harmful rules) ----
-    $launchFiles = @(Get-EnvLaunchFiles -GameRoot $gameRoot -Manifest $manifest)
-    if ($uninstall) {
-        if ($Context.RemoveEngine -or $Context.RemoveModFolder) { [void]$uninstallAgentIds.Add("galaxy-kernel") }
-        if ($Context.RemoveFr) { [void]$uninstallAgentIds.Add("fr"); [void]$uninstallAgentIds.Add("fr-cache") }
-        if ($Context.RemoveHypernova) { [void]$uninstallAgentIds.Add("hypernova") }
-    }
-    $plan.UninstallAgentIds = @($uninstallAgentIds.ToArray())
-    $plan.PlannedComponents = @($plannedComponents.ToArray())
-    $overlapRuleList = @(); if ($overlap) { $overlapRuleList = @($overlap.rules) }
-    foreach ($lf in $launchFiles) {
-        if ($lf.Kind -eq "bat") {
-            if (-not $uninstall) {
-                $bt = Get-EnvBatTransform -GameRoot $gameRoot -File $lf -Manifest $manifest
-                if ($bt.Warning) { [void]$warnings.Add($bt.Warning) }
-                if ($bt.Changed) { [void]$actions.Add(@{ Id = "edit-bat"; Kind = "edit-bat"; TargetRel = $lf.Leaf; Summary = "migrate Miko_Rouge.bat jdk-28+13 -> jdk-25"; Owned = $true; Reversible = $true; RuleId = ""; Data = @{ Path = $lf.Path } }) }
-            }
-            continue
-        }
-        $tr = Get-EnvLaunchTransform -GameRoot $gameRoot -File $lf -Manifest $manifest -OverlapRules $overlapRuleList -UninstallMode $uninstall -UninstallAgentIds @($uninstallAgentIds.ToArray()) -PlannedComponents @($plannedComponents.ToArray())
-        if ($tr.Warning) { [void]$warnings.Add($tr.Warning) }
-        foreach ($tw in @($tr.Warnings)) { if ($tw) { [void]$warnings.Add([string]$tw) } }
-        if ($tr.Kept) { foreach ($k in @($tr.Kept)) { [void]$kept.Add($k) } }
-        if ($tr.Blocker) { [void]$blockers.Add(@{ code = "LAUNCH_INSERT_BLOCKED"; message = $tr.Blocker; exit = 10 }) }
-        if ($tr.Changed) { $lfRel = [string]$lf.Rel; if (-not $lfRel) { $lfRel = [string]$lf.Leaf }; [void]$actions.Add(@{ Id = ("edit-launchfile-" + $lfRel); Kind = "edit-launchfile"; TargetRel = $lfRel; Summary = ("update managed agent lines in " + $lfRel); Owned = $true; Reversible = $true; RuleId = ""; Data = @{ Path = $lf.Path; Leaf = $lf.Leaf; Kind = $lf.Kind; Rel = $lfRel } }) }
-    }
-    if ((-not $uninstall) -and ($plannedComponents -contains "starsector-core/fr.jar") -and (-not (Test-Path -LiteralPath (Join-Path $gameRoot "starsector-core\fr.vmparams")))) {
-        $virtPath = Join-Path $gameRoot "starsector-core\fr.vmparams"
-        [void]$actions.Add(@{ Id = "edit-launchfile-starsector-core/fr.vmparams"; Kind = "edit-launchfile"; TargetRel = "starsector-core/fr.vmparams"; Summary = "update managed agent lines in starsector-core/fr.vmparams (created by fr component)"; Owned = $true; Reversible = $true; RuleId = ""; Data = @{ Path = $virtPath; Leaf = "fr.vmparams"; Kind = "fr-vmparams"; Rel = "starsector-core/fr.vmparams"; Deferred = $true } })
-    }
+    $plan.UninstallAgentIds = @()
+    $plan.PlannedComponents = @()
     # ---- enabled_mods (C2 + C1) ----
     if ($enabled) {
         if ($uninstall) {
@@ -194,11 +139,8 @@ function New-EnvPlan([hashtable]$Context) {
                 if ((-not (Test-Path -LiteralPath $liveModDir)) -and -not ($mode -eq "FirstRun" -and (Test-Path -LiteralPath (Join-Path $packageRoot ([string]$manifest.mod.packageDir).Replace("/", "\"))))) { }
                 $disabledIds = @(); foreach ($d in $disabled) { $disabledIds += [string]$d.modId }
                 $wantAdd = @([string]$manifest.mod.id)
-                foreach ($comp in @($manifest.components)) { if ($comp.modId) { $wantAdd += [string]$comp.modId } }
-                $plannedMarkers = @($plannedComponents.ToArray())
                 foreach ($wid in $wantAdd) {
                     if ($newIds -contains $wid) { continue }
-                    if ($wid -ne [string]$manifest.mod.id) { $modDir = Join-Path (Join-Path $gameRoot "mods") $wid; if (-not (Test-Path -LiteralPath $modDir)) { $isPlannedComp = $false; foreach ($mk in $plannedMarkers) { if ([string]$mk -eq ("mods/" + $wid + "/mod_info.json")) { $isPlannedComp = $true } }; if (-not $isPlannedComp) { continue } } }
                     if ($disabledIds -contains $wid) { continue }
                     [void]$newIds.Add($wid)
                 }
@@ -213,25 +155,6 @@ function New-EnvPlan([hashtable]$Context) {
     # ---- C3 cleanup (non-uninstall) ----
     if (-not $uninstall) {
         foreach ($rule in @($migrations.rules)) {
-            if ($rule.type -eq "move-dir" -and [string]$rule.path -eq "jdk-28+13") {
-                $legacy = Join-Path $gameRoot ([string]$rule.path)
-                if (($javaOk -or $jdkPlanned) -and (Test-Path -LiteralPath $legacy -PathType Container)) {
-                    [void]$actions.Add(@{ Id = ("cleanup-" + $rule.id); Kind = "cleanup-move"; TargetRel = [string]$rule.path; Summary = ("move legacy dir " + $rule.path + " to compat backup"); Owned = $true; Reversible = $true; RuleId = [string]$rule.id; Data = @{ Source = $legacy; SourceRel = [string]$rule.path; Kind = "dir"; Label = [string]$rule.path; RuleId = [string]$rule.id; Category = [string]$rule.category } })
-                }
-            }
-            if ($rule.type -eq "move-file" -and [string]$rule.path -eq "bundled/jdk28.zip") {
-                $oldZip = Join-Path $packageRoot ([string]$rule.path).Replace("/", "\")
-                $newZip = Join-Path $packageRoot "bundled\jdk25.zip"
-                if ((Test-Path -LiteralPath $oldZip -PathType Leaf) -and (Test-Path -LiteralPath $newZip -PathType Leaf)) {
-                    [void]$actions.Add(@{ Id = ("cleanup-" + $rule.id); Kind = "cleanup-move"; TargetRel = [string]$rule.path; Summary = "move retired bundled/jdk28.zip to compat backup"; Owned = $true; Reversible = $true; RuleId = [string]$rule.id; Data = @{ Source = $oldZip; SourceRel = [string]$rule.path; Kind = "file"; Label = "jdk28.zip"; RuleId = [string]$rule.id; Category = [string]$rule.category } })
-                }
-            }
-        }
-        foreach ($rule in @($migrations.rules)) {
-            if ($rule.type -eq "move-file" -and [string]$rule.id -eq "DEP-MIKO-OLD-MARKER") {
-                $mk = Join-Path $gameRoot ([string]$rule.path).Replace("/", "\")
-                if ((Test-EnvPathSafe -Root $gameRoot -Path $mk) -and (Test-Path -LiteralPath $mk -PathType Leaf)) { [void]$actions.Add(@{ Id = ("cleanup-" + $rule.id); Kind = "cleanup-move"; TargetRel = [string]$rule.path; Summary = ("move retired mikohime marker " + [string]$rule.path + " to compat backup"); Owned = $true; Reversible = $true; RuleId = [string]$rule.id; Data = @{ Source = $mk; SourceRel = [string]$rule.path; Kind = "file"; Label = (Split-Path -Leaf $mk); RuleId = [string]$rule.id; Category = [string]$rule.category } }) }
-            }
             if ($rule.type -eq "cleanup-stale-new") {
                 $hours = 24; if ($rule.staleHours) { $hours = [double]$rule.staleHours }
                 foreach ($fn in @($rule.files)) {
@@ -258,6 +181,33 @@ function New-EnvPlan([hashtable]$Context) {
                         [void]$skipped.Add(@{ ruleId = [string]$rule.id; path = [string]$relOld; reason = "OUTSIDE_GAME_ROOT_WARN_ONLY" })
                     }
                 }
+            }
+        }
+        $legacyBat = Join-Path $gameRoot 'Miko_Rouge.bat'
+        if (Test-Path -LiteralPath $legacyBat -PathType Leaf) {
+            $legacyBatText = ''; try { $legacyBatText = [System.IO.File]::ReadAllText($legacyBat) } catch { }
+            if ($legacyBatText -match 'jdk-25|Miko_Simple|Miko_Lite|vmparams') {
+                $pkgLauncherDist = Join-Path $packageRoot 'dist\GalaxyKernelLauncher.exe'
+                $pkgLauncherRoot = Join-Path $packageRoot 'GalaxyKernelLauncher.exe'
+                $batLines = @(
+                    '@ECHO OFF',
+                    '@TITLE StarCore Engine Launcher',
+                    'CD /D "%~dp0"',
+                    'SET "GK=%~dp0GalaxyKernelLauncher.exe"',
+                    ('IF NOT EXIST "%GK%" IF EXIST "' + $pkgLauncherDist + '" SET "GK=' + $pkgLauncherDist + '"'),
+                    ('IF NOT EXIST "%GK%" IF EXIST "' + $pkgLauncherRoot + '" SET "GK=' + $pkgLauncherRoot + '"'),
+                    'IF NOT EXIST "%GK%" IF EXIST "%~dp0GalaxyKernelLauncherSilent.exe" SET "GK=%~dp0GalaxyKernelLauncherSilent.exe"',
+                    'IF EXIST "%GK%" (',
+                    ('    "%GK%" --game-root "%~dp0." --package-root "' + $packageRoot + '"'),
+                    '    IF ERRORLEVEL 1 pause',
+                    '    EXIT /B',
+                    ')',
+                    'ECHO StarCore Engine launcher not found. Run GalaxyKernelCore.exe from the StarCore package.',
+                    'PAUSE',
+                    'EXIT /B 1'
+                )
+                $batNew = (($batLines -join ([string][char]13 + [string][char]10)) + [string][char]13 + [string][char]10)
+                [void]$actions.Add(@{ Id = 'rewrite-legacy-miko-bat'; Kind = 'rewrite-miko-bat'; TargetRel = 'Miko_Rouge.bat'; Summary = 'backup and rewrite legacy Miko_Rouge.bat to call GalaxyKernelLauncher.exe'; Owned = $true; Reversible = $true; RuleId = 'DEP-LEGACY-MIKO-BAT'; Data = @{ Path = $legacyBat; Rel = 'Miko_Rouge.bat'; NewContent = $batNew } })
             }
         }
         $propMap = @{}
@@ -327,9 +277,6 @@ function New-EnvPlan([hashtable]$Context) {
             foreach ($xw in @($extra.Warnings)) { if ($xw) { [void]$warnings.Add([string]$xw) } }
             foreach ($xs in @($extra.Skipped)) { if ($xs) { [void]$skipped.Add($xs) } }
         } catch { [void]$warnings.Add("COMPAT_CLEANUP_ERROR " + $_.Exception.Message) }
-        try {
-            foreach ($cw in @(Get-EnvLaunchChainAudit -GameRoot $gameRoot -Manifest $manifest -LaunchFiles @($launchFiles) -PlannedComponents @($plannedComponents.ToArray()))) { if ($cw) { [void]$warnings.Add([string]$cw) } }
-        } catch { [void]$warnings.Add("LAUNCH_CHAIN_AUDIT_ERROR " + $_.Exception.Message) }
         foreach ($protected in @("saves", "fr-resource-cache", "mods\DDSCache")) { $pp = Join-Path $gameRoot $protected; if (Test-Path -LiteralPath $pp) { [void]$kept.Add(@{ path = $protected.Replace("\", "/"); reason = "never-touch" }) } }
     }
     # ---- uninstall remove-path + restore-jar ----
@@ -337,16 +284,9 @@ function New-EnvPlan([hashtable]$Context) {
         $removeRels = New-Object System.Collections.ArrayList
         $removeEngine = ($Context.RemoveEngine -or $Context.RemoveModFolder)
         if ($removeEngine) { foreach ($r0 in @("mods/galaxy-kernel", "GalaxyKernelLauncher.exe", "GalaxyKernelLauncherSilent.exe", "GalaxyKernelCore.exe", "galaxy-kernel-game-root.txt", "galaxy-kernel-launcher-update.log")) { [void]$removeRels.Add(@{ Rel = $r0; RuleId = "UNINSTALL-ENGINE" }) } }
-        if ($Context.RemoveGeneratedMiko) {
-            foreach ($pair in @(@("Miko_Simple.txt", "Galaxy Kernel"), @("Miko_Rouge.bat", "GalaxyKernelLauncher.exe"))) {
-                $fp = Join-Path $gameRoot $pair[0]
-                if (Test-Path -LiteralPath $fp -PathType Leaf) { $txt = ""; try { $txt = [System.IO.File]::ReadAllText($fp) } catch { }; if ($txt.IndexOf($pair[1]) -ge 0) { [void]$removeRels.Add(@{ Rel = $pair[0]; RuleId = "UNINSTALL-GENERATED-MIKO" }) } else { [void]$skipped.Add(@{ ruleId = "UNINSTALL-GENERATED-MIKO"; path = $pair[0]; reason = "SKIP_USER_FILE" }) } }
-            }
-        }
         if ($Context.RemoveFr) { $frRels = @("starsector-core/fr.jar", "starsector-core/fr-resource-cache-agent.jar", "starsector-core/fr.version.txt"); if ($Context.PurgeUserConfig) { $frRels += "fr-resource-cache" }; foreach ($r0 in $frRels) { [void]$removeRels.Add(@{ Rel = $r0; RuleId = "UNINSTALL-FR" }) } }
         if ($Context.RemoveHypernova) { [void]$removeRels.Add(@{ Rel = "mods/hypernova_infinite_engine"; RuleId = "UNINSTALL-HYPERNOVA" }) }
         if ($Context.RemoveVram) { [void]$removeRels.Add(@{ Rel = "mods/VramOptimizer"; RuleId = "UNINSTALL-VRAM" }) }
-        if ($Context.RemoveJdk25 -or $Context.RemoveMiko) { [void]$removeRels.Add(@{ Rel = [string]$manifest.runtime.dir; RuleId = "UNINSTALL-JDK25" }) }
         foreach ($rr in $removeRels) {
             $full = Join-Path $gameRoot ($rr.Rel.Replace("/", "\"))
             if (-not (Test-Path -LiteralPath $full)) { continue }
@@ -358,7 +298,6 @@ function New-EnvPlan([hashtable]$Context) {
             }
             [void]$actions.Add(@{ Id = ("remove-" + $rr.Rel); Kind = "remove-path"; TargetRel = $rr.Rel; Summary = ("uninstall remove " + $rr.Rel + " -> compat backup"); Owned = $true; Reversible = $true; RuleId = $rr.RuleId; Data = @{ Source = $full; Rel = $rr.Rel; RuleId = $rr.RuleId } })
         }
-        if ($Context.RemoveMiko) { if (Test-Path -LiteralPath (Join-Path $gameRoot "mikohime")) { [void]$kept.Add(@{ path = "mikohime"; reason = "SKIP_USER_MIKOHIME" }); [void]$warnings.Add("SKIP_USER_MIKOHIME") } }
         if ($Context.RestoreJar) {
             $conv = Join-Path $packageRoot ([string]$manifest.jar.converterScript).Replace("/", "\")
             $cj = Join-Path $packageRoot ([string]$manifest.jar.converterJar).Replace("/", "\")
@@ -385,14 +324,57 @@ function New-EnvPlan([hashtable]$Context) {
             else { [void]$skipped.Add(@{ ruleId = "PATCH-JAR"; path = "starsector-core/starfarer_obf.jar"; reason = "CONVERTER_OR_JAR_MISSING" }) }
         }
     }
+    # ---- inject-frfix (LunaLib patched expects frfix/CsvFix in core jar) ----
+    if (-not $uninstall) {
+        $obf = Join-Path $gameRoot "starsector-core\starfarer_obf.jar"
+        $statePath = Join-Path $gameRoot ([string]$manifest.jar.stateFile).Replace("/", "\")
+        try {
+            $req = Get-EnvLunaLibFrfixRequirement -GameRoot $gameRoot
+            foreach ($er in @($req.Errors)) { if ($er) { [void]$warnings.Add([string]$er) } }
+            if ($req.Required) {
+                $hasFrfix = $false
+                if (Test-Path -LiteralPath $obf -PathType Leaf) { $hasFrfix = Test-EnvJarHasEntry -JarPath $obf -EntryName "frfix/CsvFix.class" }
+                if ($hasFrfix) { [void]$skipped.Add(@{ ruleId = "FRFIX"; path = "starsector-core/starfarer_obf.jar"; reason = "FRFIX-PRESENT" }) }
+                elseif (-not (Test-Path -LiteralPath $obf -PathType Leaf)) { [void]$skipped.Add(@{ ruleId = "FRFIX"; path = "starsector-core/starfarer_obf.jar"; reason = "CORE_JAR_MISSING" }) }
+                else {
+                    $asset = Get-EnvFrfixAsset -PackageRoot $packageRoot
+                    if (-not $asset.Valid) { [void]$blockers.Add(@{ code = "FRFIX_ASSET_MISSING"; message = ("frfix asset invalid: " + $asset.Path + " (" + $asset.Error + ")"); exit = 10 }) }
+                    else { [void]$actions.Add(@{ Id = "inject-frfix"; Kind = "inject-frfix"; TargetRel = "starsector-core/starfarer_obf.jar"; Summary = "inject missing frfix/CsvFix.class into starfarer_obf.jar"; Owned = $true; Reversible = $true; RuleId = ""; Data = @{ JarPath = $obf; StatePath = $statePath; Asset = $asset.Path; AssetSha256 = $asset.Sha256; JarShaBefore = (Get-EnvFileSha256 $obf) } }) }
+                }
+            } elseif (@($req.Jars).Count -gt 0) {
+                [void]$skipped.Add(@{ ruleId = "FRFIX"; path = "starsector-core/starfarer_obf.jar"; reason = "FRFIX-NOT_REQUIRED" })
+            }
+        } catch { [void]$warnings.Add("FRFIX_DETECT_ERROR " + $_.Exception.Message) }
+    }
+    # ---- repair-font-dds (stale font entries in DDSCache starsector-core) ----
+    if (-not $uninstall) {
+        try {
+            $fi = Get-EnvFontDdsStaleEntries -GameRoot $gameRoot
+            if ($fi.Applicable) {
+                if ($fi.Error) { [void]$warnings.Add("FONT_DDS_DETECT_ERROR " + [string]$fi.Error) }
+                elseif ([int]$fi.StaleCount -gt 0) {
+                    [void]$actions.Add(@{ Id = "repair-font-dds"; Kind = "repair-font-dds"; TargetRel = "mods/DDSCache/starsector-core/dds_metadata.json"; Summary = ("remove stale font DDS metadata x" + [int]$fi.StaleCount); Owned = $true; Reversible = $true; RuleId = ""; Data = @{ MetadataPath = [string]$fi.MetadataPath; MetadataSha256 = (Get-EnvFileSha256 ([string]$fi.MetadataPath)); StaleCount = [int]$fi.StaleCount; StaleIndices = @($fi.Stale | ForEach-Object { [int]$_.Index }); GameRoot = $gameRoot } })
+                } else {
+                    [void]$skipped.Add(@{ ruleId = "FONT-DDS"; path = "mods/DDSCache/starsector-core/dds_metadata.json"; reason = "FONT-DDS-OK" })
+                }
+            }
+        } catch { [void]$warnings.Add("FONT_DDS_DETECT_ERROR " + $_.Exception.Message) }
+    }
     # ---- read-only preflight (exit 21) ----
     $roCandidates = @()
     foreach ($a in @($actions.ToArray())) {
-        if ($a.Kind -in @("edit-launchfile", "edit-bat", "edit-properties", "edit-properties-dups")) { if ($a.Data -and $a.Data.Path) { $roCandidates += [string]$a.Data.Path } }
+        if ($a.Kind -in @("edit-properties", "edit-properties-dups")) { if ($a.Data -and $a.Data.Path) { $roCandidates += [string]$a.Data.Path } }
         if ($a.Kind -eq "edit-enabled-mods") { $roCandidates += (Join-Path $gameRoot "mods\enabled_mods.json") }
+        if ($a.Kind -eq "inject-frfix") { $roCandidates += [string]$a.Data.JarPath }
+        if ($a.Kind -eq "repair-font-dds") { $roCandidates += [string]$a.Data.MetadataPath }
     }
     $roList = @(); foreach ($rp in $roCandidates) { if ($rp -and (Test-Path -LiteralPath $rp -PathType Leaf)) { try { $ra = [System.IO.File]::GetAttributes($rp); if (($ra -band [System.IO.FileAttributes]::ReadOnly) -ne 0) { if ($roList -notcontains $rp) { $roList += $rp } } } catch { } } }
     if ($roList.Count -gt 0) { [void]$blockers.Add(@{ code = "FILE_READONLY"; message = ("read-only target(s): " + ($roList -join ", ")); exit = 21 }) }
+    $fontRepairPlanned = $false
+    foreach ($a in @($actions.ToArray())) { if ($a.Kind -eq "repair-font-dds") { $fontRepairPlanned = $true } }
+    if ($fontRepairPlanned) {
+        for ($ki = $kept.Count - 1; $ki -ge 0; $ki--) { if ([string]$kept[$ki].path -eq "mods/DDSCache") { $kept.RemoveAt($ki) } }
+    }
     $enriched = @()
     foreach ($a in @($actions.ToArray())) {
         try { $extra = Get-EnvActionSchemaFields -Action $a -Plan $plan -Context $Context -Manifest $manifest; $a['Before'] = [string]$extra.Before; $a['After'] = [string]$extra.After; $a['Diff'] = @($extra.Diff); $a['RequiresConsent'] = [bool]$extra.RequiresConsent; $a['Backup'] = [bool]$extra.Backup }

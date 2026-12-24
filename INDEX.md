@@ -1,26 +1,25 @@
 # 星核引擎 · 单一源索引
 
-> Stale: 2026-12-23 已复核 ｜**0.70.0 两件套发布版**：本地发布目录与 **GitHub Releases v0.70.0（tag v0.70.0）** 资产/SHA 以发布页与 `SHA256SUMS.txt` 为准（本页不写死）；**本地 live 保持 0.62.0 未部署**；启动验证由用户最后自做（我方未实机启动）。**两件套 = `StarCore-Engine-v0.70.0-final.zip`（内嵌 `bundled/` 15 文件：FR v1.0.10 + FRRC v0.6.1、Hypernova 1.9.11、VramOptimizer 1.0.51；不含 `jdk25.zip`）+ `mod.zip`，不再有 `bundled.7z`；JDK 25（Zulu 25.0.5.1）首次安装时自动在线下载并校验 SHA256**；JDK25 换装（Azul Zulu 25.0.5.1）+ 去 Mikohime + 组件更新（FR 1.0.10/FRRC 0.6.1/Hypernova 1.9.11/VramOptimizer 1.0.51）、Combat Turbo 0.9.5 近全量源码并入（92/93 + 1 adapter；shaded ASM 9.9.1 二进制）、W4 探针/合批修复与安全模式、用户配置/参数保留、C4 Mod 适配接口（55/55）；W3 免烘焙仅设计；W6 C1–C3 已实现（6 模块、26 条清理规则、`-Strict`/FirstRun 闭环/退出码 21/22/12/stale txn 恢复/自更新联动、离线夹具 359/359（PS5.1+pwsh7 各 359/0，合计 718/0；墙钟 95.21s）；B2–B7 已完成；离线夹具 359/359（PS5.1+pwsh7 各 359/0，合计 718/0；Full5 墙钟 95.21s）；两件套后全量快速验证 EXIT=0（PS5.1 359/0 + pwsh7 359/0 = 718/0，totalWall 107.88s，run 20261223-015120）；B2–B7 已完成；未实机）；W7 全面优化推迟到 0.70.0 之后。
-> 最终包大小/SHA256 以本地发布目录与 GitHub Releases v0.70.0（tag v0.70.0）发布页、发布记录与 `SHA256SUMS.txt` 为准（本页不写死）。
-> 本页是唯一单一源入口：只做导航，不复制版本表/长说明/验证数字。
+> Stale: 2026-12-24 已复核 ｜ 当前版本 **0.70.1**：已发布 GitHub Release v0.70.1（tag v0.70.1）；本地验证、本地打包并已部署本机 live 与本地发布区；上一发布版 v0.70.0 为历史。0.70.1 不捆绑/不下载/不安装 Java（用户自备任意 Java 17+）；**不再提供 `bundled/` 组件包**，FR / Hypernova / VramOptimizer 为可选、默认不勾选、不强制安装，仅保留官方最新版下载渠道与提示；旧 `Miko_Rouge.bat` 自动备份改写；旧 Miko/vmparams 文件不读取不生成；已用新启动器在全新 0.98a-RC8 安装（D）实机启动到 Starsector 启动器主界面并关闭（未进入存档/战斗），完整游戏流程由用户自行验证。
+> 最终包大小/SHA256 以 GitHub Release 资产与 `SHA256SUMS.txt` 为准（本页不写死）。
+> 本页只做导航，不复制版本表/长说明。
 
 ## 先看这里
 - 用户入口：[README.md](README.md) ｜ 文档总目录：[docs/README.md](docs/README.md)
 - 公开文档子集与收录边界：[docs/README.md](docs/README.md)
-- 发布记录与最终包哈希：以发布页/本地发布目录发布记录与 `SHA256SUMS.txt` 为准（不写死）
+- 发布记录与最终包哈希：以 [GitHub Release v0.70.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.70.1) 与 `SHA256SUMS.txt` 为准（不写死）
 
-## 当前状态与验证
+## 当前状态与验证（0.70.1）
 - 变更记录：[docs/CHANGELOG.md](docs/CHANGELOG.md) ｜ 人话版：[docs/CHANGELOG-HUMAN.md](docs/CHANGELOG-HUMAN.md)
-- 测试验证：[docs/TESTING.md](docs/TESTING.md) ｜ 未完成/验证缺口（0.70.0）：[docs/UNFINISHED-0.70.md](docs/UNFINISHED-0.70.md) ｜ 0.62 历史：[docs/UNFINISHED-0.62.md](docs/UNFINISHED-0.62.md)
+- 测试验证：[docs/TESTING.md](docs/TESTING.md) ｜ 未完成/验证缺口：[docs/UNFINISHED-0.70.md](docs/UNFINISHED-0.70.md) ｜ 0.62 历史：[docs/UNFINISHED-0.62.md](docs/UNFINISHED-0.62.md)
 - 已知限制：[docs/LIMITATIONS.md](docs/LIMITATIONS.md) ｜ 开关默认值：[docs/FLAGS.md](docs/FLAGS.md) ｜ 合规/许可：[docs/COMPLIANCE.md](docs/COMPLIANCE.md)
 
-## 0.70.0 设计与实现（0.63 开发线特性归入 0.70.0；两件套发布版）
-- 总设计/许可：[docs/DESIGN-0.63.md](docs/DESIGN-0.63.md) ｜ [docs/0.63-LICENSE-INVENTORY.md](docs/0.63-LICENSE-INVENTORY.md)
+## 0.70.1 设计与实现
+- 总设计（含 0.70.1 取代说明）：[docs/DESIGN-0.63.md](docs/DESIGN-0.63.md) ｜ [docs/0.63-LICENSE-INVENTORY.md](docs/0.63-LICENSE-INVENTORY.md)
 - 强兼容/公开接口：[docs/DESIGN-0.63-COMPAT.md](docs/DESIGN-0.63-COMPAT.md) ｜ [docs/MOD-COMPAT-API.md](docs/MOD-COMPAT-API.md)
-- 组件/烘焙/打包：[docs/BAKING.md](docs/BAKING.md) ｜ [docs/MOD-PACKAGING.md](docs/MOD-PACKAGING.md)
+- 组件/打包：[docs/BAKING.md](docs/BAKING.md) ｜ [docs/MOD-PACKAGING.md](docs/MOD-PACKAGING.md)
 - 游戏配置：[docs/GAME-CONFIG.md](docs/GAME-CONFIG.md) ｜ 文件索引：[docs/IMPLEMENTATION-INDEX.md](docs/IMPLEMENTATION-INDEX.md)
-- 0.70.0 验证状态摘要：最新 Zulu 25 全量构建通过（EXIT=0、**TESTS 224/0**、6 项 agent smoke、`PATCH_DUMP_OK`；CT 93/93、shaded ASM 9.9.1 二进制）；W1-2 硬化 **259 PASS/0 FAIL**（12 组，RUN_EXIT=0）；W1-4 真实 Zulu25 Shenandoah @argfile exit 0/25.0.5.1；JDK28 非备份残留 52 文件/170 行、生产版本判断 0；W4 探针/合批修复；C4 接口 **55/55**（T5 6/6、T6 5/5、T7 4/4、T8 5/5、T9 1/1 离线）；W6 C1–C3 离线夹具 **359/359**（PS5.1 359/0 + pwsh7 359/0 = 718/0；墙钟 95.21s，维护者本地验证入口（本地开发脚本，不随公开发布包/公开仓库携带；Full5 结果）；B2–B7 已完成；6 模块、26 条清理规则、`-Strict`/FirstRun 闭环/退出码 21/22/12/stale txn/自更新联动；配置/参数逐键逐字节保留；托管 agent 顺序统一；未实机）；W3 两件套组件打包改版完成（final.zip 内嵌 FR 1.0.10/FRRC 0.6.1/HN 1.9.11/Vram 1.0.51 共 15 文件，不含 jdk25.zip；mod.zip；JDK25 首次安装在线下载 2 源；dry-run 99/99 PASS，dry-run final.zip 98 条目/66,464,189 B 仅参考；真实整包 HTTPS 下载未跑）；两件套后全量快速验证 EXIT=0（PS5.1 359/0 + pwsh7 359/0 = 718/0，totalWall 107.88s，run 20261223-015120）；夹具 Apply EXIT=0 actions=15（jdk-25 25.0.5.1、FR/Hypernova/VramOptimizer 落地、jdk-28+13 迁移）；**启动验证由用户最后自做；我方未实机启动**；完整游戏/92 Mod/旧存档/性能 A/B、真实安装器/卸载/自更新端到端未验；W3 免烘焙未实现；W7 全面优化推迟到 0.70.0 之后；外部 JDK 路径 `CompilerDirectivesFile` 探针缺陷已修复（FileOptions 加入该文件；维护者最终复跑通过（EXIT=0、failures=0）；LIMITATIONS）。
-- 验证/审计材料（内部记录，不随公开包）：由项目本地保留；公开包只含公开文档子集。
+- 0.70.1 验证摘要（2026-12-24 自动兼容修复最终版）：构建 `EXIT=0`、`TESTS passed=226 failed=0`、`TEST_COMPILE_OK sources=77`、`FRFIX_CLASS_OK bytes=4006`、`CORE_EXE_OK bytes=367104`；环境/启动器离线夹具 `Test-GalaxyEnv` **374/0**（PS5.1 全量含 pwsh7 段）；全量分片 `Run-FastVerify -Full` **ps51 374/0 + pwsh7 374/0 = 748/0**（51.59s）；安装/启动器/卸载场景验收 **15/15**；本地打包（`New-ReleasePackage.ps1`）`RP|PACKAGE_OK version=0.70.1 mainEntries=82 modEntries=14`、final.zip 82 条目、mod.zip 14 条目（无 bundled/ 组件包、无 Java 归档；具体大小/SHA256 见本地打包报告与 `SHA256SUMS.txt`）。LunaLib frfix 自动注入与字体 DDS 缓存自动清理已接入安装/修复/更新并完成 D 真机故障重放（dry-run exit=2 → apply exit=0 → 二次 dry-run exit=3）；D 实机到 Starsector 主菜单并截图（中文正常），C 启动 Hypernova 转 HD 字体后自动清理 11 条过期字体缓存并由用户确认可正常进入游戏；健康 C/D `--dump-ui` 输出 `features=27`/`兼容修复=正常`，启动器 `COMPAT_OK`/`COMPAT_WARN` 只读提醒不阻塞。真实安装器 GUI 全页点击/卸载/自更新端到端、完整游戏/存档/战斗/性能 A/B 未验；DD 完全未动、待用户用发布包自测；详见 [TESTING.md](docs/TESTING.md)、[UNFINISHED-0.70.md](docs/UNFINISHED-0.70.md)。
 
 ## 0.62 基线（历史发布 v0.62.0）
 - 需求/UI 契约：[docs/DESIGN-0.62-UPLINK.md](docs/DESIGN-0.62-UPLINK.md)

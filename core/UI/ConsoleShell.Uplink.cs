@@ -44,7 +44,7 @@ namespace GalaxyKernelCore.UI
                     uplinkWindow.Show();
                 }
                 catch (Exception error) { log.Warn("连接器窗口显示失败: " + error.Message); }
-                StartCable(); motionPolicy.Start(); ApplyMotionPreference(); frameClock.Start(uiRefreshRate); AutoApplyCpuOnStartup(); RefreshUplinkReport(); uplinkTimer.Start(); CheckBundledArchiveOnStartup(); CheckLastCrashOnStartup(); };
+                StartCable(); motionPolicy.Start(); ApplyMotionPreference(); frameClock.Start(uiRefreshRate); AutoApplyCpuOnStartup(); try { LegacyMikoBatFixer.Apply(paths, delegate(string message) { log.Info(message); }); } catch { } try { VicCompatFixer.Apply(paths, delegate(string message) { log.Info(message); }); } catch (Exception vicError) { log.Warn("VIC 兼容修复检查失败: " + vicError.Message); } RefreshUplinkReport(); uplinkTimer.Start(); CheckLastCrashOnStartup(); };
             Activated += delegate { if (cableOverlay != null) cableOverlay.SetActive(true); cableDirty = true; };
             Move += delegate { cableDirty = true; };
             Resize += delegate { cableDirty = true; };
@@ -200,8 +200,18 @@ namespace GalaxyKernelCore.UI
                 text.AppendLine("FORM " + ClientSize.Width + "x" + ClientSize.Height + " dpi=" + (IsHandleCreated ? CreateGraphics().DpiX : 0) + " autoscaleDim=" + AutoScaleDimensions.Width + " current=" + CurrentAutoScaleDimensions.Width + " mode=" + AutoScaleMode);
                 DumpControl(text, uplinkWindow, 0);
                 DumpControl(text, pagePnl(activePage), 0);
-                try { RuntimeReport rep = RuntimeReportService.Build(paths); text.AppendLine("REPORT features=" + rep.Features.Count + " components=" + rep.Components.Count + " todos=" + rep.Todos.Count); text.AppendLine("MEM " + rep.MemorySummary); text.AppendLine("LASTCRASH " + rep.LastCrashSummary + " | " + rep.LastCrashAvailability);
-                text.AppendLine("SYS " + rep.SystemSummary); foreach (FeatureStateItem fi in rep.Features) text.AppendLine("FEATURE " + fi.Name + " = " + fi.State); } catch (Exception ex) { text.AppendLine("REPORT_ERR " + ex.Message); }
+                try
+                {
+                    RuntimeReport rep = RuntimeReportService.Build(paths);
+                    text.AppendLine("REPORT features=" + rep.Features.Count + " components=" + rep.Components.Count + " todos=" + rep.Todos.Count);
+                    text.AppendLine("MEM " + rep.MemorySummary);
+                    text.AppendLine("LASTCRASH " + rep.LastCrashSummary + " | " + rep.LastCrashAvailability);
+                    text.AppendLine("SYS " + rep.SystemSummary);
+                    foreach (FeatureStateItem fi in rep.Features) text.AppendLine("FEATURE " + fi.Name + " = " + fi.State);
+                    foreach (FeatureStateItem ci in rep.Components) text.AppendLine("COMPONENT " + ci.Name + " = " + ci.State);
+                    foreach (string todo in rep.Todos) text.AppendLine("TODO " + todo);
+                }
+                catch (Exception ex) { text.AppendLine("REPORT_ERR " + ex.Message); }
                 File.WriteAllText(path, text.ToString());
             }
             catch { }

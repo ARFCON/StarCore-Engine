@@ -1,24 +1,6 @@
 {
   "schema": 1,
-  "engineVersion": "0.70.0",
-  "runtime": {
-    "name": "jdk25",
-    "vendor": "azul-zulu",
-    "version": "25.0.5.1",
-    "major": 25,
-    "acceptMinMajor": 25,
-    "dir": "jdk-25",
-    "legacyDirs": [
-      "jdk-28+13"
-    ],
-    "archive": "bundled/jdk25.zip",
-    "archiveName": "jdk25.zip",
-    "upstreamSha256": "01C1C4CFE8C0E04A22A46D3CD1DDD18B9DB9FB2A1B0A88FFD90E0AA57420845E",
-    "online": [
-      "https://cdn.azul.com/zulu/bin/zulu25.38.201-ca-jdk25.0.5.1-win_x64.zip",
-      "https://api.adoptium.net/v3/binary/latest/25/ga/windows/x64/jdk/hotspot/normal/eclipse"
-    ]
-  },
+  "engineVersion": "0.70.1",
   "mod": {
     "id": "galaxy_kernel",
     "dir": "mods/galaxy-kernel",
@@ -26,82 +8,6 @@
     "versionFile": "engine-version.txt",
     "modInfo": "mod_info.json"
   },
-  "agents": [
-    {
-      "id": "galaxy-kernel",
-      "line": "-javaagent:../mods/galaxy-kernel/agent/galaxy-kernel-agent.jar=../mods/galaxy-kernel/config/combat_turbo.properties",
-      "match": "galaxy-kernel-agent\\.jar",
-      "legacyMatch": "combat-turbo-agent\\.jar",
-      "requires": "mod:galaxy_kernel",
-      "required": true,
-      "owned": true
-    },
-    {
-      "id": "hypernova",
-      "line": "-javaagent:../mods/hypernova_infinite_engine/jars/hypernova.agent.jar",
-      "match": "hypernova\\.agent\\.jar",
-      "legacyMatch": "",
-      "requires": "dir:mods/hypernova_infinite_engine",
-      "required": false,
-      "owned": false
-    },
-    {
-      "id": "fr-cache",
-      "line": "-javaagent:fr-resource-cache-agent.jar=gameRoot=.,installRoot=..,cacheDir=..\\fr-resource-cache,flushDelaySeconds=30,memoryCacheMiB=128,maxFileSize=1048576",
-      "match": "fr-resource-cache-agent\\.jar",
-      "legacyMatch": "",
-      "requires": "file:starsector-core/fr.jar",
-      "required": false,
-      "owned": false
-    },
-    {
-      "id": "fr",
-      "line": "-javaagent:fr.jar",
-      "match": "fr\\.jar",
-      "legacyMatch": "",
-      "requires": "file:starsector-core/fr.jar",
-      "required": false,
-      "owned": false
-    }
-  ],
-  "launchFiles": {
-    "vmparams": "vmparams",
-    "frVmparams": "fr.vmparams",
-    "miko": [
-      "Miko_Simple.txt",
-      "Miko_Lite.txt"
-    ],
-    "mikoPattern": "Miko_*.txt",
-    "otherTxtPattern": "*.txt",
-    "bat": "Miko_Rouge.bat",
-    "batTemplateMarker": "GalaxyKernelLauncher.exe"
-  },
-  "components": [
-    {
-      "id": "fr",
-      "kind": "zip",
-      "archive": "bundled/fr.zip",
-      "target": "starsector-core",
-      "marker": "starsector-core/fr.jar",
-      "modId": null
-    },
-    {
-      "id": "hypernova",
-      "kind": "zip",
-      "archive": "bundled/hypernova.zip",
-      "target": "mods/hypernova_infinite_engine",
-      "marker": "mods/hypernova_infinite_engine/mod_info.json",
-      "modId": "hypernova_infinite_engine"
-    },
-    {
-      "id": "vramoptimizer",
-      "kind": "zip",
-      "archive": "bundled/vramoptimizer.zip",
-      "target": "mods/VramOptimizer",
-      "marker": "mods/VramOptimizer/mod_info.json",
-      "modId": "VramOptimizer"
-    }
-  ],
   "paths": {
     "tmpDir": ".galaxy-kernel-tmp",
     "lock": ".galaxy-kernel-tmp/env.lock",

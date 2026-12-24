@@ -183,18 +183,10 @@ namespace GalaxyKernelCore
             string modSource = Path.Combine(paths.PackageRoot, "mod", "galaxy-kernel", "jars", "galaxy-kernel-mod.jar");
             if (!CompareExpected(Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "agent", "galaxy-kernel-agent.jar"), agentSource, "agent", reasons)) ok = false;
             if (!CompareExpected(Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "jars", "galaxy-kernel-mod.jar"), modSource, "mod", reasons)) ok = false;
-            string launcherInstalled = Path.Combine(paths.GameRoot, "GalaxyKernelLauncher.exe");
-            if (!CompareExpected(launcherInstalled, FindLauncherSource(paths), "Launcher", reasons)) ok = false;
+            string launcherInstalled = paths.InstalledLauncherPath();
+            if (!CompareExpected(launcherInstalled, paths.LauncherSourcePath(), "Launcher", reasons)) ok = false;
             if (!CheckLiveState(paths, reasons)) ok = false;
             return ok;
-        }
-
-        private static string FindLauncherSource(PathOptions paths)
-        {
-            string root = Path.Combine(paths.PackageRoot, "GalaxyKernelLauncher.exe");
-            if (File.Exists(root)) return root;
-            string dist = Path.Combine(paths.PackageRoot, "dist", "GalaxyKernelLauncher.exe");
-            return File.Exists(dist) ? dist : null;
         }
 
         private static bool CompareExpected(string installedPath, string expectedPath, string label, List<string> reasons)
@@ -243,7 +235,8 @@ namespace GalaxyKernelCore
         {
             try
             {
-                foreach (string raw in File.ReadAllLines(statePath))
+                string text = File.ReadAllText(statePath);
+                foreach (string raw in text.Split(new char[] { (char)13, (char)10 }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     string line = raw.Trim();
                     if (line.Length == 0 || line[0] == '#') continue;
@@ -253,6 +246,11 @@ namespace GalaxyKernelCore
                     if (!string.Equals(key, "profile", StringComparison.OrdinalIgnoreCase)) continue;
                     return string.Equals(line.Substring(equals + 1).Trim(), "all", StringComparison.OrdinalIgnoreCase);
                 }
+                // 0.70.1 env apply writes a JSON state stamp (engineVersion + jarSha256) after a verified jar patch;
+                // accept it here so the console does not report a false "profile!=all" on a fresh install.
+                bool hasJarHash = text.IndexOf("\"jarSha256\"", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool hasVersion = text.IndexOf("\"engineVersion\"", StringComparison.OrdinalIgnoreCase) >= 0;
+                return hasJarHash && hasVersion;
             }
             catch { }
             return false;

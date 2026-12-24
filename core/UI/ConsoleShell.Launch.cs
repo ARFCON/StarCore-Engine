@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Forms;
 using GalaxyKernelCore.Game;
+using GalaxyKernelShared;
 
 namespace GalaxyKernelCore.UI
 {
@@ -17,32 +18,27 @@ namespace GalaxyKernelCore.UI
         {
             try
             {
-                if (!File.Exists(paths.JavaExe)) { log.Error("Java 25 尚未安装，请先点一键安装/修复"); return; }
-                if (!HasMikoArgFile(paths.GameRoot) && !File.Exists(Path.Combine(paths.GameRoot, "vmparams")))
+                LegacyMikoBatFixer.Apply(paths, delegate(string message) { log.Info(message); });
+                VicCompatFixer.Apply(paths, delegate(string message) { log.Info(message); });
+                string configured = GameConfig.ReadJavaPath(paths);
+                JavaRuntimeResolution java = JavaRuntime.Resolve(paths.GameRoot, paths.PackageRoot, string.IsNullOrEmpty(configured) ? null : configured, false);
+                foreach (string warning in java.Warnings) log.Warn(warning);
+                if (!java.Ok)
                 {
-                    log.Error("未找到启动参数（Miko_Simple.txt / Miko_Lite.txt / vmparams）；请运行一键安装 / 修复，或检查游戏目录: " + paths.GameRoot);
+                    log.Error("未找到可用 Java 17+（任意厂商，JRE/JDK 均可）: " + java.Error);
+                    ConsoleDialog.Show(this, "需要 Java 17+", "未找到可用的 Java 17+。\n\n请在「设置」中填写 Java 路径（java.exe 或 JDK/JRE 目录），或安装任意 Java 17+。\n\n" + java.Error, DialogTone.Warning);
                     return;
                 }
-                string argFile = FindLaunchArgFile();
                 string launcher = ResolveLaunchLauncher();
-                string args = "--game-root \"" + paths.GameRoot + "\" --package-root \"" + paths.PackageRoot + "\"";
-                if (argFile != null) args += " --argfile \"" + argFile + "\"";
-                if (GameConfig.ReadPerformance(paths).SafeMode) args += " --safe-mode";
-                if (highPriority) args += " --priority high";
-                if (launcher != null)
-                {
-                    StartWithVerb(launcher, args, elevated);
-                    log.Info((elevated ? "已请求管理员启动 " : "") + (highPriority ? "已优先启动 GalaxyKernelLauncher（high priority）" : "已启动 GalaxyKernelLauncher"));
-                    return;
-                }
-                string bat = Path.Combine(paths.GameRoot, "Miko_Rouge.bat");
-                if (File.Exists(bat))
-                {
-                    log.Warn("GalaxyKernelLauncher 缺失，回退启动 Miko_Rouge.bat（兼容旧名）");
-                    StartWithVerb(bat, string.Empty, elevated);
-                    return;
-                }
-                log.Error("启动器缺失: " + Path.Combine(paths.GameRoot, "GalaxyKernelLauncher.exe"));
+                if (launcher == null) { log.Error("启动器缺失（游戏根/包根/包内 dist）: " + paths.GameLauncherPath + " / " + paths.PackageLauncherPath + " / " + paths.PackageDistLauncherPath); return; }
+                StringBuilder args = new StringBuilder();
+                args.Append("--game-root ").Append(QuoteArgument(paths.GameRoot));
+                args.Append(" --package-root ").Append(QuoteArgument(paths.PackageRoot));
+                args.Append(" --java ").Append(QuoteArgument(java.Exe));
+                if (GameConfig.ReadPerformance(paths).SafeMode) args.Append(" --safe-mode");
+                if (highPriority) args.Append(" --priority high");
+                StartWithVerb(launcher, args.ToString(), elevated);
+                log.Info((elevated ? "已请求管理员启动 " : "") + (highPriority ? "已优先启动 GalaxyKernelLauncher（high priority，Java " + java.Major + "）" : "已启动 GalaxyKernelLauncher（Java " + java.Major + "）"));
             }
             catch (Win32Exception cancel)
             {
@@ -52,6 +48,11 @@ namespace GalaxyKernelCore.UI
             catch (Exception error) { log.Error((elevated ? "管理员启动失败: " : (highPriority ? "优先启动失败: " : "启动失败: ")) + error.Message); }
         }
 
+        private static string QuoteArgument(string value)
+        {
+            if (value == null) return "\"\"";
+            return "\"" + value.Replace("\"", "\\\"") + "\"";
+        }
         private void StartWithVerb(string fileName, string arguments, bool elevated)
         {
             ProcessStartInfo info = new ProcessStartInfo();
@@ -60,29 +61,13 @@ namespace GalaxyKernelCore.UI
             Process.Start(info);
         }
 
-        private string FindLaunchArgFile()
-        {
-            string simple = Path.Combine(paths.GameRoot, "Miko_Simple.txt");
-            if (File.Exists(simple)) return simple;
-            string lite = Path.Combine(paths.GameRoot, "Miko_Lite.txt");
-            if (File.Exists(lite)) return lite;
-            try
-            {
-                foreach (string file in Directory.GetFiles(paths.GameRoot, "Miko_*.txt"))
-                {
-                    try { if (File.ReadAllText(file).Contains("StarfarerLauncher")) return file; } catch { }
-                }
-            }
-            catch { }
-            return null;
-        }
-
         private string ResolveLaunchLauncher()
         {
-            string gameLauncher = Path.Combine(paths.GameRoot, "GalaxyKernelLauncher.exe");
-            string packageLauncher = Path.Combine(paths.PackageRoot, "dist", "GalaxyKernelLauncher.exe");
-            bool packageExists = File.Exists(packageLauncher);
-            bool gameExists = File.Exists(gameLauncher);
+            string gameLauncher = paths.GameLauncherPath;
+            string packageLauncher = paths.PackageDistLauncherPath;
+            string packageRootLauncher = paths.PackageLauncherPath;
+            bool packageExists = !string.IsNullOrEmpty(packageLauncher) && File.Exists(packageLauncher);
+            bool gameExists = !string.IsNullOrEmpty(gameLauncher) && File.Exists(gameLauncher);
             if (packageExists && gameExists)
             {
                 try
@@ -108,6 +93,7 @@ namespace GalaxyKernelCore.UI
             }
             if (gameExists) return gameLauncher;
             if (packageExists) return packageLauncher;
+            if (!string.IsNullOrEmpty(packageRootLauncher) && File.Exists(packageRootLauncher)) return packageRootLauncher;
             return null;
         }
 

@@ -28,7 +28,7 @@ function Get-EnvCompatCleanupPlan([hashtable]$Context, [object]$Migrations, [str
         if ($rule.type -eq "prune-backups") {
             $keep = [int]$rule.keepLatest; if ($keep -le 0) { $keep = [int]$ret.keepPerFile }; if ($keep -le 0) { $keep = 2 }
             $days = [double]$rule.maxAgeDays; if ($days -le 0) { $days = [double]$ret.oldDays }; if ($days -le 0) { $days = 30 }
-            $dirs = @($gameRoot, (Join-Path $gameRoot "starsector-core"), (Join-Path $gameRoot "mods"), (Join-Path $gameRoot "mikohime"))
+            $dirs = @($gameRoot, (Join-Path $gameRoot "starsector-core"), (Join-Path $gameRoot "mods"))
             foreach ($d in $dirs) {
                 if (-not (Test-Path -LiteralPath $d -PathType Container)) { continue }
                 $files = @(Get-ChildItem -LiteralPath $d -File -Filter "*.bak-galaxykernel-*" -ErrorAction SilentlyContinue)
@@ -60,17 +60,6 @@ function Get-EnvCompatCleanupPlan([hashtable]$Context, [object]$Migrations, [str
             if (Test-Path -LiteralPath $modsDir -PathType Container) {
                 $dirs = @(Get-ChildItem -LiteralPath $modsDir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "^(hypernova_infinite_engine|VramOptimizer)\.bak-galaxykernel-" } | Sort-Object @{ Expression = { $_.LastWriteTime }; Descending = $true }, @{ Expression = { $_.Name }; Descending = $true })
                 for ($i = $keep; $i -lt $dirs.Count; $i++) { $d = $dirs[$i]; if (((Get-Date) - $d.LastWriteTime).TotalDays -le $days) { continue }; $rel = $d.FullName.Substring($gameRoot.TrimEnd([char]92, [char]47).Length + 1).Replace("\", "/"); Add-MoveAction $rid $cat $d.FullName $rel "dir" ($rid + "-" + $d.Name) }
-            }
-        }
-        elseif ($rule.type -eq "cleanup-package-archive") {
-            $days = [double]$rule.minAgeDays; if ($days -le 0) { $days = 7 }
-            $complete = $true; $need = @(); if ($manifest.runtime.archive) { $need += (Split-Path -Leaf ([string]$manifest.runtime.archive)) }; foreach ($c in @($manifest.components)) { $need += (Split-Path -Leaf ([string]$c.archive)) }
-            foreach ($n in $need) { if (-not (Test-Path -LiteralPath (Join-Path (Join-Path $packageRoot "bundled") $n) -PathType Leaf)) { $complete = $false } }
-            if ($complete) {
-                foreach ($f in @(Get-ChildItem -LiteralPath $packageRoot -File -Filter ([string]$rule.pattern) -ErrorAction SilentlyContinue)) {
-                    if (((Get-Date) - $f.LastWriteTime).TotalDays -le $days) { continue }
-                    Add-MoveAction $rid $cat $f.FullName ("package/" + $f.Name) "file" ($rid + "-" + $f.Name)
-                }
             }
         }
         elseif ($rule.type -eq "orphan-cache-dirs") {

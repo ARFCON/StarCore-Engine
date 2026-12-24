@@ -5,7 +5,7 @@
 
 本页提供公开的长期主题入口，不记录内部工作信息；当前状态、最终 hash 与发布结论见 [INDEX.md](../INDEX.md) 与发布记录/`SHA256SUMS.txt`。
 
-## 0.70.0 主题入口
+## 0.70.1 主题入口
 
 | 主题 | 文档 |
 |---|---|
@@ -14,7 +14,7 @@
 | 设计契约 | [DESIGN-0.63.md](DESIGN-0.63.md)、[DESIGN-0.63-COMPAT.md](DESIGN-0.63-COMPAT.md) |
 | 公开 Mod 接口 | [MOD-COMPAT-API.md](MOD-COMPAT-API.md) |
 | 开关/默认值 | [FLAGS.md](FLAGS.md) |
-| 组件/烘焙 | [BAKING.md](BAKING.md)、[MOD-PACKAGING.md](MOD-PACKAGING.md) |
+| 组件/工坊/打包 | [BAKING.md](BAKING.md)、[MOD-PACKAGING.md](MOD-PACKAGING.md) |
 | 许可/合规 | [COMPLIANCE.md](COMPLIANCE.md)、[0.63-LICENSE-INVENTORY.md](0.63-LICENSE-INVENTORY.md) |
 | 游戏设置映射 | [GAME-CONFIG.md](GAME-CONFIG.md) |
 | 测试/限制/未完成 | [TESTING.md](TESTING.md)、[LIMITATIONS.md](LIMITATIONS.md)、[UNFINISHED-0.70.md](UNFINISHED-0.70.md) |

@@ -1,5 +1,5 @@
-﻿#requires -Version 5.1
-# GalaxyEnv.Common.psm1 - read-only contract helpers, text preservation, JSON, launch-file discovery.
+#requires -Version 5.1
+# GalaxyEnv.Common.psm1 - read-only contract helpers, text preservation, JSON, mod discovery.
 Set-StrictMode -Off
 
 function Read-EnvJson([string]$Path) {
@@ -130,15 +130,13 @@ function Get-EnvManifest([string]$PackageRoot, [string]$GameRoot, [string]$Confi
         }
     }
     $fallback = [pscustomobject]@{
-        schema = 1; engineVersion = "0.70.0"
-        runtime = [pscustomobject]@{ name = "jdk25"; vendor = "azul-zulu"; version = "25.0.5.1"; major = 25; acceptMinMajor = 25; dir = "jdk-25"; legacyDirs = @("jdk-28+13"); archive = "bundled/jdk25.zip"; archiveName = "jdk25.zip"; upstreamSha256 = "01C1C4CFE8C0E04A22A46D3CD1DDD18B9DB9FB2A1B0A88FFD90E0AA57420845E"; online = @() }
+        schema = 1; engineVersion = "0.70.1"
         mod = [pscustomobject]@{ id = "galaxy_kernel"; dir = "mods/galaxy-kernel"; packageDir = "mod/galaxy-kernel"; versionFile = "engine-version.txt"; modInfo = "mod_info.json" }
-        launchFiles = [pscustomobject]@{ vmparams = "vmparams"; frVmparams = "fr.vmparams"; miko = @("Miko_Simple.txt", "Miko_Lite.txt"); mikoPattern = "Miko_*.txt"; otherTxtPattern = "*.txt"; bat = "Miko_Rouge.bat"; batTemplateMarker = "GalaxyKernelLauncher.exe" }
         paths = [pscustomobject]@{ tmpDir = ".galaxy-kernel-tmp"; lock = ".galaxy-kernel-tmp/env.lock"; stateDir = "starcore-data/env"; lastApply = "starcore-data/env/last-apply.json"; logsDir = "starcore-data/logs"; disabledMods = "starcore-data/disabled-mods.json"; migrationsState = "starcore-data/migrations-state.json"; compatBackups = "starcore-data/backups" }
         backup = [pscustomobject]@{ suffix = ".bak-galaxykernel-"; keepPerFile = 2 }
         compat = [pscustomobject]@{ rulesFile = "config/migrations.json"; overlapRulesFile = "config/overlap-mod-rules.json"; autoDisableOverlap = $true }
         jar = [pscustomobject]@{ stateFile = "starsector-core/starfarer_obf.jar.galaxy-kernel.state"; converterScript = "scripts/Convert-GalaxyKernel.ps1"; converterJar = "dist/galaxy-converter.jar" }
-        agents = @(); components = @()
+        components = @()
     }
     return @{ Manifest = $fallback; Path = ""; Sha256 = ""; Source = "fallback" }
 }
@@ -151,22 +149,6 @@ function Get-EnvRulesFile([string]$PackageRoot, [string]$GameRoot, [string]$Conf
     $candidates += (Join-Path $PSScriptRoot ("..\..\" + $Rel.Replace("/", "\")))
     foreach ($c in $candidates) { if ($c -and (Test-Path -LiteralPath $c)) { return $c } }
     return ""
-}
-
-function Get-EnvJavaInfo([string]$JavaExe) {
-    if (-not $JavaExe -or -not (Test-Path -LiteralPath $JavaExe)) { return @{ Ok = $false; Major = 0; Text = ""; TimedOut = $false } }
-    try {
-        $psi = New-Object System.Diagnostics.ProcessStartInfo
-        $psi.FileName = $JavaExe; $psi.Arguments = "-version"; $psi.UseShellExecute = $false
-        $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
-        $p = [System.Diagnostics.Process]::Start($psi)
-        $errTask = $p.StandardError.ReadToEndAsync(); $outTask = $p.StandardOutput.ReadToEndAsync()
-        if (-not $p.WaitForExit(5000)) { try { $p.Kill() } catch { }; return @{ Ok = $false; Major = 0; Text = "timeout"; TimedOut = $true } }
-        $text = $outTask.GetAwaiter().GetResult() + $errTask.GetAwaiter().GetResult()
-        $major = 0
-        if ($text -match 'version\s+"(\d+)(?:\.(\d+))?') { $major = [int]$Matches[1]; if ($major -eq 1 -and $Matches[2]) { $major = [int]$Matches[2] } }
-        return @{ Ok = ($major -gt 0); Major = $major; Text = $text.Trim(); TimedOut = $false }
-    } catch { return @{ Ok = $false; Major = 0; Text = $_.Exception.Message; TimedOut = $false } }
 }
 
 function Get-EnvMods([string]$GameRoot) {
@@ -226,36 +208,6 @@ function Set-EnvEnabledModsRaw([string]$Path, [string[]]$Ids, [string]$OldRaw) {
     Write-EnvTextAtomic -Path $Path -Text $raw -Bom $false
 }
 
-function Get-EnvLaunchFiles([string]$GameRoot, [object]$Manifest) {
-    $result = @()
-    $launch = $Manifest.launchFiles
-    $base = ([System.IO.Path]::GetFullPath($GameRoot)).TrimEnd([char]92, [char]47)
-    $names = New-Object System.Collections.Generic.HashSet[string]
-    $add = {
-        param([string]$full, [string]$kind)
-        if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { return }
-        if (-not ($names.Add($full.ToLowerInvariant()))) { return }
-        $rel = $full.Substring($base.Length).TrimStart([char]92, [char]47).Replace('\', '/')
-        $script:__launchResult += @{ Path = $full; Leaf = (Split-Path -Leaf $full); Kind = $kind; Rel = $rel }
-    }
-    $script:__launchResult = @()
-    & $add (Join-Path $GameRoot $launch.vmparams) 'vmparams'
-    & $add (Join-Path $GameRoot $launch.frVmparams) 'fr-vmparams'
-    & $add (Join-Path $GameRoot 'starsector-core\fr.vmparams') 'fr-vmparams'
-    foreach ($name in @($launch.miko)) { & $add (Join-Path $GameRoot $name) 'miko' }
-    foreach ($f in @(Get-ChildItem -LiteralPath $GameRoot -Filter $launch.mikoPattern -File -ErrorAction SilentlyContinue)) {
-        $text = ''; try { $text = [System.IO.File]::ReadAllText($f.FullName) } catch { }
-        if ($text -match 'StarfarerLauncher') { & $add $f.FullName 'miko' }
-    }
-    foreach ($f in @(Get-ChildItem -LiteralPath $GameRoot -Filter $launch.otherTxtPattern -File -ErrorAction SilentlyContinue)) {
-        $text = ''; try { $text = [System.IO.File]::ReadAllText($f.FullName) } catch { }
-        if ($text -match 'StarfarerLauncher' -and $text -match '(^|\s)(-classpath|-cp|--class-path)(\s|=)') { & $add $f.FullName 'other-txt' }
-    }
-    $bat = Join-Path $GameRoot $launch.bat
-    if (Test-Path -LiteralPath $bat -PathType Leaf) { $script:__launchResult += @{ Path = $bat; Leaf = (Split-Path -Leaf $bat); Kind = 'bat'; Rel = [string]$launch.bat } }
-    return $script:__launchResult
-}
-
 function Merge-EnvProperties([string]$DefaultText, [string]$UserText) {
     # User config preservation: keep user text byte-for-byte (values/unknown keys/order/comments/EOL); append only default keys missing from user.
     if (-not $UserText) { return $DefaultText }
@@ -302,8 +254,16 @@ function Get-EnvProcessBlock([string]$GameRoot) {
     try {
         foreach ($p in @(Get-Process -ErrorAction SilentlyContinue)) {
             if ($p.Id -eq $PID) { continue }
+            $name = [string]$p.ProcessName
+            # StarCore's own executables (core console, launcher, silent launcher) must never count as the game.
+            if ($name -like 'GalaxyKernel*') { continue }
             $path = ""; try { $path = $p.Path } catch { }
-            if ($path -and $path.ToLowerInvariant().StartsWith($root + [string][char]92)) { $hits += ($p.ProcessName + ":" + $p.Id) }
+            if (-not ($path -and $path.ToLowerInvariant().StartsWith($root + [string][char]92))) { continue }
+            if (($name -eq 'java') -or ($name -eq 'javaw')) {
+                $cmd = ''; try { $ci = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $p.Id) -ErrorAction SilentlyContinue; if ($ci) { $cmd = [string]$ci.CommandLine } } catch { }
+                if ($cmd -match 'galaxy-converter|GalaxyKernelCore|GalaxyKernelLauncher|galaxy-api') { continue }
+            }
+            $hits += ($name + ":" + $p.Id)
         }
     } catch { }
     return $hits
@@ -352,6 +312,186 @@ function Get-EnvTextSha256([string]$Text) {
         $sha = [System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes([string]$Text))
         return ([System.BitConverter]::ToString($sha).Replace("-", "").ToLowerInvariant())
     } catch { return "" }
+}
+
+function Initialize-EnvZipAssembly {
+    try {
+        if (-not ('System.IO.Compression.ZipArchive' -as [type])) { Add-Type -AssemblyName System.IO.Compression -ErrorAction Stop }
+        if (-not ('System.IO.Compression.ZipFile' -as [type])) { Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop }
+    } catch { }
+}
+
+function Test-EnvJarHasEntry([string]$JarPath, [string]$EntryName) {
+    if (-not $JarPath -or -not (Test-Path -LiteralPath $JarPath -PathType Leaf)) { return $false }
+    Initialize-EnvZipAssembly
+    try {
+        $zip = [System.IO.Compression.ZipFile]::OpenRead($JarPath)
+        try { foreach ($entry in $zip.Entries) { if ([string]$entry.FullName -eq $EntryName) { return $true } } } finally { $zip.Dispose() }
+    } catch { }
+    return $false
+}
+
+function Get-EnvJarEntrySha256([string]$JarPath, [string]$EntryName) {
+    if (-not $JarPath -or -not (Test-Path -LiteralPath $JarPath -PathType Leaf)) { return "" }
+    Initialize-EnvZipAssembly
+    try {
+        $zip = [System.IO.Compression.ZipFile]::OpenRead($JarPath)
+        try {
+            foreach ($entry in $zip.Entries) {
+                if ([string]$entry.FullName -ne $EntryName) { continue }
+                $stream = $entry.Open()
+                try {
+                    $ms = New-Object System.IO.MemoryStream
+                    try { $stream.CopyTo($ms); $bytes = $ms.ToArray() } finally { $ms.Dispose() }
+                } finally { $stream.Dispose() }
+                $sha = [System.Security.Cryptography.SHA256]::Create().ComputeHash($bytes)
+                return ([System.BitConverter]::ToString($sha).Replace('-', '').ToUpperInvariant())
+            }
+        } finally { $zip.Dispose() }
+    } catch { }
+    return ""
+}
+
+function Test-EnvJarLunaLoaderReferencesFrfix([string]$JarPath) {
+    if (-not $JarPath -or -not (Test-Path -LiteralPath $JarPath -PathType Leaf)) { return $false }
+    Initialize-EnvZipAssembly
+    try {
+        $zip = [System.IO.Compression.ZipFile]::OpenRead($JarPath)
+        try {
+            foreach ($entry in $zip.Entries) {
+                if (-not ([string]$entry.FullName).EndsWith('LunaSettingsLoader.class', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+                $stream = $entry.Open()
+                try {
+                    $ms = New-Object System.IO.MemoryStream
+                    try { $stream.CopyTo($ms); $text = [System.Text.Encoding]::ASCII.GetString($ms.ToArray()) } finally { $ms.Dispose() }
+                } finally { $stream.Dispose() }
+                if ($text.Contains('frfix/CsvFix')) { return $true }
+            }
+        } finally { $zip.Dispose() }
+    } catch { }
+    return $false
+}
+
+function Get-EnvLunaLibFrfixRequirement([string]$GameRoot) {
+    $result = @{ Required = $false; Jars = @(); Errors = @() }
+    $modsDir = Join-Path $GameRoot 'mods'
+    if (-not (Test-Path -LiteralPath $modsDir -PathType Container)) { return $result }
+    $jars = New-Object System.Collections.ArrayList
+    foreach ($mod in @(Get-ChildItem -LiteralPath $modsDir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^lunalib$' })) {
+        $jarDir = Join-Path $mod.FullName 'jars'
+        if (-not (Test-Path -LiteralPath $jarDir -PathType Container)) { continue }
+        foreach ($f in @(Get-ChildItem -LiteralPath $jarDir -File -Filter '*.jar' -ErrorAction SilentlyContinue)) {
+            try {
+                if (Test-EnvJarLunaLoaderReferencesFrfix $f.FullName) { $result.Required = $true; [void]$jars.Add($f.FullName) }
+            } catch { [void]$result.Errors.Add('FRFIX_SCAN_ERROR ' + $f.Name + ': ' + $_.Exception.Message) }
+        }
+    }
+    $result.Jars = @($jars.ToArray())
+    return $result
+}
+
+function Get-EnvFrfixAsset([string]$PackageRoot) {
+    $path = Join-Path $PackageRoot 'scripts\lib\frfix\CsvFix.class'
+    $r = @{ Path = $path; Exists = $false; Valid = $false; Bytes = 0; Sha256 = ''; Error = '' }
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $r.Error = 'FRFIX_ASSET_MISSING'; return $r }
+    $r.Exists = $true; $r.Bytes = (Get-Item -LiteralPath $path).Length; $r.Sha256 = Get-EnvFileSha256 $path
+    try {
+        $bytes = [System.IO.File]::ReadAllBytes($path)
+        if ($bytes.Length -lt 8 -or $bytes[0] -ne 0xCA -or $bytes[1] -ne 0xFE -or $bytes[2] -ne 0xBA -or $bytes[3] -ne 0xBE) { $r.Error = 'FRFIX_ASSET_INVALID'; return $r }
+        $text = [System.Text.Encoding]::ASCII.GetString($bytes)
+        if (-not $text.Contains('loadCsv')) { $r.Error = 'FRFIX_ASSET_INVALID'; return $r }
+    } catch { $r.Error = 'FRFIX_ASSET_INVALID'; return $r }
+    $r.Valid = $true; return $r
+}
+
+function Get-EnvPngSize([string]$Path) {
+    $r = @{ Ok = $false; Width = 0; Height = 0 }
+    try {
+        $fs = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        try {
+            $buf = New-Object byte[] 24
+            $n = $fs.Read($buf, 0, 24)
+            if ($n -eq 24 -and $buf[0] -eq 0x89 -and $buf[1] -eq 0x50 -and $buf[2] -eq 0x4E -and $buf[3] -eq 0x47) {
+                $w = ([int]$buf[16] * 16777216) + ([int]$buf[17] * 65536) + ([int]$buf[18] * 256) + [int]$buf[19]
+                $h = ([int]$buf[20] * 16777216) + ([int]$buf[21] * 65536) + ([int]$buf[22] * 256) + [int]$buf[23]
+                if ($w -gt 0 -and $h -gt 0) { $r.Width = $w; $r.Height = $h; $r.Ok = $true }
+            }
+        } finally { $fs.Dispose() }
+    } catch { }
+    return $r
+}
+
+function Get-EnvDdsSize([string]$Path) {
+    $r = @{ Ok = $false; Width = 0; Height = 0 }
+    try {
+        $fs = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        try {
+            $buf = New-Object byte[] 20
+            $n = $fs.Read($buf, 0, 20)
+            if ($n -eq 20 -and $buf[0] -eq 0x44 -and $buf[1] -eq 0x44 -and $buf[2] -eq 0x53 -and $buf[3] -eq 0x20) {
+                $h = [int]$buf[12] + ([int]$buf[13] * 256) + ([int]$buf[14] * 65536) + ([int]$buf[15] * 16777216)
+                $w = [int]$buf[16] + ([int]$buf[17] * 256) + ([int]$buf[18] * 65536) + ([int]$buf[19] * 16777216)
+                if ($w -gt 0 -and $h -gt 0) { $r.Width = $w; $r.Height = $h; $r.Ok = $true }
+            }
+        } finally { $fs.Dispose() }
+    } catch { }
+    return $r
+}
+
+function Get-EnvFontDdsStaleEntries([string]$GameRoot) {
+    $meta = Join-Path (Join-Path $GameRoot 'mods\DDSCache\starsector-core') 'dds_metadata.json'
+    $result = @{ Applicable = $false; MetadataPath = $meta; Total = 0; FontEntries = 0; Stale = @(); StaleCount = 0; Error = '' }
+    if (-not (Test-Path -LiteralPath $meta -PathType Leaf)) { return $result }
+    $result.Applicable = $true
+    try { $doc = Read-EnvJson $meta } catch { $result.Error = 'FONT_METADATA_INVALID'; return $result }
+    if ($null -eq $doc) { $result.Error = 'FONT_METADATA_INVALID'; return $result }
+    $entries = @($doc)
+    $result.Total = $entries.Count
+    $stale = New-Object System.Collections.ArrayList
+    $gameFull = [System.IO.Path]::GetFullPath($GameRoot).TrimEnd([char]92, [char]47)
+    $ddsBase = ([System.IO.Path]::GetFullPath((Join-Path $GameRoot 'mods\DDSCache')).TrimEnd([char]92, [char]47)) + [string][char]92
+    $srcBase = $gameFull + [string][char]92
+    for ($i = 0; $i -lt $entries.Count; $i++) {
+        $e = $entries[$i]
+        if ($null -eq $e) { continue }
+        $rel = [string]$e.RelativeImagePath
+        $relNorm = $rel.Replace('/', '\')
+        if (-not $relNorm.ToLowerInvariant().StartsWith('graphics\fonts\')) { continue }
+        $result.FontEntries++
+        $reason = ''
+        $ddsRaw = [string]$e.DDSFilePath
+        $ddsPath = ''
+        if ($ddsRaw) {
+            try { $ddsPath = [System.IO.Path]::GetFullPath((Join-Path $GameRoot ($ddsRaw.TrimStart([char]92, [char]47)))) } catch { $ddsPath = '' }
+        }
+        if ($ddsPath -and -not $ddsPath.ToLowerInvariant().StartsWith($ddsBase.ToLowerInvariant())) { $ddsPath = '' }
+        if (-not $ddsRaw -or -not $ddsPath -or -not (Test-Path -LiteralPath $ddsPath -PathType Leaf)) {
+            $reason = 'DDS_MISSING'
+        } else {
+            $modFolder = [string]$e.ModFolderName; if (-not $modFolder) { $modFolder = 'starsector-core' }
+            if ($modFolder -eq 'starsector-core') { $srcRoot = Join-Path $GameRoot 'starsector-core' } else { $srcRoot = Join-Path (Join-Path $GameRoot 'mods') $modFolder }
+            $srcPath = ''
+            try { $srcPath = [System.IO.Path]::GetFullPath((Join-Path $srcRoot $relNorm)) } catch { $srcPath = '' }
+            if ($srcPath -and $srcPath.ToLowerInvariant().StartsWith($srcBase.ToLowerInvariant()) -and (Test-Path -LiteralPath $srcPath -PathType Leaf)) {
+                $ss = Get-EnvPngSize $srcPath
+                if ($ss.Ok) {
+                    $ddsSize = Get-EnvDdsSize $ddsPath
+                    $metaW = 0; $metaH = 0
+                    try { if ($null -ne $e.Width) { $metaW = [int]$e.Width }; if ($null -ne $e.Height) { $metaH = [int]$e.Height } } catch { }
+                    $mismatch = $false
+                    if ($ddsSize.Ok -and ($ddsSize.Width -ne $ss.Width -or $ddsSize.Height -ne $ss.Height)) { $mismatch = $true }
+                    if ($metaW -gt 0 -and $metaH -gt 0 -and ($metaW -ne $ss.Width -or $metaH -ne $ss.Height)) { $mismatch = $true }
+                    if ($mismatch) { $reason = 'DIMENSION_MISMATCH' }
+                }
+            } else {
+                $bakHint = $relNorm.ToLowerInvariant().Contains('_bak') -or $ddsRaw.ToLowerInvariant().Contains('_bak')
+                if ($bakHint) { $reason = 'SOURCE_MISSING_BACKUP' }
+            }
+        }
+        if ($reason) { [void]$stale.Add(@{ Index = $i; RelativeImagePath = $rel; DDSFilePath = $ddsRaw; DdsPath = $ddsPath; Reason = $reason }) }
+    }
+    $result.Stale = @($stale.ToArray()); $result.StaleCount = $stale.Count
+    return $result
 }
 
 Export-ModuleMember -Function *

@@ -1,4 +1,4 @@
-> Stale: 2026-12-23 已复核（0.70.0 复核：设置映射不变；0.62 基线审计中的 `jdk-28+13` 仅作历史来源说明，0.70.0 运行时为 Zulu 25.0.5.1）
+> Stale: 2026-12-23 已复核（0.70.1 复核：设置映射不变；0.62 基线审计中的 `jdk-28+13`/JDK 源码仅为历史来源说明，0.70.1 由用户自备任意 Java 17+，星核不捆绑/不下载/不安装 Java；启动参数由星核启动器自建）
 > 单一源入口：[INDEX.md](../INDEX.md)
 
 # 游戏设置/按键后端审计（Starsector 0.98a-RC8）
@@ -9,7 +9,7 @@
 ## 1. 审计来源
 
 - 反编译源码：`<反编译参考目录>\decomp\com\fs\starfarer\launcher\ooOO.java`（设置读写与偏好键常量）、`launcher\opengl\GLLauncher.java`（启动器显示/声音设置读写，约 450-460、1047-1055 行）、`loading\LoadingUtils.java`。
-- JDK 源码：`<游戏根>\jdk-28+13\lib\src.zip`（0.62 审计基线；0.70.0 为 Zulu 25.0.5.1）内 `java.prefs/java/util/prefs/WindowsPreferences.java` 与 `Base64.java`（Java Preferences 的 Windows 注册表编解码）。
+- JDK 源码：`<游戏根>\jdk-28+13\lib\src.zip`（0.62 审计基线；0.70.1 由用户自备 Java 17+，不再绑定 Zulu/JDK 版本）内 `java.prefs/java/util/prefs/WindowsPreferences.java` 与 `Base64.java`（Java Preferences 的 Windows 注册表编解码）。
 - 运行样本：本机 `<游戏根>`；通过 JDK 17 `Preferences.userRoot().node("com/fs/starfarer")` 只读导出 Java 解码后的键/值，并与 `HKCU\Software\JavaSoft\Prefs\com\fs\starfarer` 原始注册表值对照（只读，未写入）。
 - 配置基线：`<游戏根>\starsector-core\data\config\settings.json`（只读抽查：`defaultBattleSize=2000`、`autosaveEnabledByDefault=true`、`autosaveDefaultIntervalMinutes=30f`、`maxAASamples=16`、`cjkMode=true`、`localeOverride="en_US"`、`legacyLauncher=false`、`enableLauncherWarnings=true`）。
 

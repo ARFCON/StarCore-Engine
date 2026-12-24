@@ -1,6 +1,6 @@
-# 星核引擎 Mod 适配接口（Galaxy Compat API）v1.0（C4 已实现；0.70.0 发布准备；未实机/未发布）
+# 星核引擎 Mod 适配接口（Galaxy Compat API）v1.0（C4 已实现；0.70.0 起发布；未实机）
 
-> Stale: 2026-12-23 已复核 ｜ 状态：**C4 已补全（B7 交付；已纳入 0.70.0 发布准备）**：最新 Zulu25 全量构建 EXIT=0、**TESTS 224/0（含 C4 55/55）**、API jar 17 源/21 class/major 61；**未实机/未发布/未部署**，真实游戏 E2E/T9 实机热路径未测；C1–C3 已实现（离线夹具 359/359（PS5.1+pwsh7 各 359/0，合计 718/0；墙钟 95.21s；B2–B7 已完成）；未实机；残余见 UNFINISHED-0.70 §5；发布前待独立复验）；完整验收见 [DESIGN-0.63-COMPAT.md](DESIGN-0.63-COMPAT.md) §6 与本文件 §11/§13；启动验证由用户最后自做，我方未实机启动
+> Stale: 2026-12-23 已复核 ｜ 状态：**C4 已补全（B7 交付；0.70.0 起发布）**：最新 Zulu25 全量构建 EXIT=0、**TESTS 224/0（含 C4 55/55）**、API jar 17 源/21 class/major 61；**未实机（0.70.1 已发布）**，真实游戏 E2E/T9 实机热路径未测；C1–C3 已实现（离线夹具 359/359（PS5.1+pwsh7 各 359/0，合计 718/0；墙钟 95.21s；B2–B7 已完成）；未实机；残余见 UNFINISHED-0.70 §5；发布前待独立复验）；完整验收见 [DESIGN-0.63-COMPAT.md](DESIGN-0.63-COMPAT.md) §6 与本文件 §11/§13；启动验证由用户最后自做，我方未实机启动
 > 单一源入口：[INDEX.md](../INDEX.md)
 > 读者：Starsector Mod 作者、整合包作者、星核引擎（galaxy-kernel）集成者
 > 公开约定：示例仅用占位符与仓库相对路径。`galaxy-compat.json` 是唯一 Mod 声明文件名（不使用其他别名）。
@@ -274,7 +274,7 @@ jar --create --file <mod-root>/jars/myoptimizer-compat.jar -C build/classes . -C
 
 ## 13. 未证与限制
 
-1. 本 API 已在 0.70.0（C4）实现并交付；B7 补全后 **C4 55/55**（计划 45 项全覆盖；T5/T6/T7/T9 缺口关闭），在最新 Zulu25 `TESTS 224/0` 内；API jar 17 源/21 class、仅 `perf/galaxy/api`、major 61、dist 与 mod 副本 SHA256 相同 `9bdb684a…76d8`（以最终构建为准）。**未实机、未发布/部署**；真实游戏 E2E、T9 实机热路径、真实渲染线程 GL、CT 实机战斗、性能 A/B 未证；JDK17 未单独复跑 B7；逐类字节码语义等价未证。
+1. 本 API 已在 0.70.0（C4）实现并交付；B7 补全后 **C4 55/55**（计划 45 项全覆盖；T5/T6/T7/T9 缺口关闭），在最新 Zulu25 `TESTS 224/0` 内；API jar 17 源/21 class、仅 `perf/galaxy/api`、major 61、dist 与 mod 副本 SHA256 相同 `9bdb684a…76d8`（以最终构建为准）。**未实机（0.70.1 已发布）**；真实游戏 E2E、T9 实机热路径、真实渲染线程 GL、CT 实机战斗、性能 A/B 未证；JDK17 未单独复跑 B7；逐类字节码语义等价未证。
 2. 分项 API 设计已对齐本文；实现阶段已编译并落地（API 17 源文件、jar 已产出），最终签名/构造器顺序以 `api/perf/galaxy/api` 源码为准；`safe` 语义已定（应用 JSON 声明但不加载 adapter 代码）并测试；热注册 API 未实现（v1.0 不承诺）。
 3. CT 0.9.5 已近全量源码并入；`DualLaneGate`/`ParallelAiRuntime` 为源码审校树文件，B7 已接逐 item 准入（`combat.ai.parallel` yield + actor/AI 两类过滤）；CT 入口迁至 `CombatTurboPremain`（own-bundle 守卫）；真实战斗分帧/实机未跑。
 4. 离线测试已覆盖 ServiceLoader 加载（含多 provider）、safe 模式不加载 adapter、异常隔离/fail-open、`enabled_mods.json` 无效 fail-open、`onRegister`/初始化期 `onGameSessionStart`/`onUnregister`；适配器类加载器（parent 选择、游戏 ModClassLoader 双份类）、`premain` 阶段读取 `enabled_mods.json` 的时机/权限、converter 侧独立加载器行为**仍未在真实游戏 JVM/Mod 目录实测**。

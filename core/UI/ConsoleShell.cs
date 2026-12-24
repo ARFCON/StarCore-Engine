@@ -431,7 +431,6 @@ namespace GalaxyKernelCore.UI
                 installUpdateButton.Text = !present ? "一键安装" : (needs ? "一键更新 / 修复" : "已安装 · 最新");
             }
             if (uplinkPanel != null) RefreshUplinkReport();
-            RefreshBundleDetection();
             StartGitHubVersionCheck();
         }
 
