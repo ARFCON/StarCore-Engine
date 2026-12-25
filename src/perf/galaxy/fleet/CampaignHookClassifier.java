@@ -29,28 +29,44 @@ public final class CampaignHookClassifier {
     }
 
     public static boolean hasShipCampaignAdvance(final Object effect) {
-        return effect != null && ACTIVE.get(effect.getClass()).booleanValue();
+        if (effect == null) {
+            return false;
+        }
+        try {
+            return ACTIVE.get(effect.getClass()).booleanValue();
+        } catch (RuntimeException | LinkageError failure) {
+            FleetCacheMetrics.safeFailure("hook.classifier", failure);
+            return true;
+        }
     }
 
     public static boolean hasNonEmptyOverride(final Class<?> type) {
-        final ClassLoader loader = type.getClassLoader();
-        String current = type.getName().replace('.', '/');
-        for (int depth = 0; current != null && depth < 64; depth++) {
-            if (BASE_HULL_MOD.equals(current)) {
-                return false;
+        if (type == null) {
+            return true;
+        }
+        try {
+            final ClassLoader loader = type.getClassLoader();
+            String current = type.getName().replace('.', '/');
+            for (int depth = 0; current != null && depth < 64; depth++) {
+                if (BASE_HULL_MOD.equals(current)) {
+                    return false;
+                }
+                if ("java/lang/Object".equals(current)) {
+                    return true;
+                }
+                final byte[] bytes = readClass(loader, current);
+                if (bytes == null) {
+                    return true;
+                }
+                final Inspect inspect = inspect(bytes);
+                if (inspect.declared) {
+                    return inspect.nonEmpty;
+                }
+                current = inspect.superName;
             }
-            if ("java/lang/Object".equals(current)) {
-                return true;
-            }
-            final byte[] bytes = readClass(loader, current);
-            if (bytes == null) {
-                return true;
-            }
-            final Inspect inspect = inspect(bytes);
-            if (inspect.declared) {
-                return inspect.nonEmpty;
-            }
-            current = inspect.superName;
+        } catch (RuntimeException | LinkageError failure) {
+            FleetCacheMetrics.safeFailure("hook.classifier", failure);
+            return true;
         }
         return true;
     }
@@ -83,15 +99,18 @@ public final class CampaignHookClassifier {
 
     private static byte[] readClass(final ClassLoader loader, final String internalName) {
         final String resource = internalName + ".class";
-        final InputStream stream = loader != null
-                ? loader.getResourceAsStream(resource)
-                : ClassLoader.getSystemResourceAsStream(resource);
-        if (stream == null) {
-            return null;
-        }
-        try (InputStream in = stream) {
-            return in.readAllBytes();
-        } catch (final IOException failure) {
+        try {
+            final InputStream stream = loader != null
+                    ? loader.getResourceAsStream(resource)
+                    : ClassLoader.getSystemResourceAsStream(resource);
+            if (stream == null) {
+                return null;
+            }
+            try (InputStream in = stream) {
+                return in.readAllBytes();
+            }
+        } catch (IOException | RuntimeException | LinkageError failure) {
+            FleetCacheMetrics.safeFailure("hook.classifier.read", failure);
             return null;
         }
     }

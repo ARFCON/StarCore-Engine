@@ -72,7 +72,7 @@
 
 - 新增 `src/perf/galaxy/convert/GalaxyJarConverter.java`，生成 `dist/galaxy-converter.jar`，支持 check/patch/restore；构建门禁新增 `CONVERTER_JAR_OK`/`CONVERTER_CHECK_OK`。
 - 在干净备份 JAR 临时副本上验证：3/3 必需索引补丁通过；CommodityOnMarket fastpath 为 optional skip；restore 恢复 SHA-256；转换后类初始化通过。
-- 新增 `scripts/Convert-GalaxyKernel.ps1/.bat` 包装脚本与 [JAR-CONVERTER.md](../JAR-CONVERTER.md)。
+- 新增 `scripts/Convert-GalaxyKernel.ps1/.bat` 包装脚本与 [JAR-CONVERTER.md](./JAR-CONVERTER.md)。
 - 本地反编译参考目录：`<反编译参考目录>`（不入分发包）。
 
 ### 0.10 转换器可回退状态
@@ -95,7 +95,7 @@
 
 ### 0.13 自动分核设计稿与 worker 池
 
-- 新增 [PARALLEL-DESIGN.md](../PARALLEL-DESIGN.md)：自动分核策略、阶段屏障/版本校验/确定性提交、市场/商品并行路线、星系活动集/到期队列与 `all` 默认 profile 设计。
+- 新增 [PARALLEL-DESIGN.md](./PARALLEL-DESIGN.md)：自动分核策略、阶段屏障/版本校验/确定性提交、市场/商品并行路线、星系活动集/到期队列与 `all` 默认 profile 设计。
 - 新增 `src/perf/galaxy/parallel/GalaxyParallel.java`：按逻辑核数 `clamp(logical-2,1,8)` 自动决定 daemon worker 数；支持 `-Dstarsector.galaxy.parallelThreads` 覆盖、小任务串行回退与有界 ForkJoinPool；`GalaxyParallelTest` 3 项。
 - 测试总计 36 PASS / 0 FAIL。
 

@@ -27,13 +27,34 @@ public final class TacticalModuleStrengthCacheSupport {
                                                       final FleetEncounterContextPlugin context,
                                                       final CampaignFleetAPI other,
                                                       final boolean pureCheck) {
-        final CampaignFleet fleet = self.ssoptimizer$getTacticalFleet();
-        if (context != null || other == null || fleet == null || fleet.getBattle() != null
-                || other.getBattle() != null
-                || !(fleet instanceof FleetStrengthCacheBridge)
-                || !(other instanceof FleetStrengthCacheBridge)) {
-            return self.ssoptimizer$pickEncounterOptionVanilla(context, other, pureCheck);
+        try {
+            final CampaignFleet fleet = self.ssoptimizer$getTacticalFleet();
+            if (isCacheEligible(context, fleet, other)) {
+                return pickEncounterOptionCached(self, fleet, other, pureCheck);
+            }
+        } catch (RuntimeException | LinkageError failure) {
+            FleetCacheMetrics.safeFailure("tactical", failure);
+            invalidateCachesQuietly(self, other);
         }
+        return self.ssoptimizer$pickEncounterOptionVanilla(context, other, pureCheck);
+    }
+
+    private static boolean isCacheEligible(final FleetEncounterContextPlugin context,
+                                           final CampaignFleet fleet,
+                                           final CampaignFleetAPI other) {
+        if (context != null || other == null || fleet == null) {
+            return false;
+        }
+        if (fleet.getBattle() != null || other.getBattle() != null) {
+            return false;
+        }
+        return fleet instanceof FleetStrengthCacheBridge && other instanceof FleetStrengthCacheBridge;
+    }
+
+    private static EncounterOption pickEncounterOptionCached(final TacticalModuleEncounterBridge self,
+                                                              final CampaignFleet fleet,
+                                                              final CampaignFleetAPI other,
+                                                              final boolean pureCheck) {
         final FleetStrengthCacheBridge ownBridge = (FleetStrengthCacheBridge) (Object) fleet;
         final FleetStrengthCacheBridge otherBridge = (FleetStrengthCacheBridge) (Object) other;
         final boolean isPlayer = Misc.isPlayerOrCombinedPlayerPrimary(other);
@@ -126,6 +147,28 @@ public final class TacticalModuleStrengthCacheSupport {
             return cache(optionCache, otherId, option);
         }
         return cache(optionCache, otherId, EncounterOption.HOLD);
+    }
+
+    private static void invalidateCachesQuietly(final TacticalModuleEncounterBridge self,
+                                                final CampaignFleetAPI other) {
+        invalidateBridgeQuietly(other);
+        try {
+            invalidateBridgeQuietly(self.ssoptimizer$getTacticalFleet());
+        } catch (RuntimeException | LinkageError failure) {
+            FleetCacheMetrics.safeFailure("tactical.invalidate", failure);
+            // self access failed; there is no reachable cache to clear
+        }
+    }
+
+    private static void invalidateBridgeQuietly(final Object candidate) {
+        if (candidate instanceof FleetStrengthCacheBridge) {
+            try {
+                ((FleetStrengthCacheBridge) candidate).ssoptimizer$invalidateStrengthCache();
+            } catch (RuntimeException | LinkageError failure) {
+                FleetCacheMetrics.safeFailure("tactical.invalidate", failure);
+                // best effort before falling back to the vanilla method
+            }
+        }
     }
 
     private static EncounterOption cache(final TimeoutTrackerMap<String, EncounterOption> optionCache,

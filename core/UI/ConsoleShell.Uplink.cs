@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -212,6 +213,19 @@ namespace GalaxyKernelCore.UI
                     foreach (string todo in rep.Todos) text.AppendLine("TODO " + todo);
                 }
                 catch (Exception ex) { text.AppendLine("REPORT_ERR " + ex.Message); }
+                try
+                {
+                    string savedJava = GameConfig.ReadJavaPath(paths);
+                    JavaRuntimeResolution java = JavaRuntime.Resolve(paths.GameRoot, paths.PackageRoot, string.IsNullOrEmpty(savedJava) ? null : savedJava, false);
+                    text.AppendLine("JAVA_CURRENT ok=" + java.Ok + " major=" + java.Major + " source=" + java.Source + " exe=" + java.Exe);
+                    if (dumpJavaList)
+                    {
+                        List<JavaInstallation> detected = JavaDiscovery.Discover(paths.GameRoot, paths.PackageRoot, savedJava);
+                        text.AppendLine("JAVA_DETECTED count=" + detected.Count);
+                        foreach (JavaInstallation item in detected) text.AppendLine("JAVA_CANDIDATE major=" + item.Major + " vendor=" + item.Vendor + " exe=" + item.Exe + " source=" + item.Source);
+                    }
+                }
+                catch (Exception ex) { text.AppendLine("JAVA_ERR " + ex.Message); }
                 File.WriteAllText(path, text.ToString());
             }
             catch { }

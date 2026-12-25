@@ -75,6 +75,12 @@ namespace GalaxyKernelCore.UI
             UpdateScrollExtent(); ApplyScroll();
         }
 
+        /** Re-runs responsive Resize handlers after DPI autoscaling has finished. */
+        public void RefreshResponsiveLayout()
+        {
+            OnResize(EventArgs.Empty);
+        }
+
         public void ScrollToBottom()
         {
             if (pageScrollBar == null) return;

@@ -84,7 +84,7 @@ namespace GalaxyKernelCore.UI
             if (description.Length > 96) description = description.Substring(0, 96) + "...";
             string info = "ID: " + mod.Id + "   /   " + (enabled ? "已启用" : "未启用") + "\r\n名称: " + mod.Name + "  /  版本: " + mod.Version + "\r\nGame: " + mod.GameVersion + "  /  作者: " + mod.Author + "\r\n依赖: " + deps.Trim() + "\r\n冲突: " + conflicts + "\r\nJars: " + mod.Jars.Count + "  /  Plugin: " + (string.IsNullOrEmpty(mod.ModPlugin) ? "无" : mod.ModPlugin) + "\r\n描述:\r\n" + description;
             StringBuilder compat = new StringBuilder();
-            List<CompatibilityIssue> issues = CompatibilityChecker.Check(currentRegistry, currentEnabled, "0.98a-RC8");
+            List<CompatibilityIssue> issues = CompatibilityChecker.Check(currentRegistry, currentEnabled, currentGameVersion);
             int shown = 0;
             foreach (CompatibilityIssue issue in issues) { if (!string.Equals(issue.ModId, mod.Id, StringComparison.OrdinalIgnoreCase)) continue; if (shown++ >= 4) { compat.Append("...\r\n"); break; } compat.Append(issue.Severity == "error" ? "[ERROR] " : "[WARN ] ").Append(issue.Message).Append("\r\n"); }
             string compatText = compat.Length == 0 ? "该 Mod 当前无兼容性提示" : compat.ToString().TrimEnd();
@@ -94,7 +94,7 @@ namespace GalaxyKernelCore.UI
         private void UpdateModCompatibility(List<string> ids)
         {
             if (currentRegistry == null) return;
-            List<CompatibilityIssue> issues = CompatibilityChecker.Check(currentRegistry, ids, "0.98a-RC8");
+            List<CompatibilityIssue> issues = CompatibilityChecker.Check(currentRegistry, ids, currentGameVersion);
             int errors = 0; int warnings = 0;
             foreach (CompatibilityIssue issue in issues) { if (issue.Severity == "error") errors++; else warnings++; }
             string text = "errors: " + errors + "  warnings: " + warnings + "\r\n\r\n";
@@ -107,7 +107,7 @@ namespace GalaxyKernelCore.UI
         {
             if (currentRegistry == null) { LoadMods(); return; }
             List<string> ids = CheckedModIds();
-            List<CompatibilityIssue> issues = CompatibilityChecker.Check(currentRegistry, ids, "0.98a-RC8");
+            List<CompatibilityIssue> issues = CompatibilityChecker.Check(currentRegistry, ids, currentGameVersion);
             int errors = CountSeverity(issues, "error"); int warnings = CountSeverity(issues, "warning");
             if ((errors > 0 || warnings > 0) && !Confirm("存在 " + errors + " 个错误 / " + warnings + " 个警告，仍要保存启用列表吗？")) return;
             try
@@ -175,7 +175,7 @@ namespace GalaxyKernelCore.UI
             ModPreset preset = SelectedPreset(); if (preset == null) { SetLabel(modStatusLabel, "请先选择预设"); return; }
             if (GameRunning()) { SetLabel(modStatusLabel, "请先退出游戏和启动器，再应用预设"); return; }
             if (currentRegistry == null) LoadMods();
-            List<CompatibilityIssue> issues = CompatibilityChecker.Check(currentRegistry, preset.EnabledMods, "0.98a-RC8");
+            List<CompatibilityIssue> issues = CompatibilityChecker.Check(currentRegistry, preset.EnabledMods, currentGameVersion);
             int errors = CountSeverity(issues, "error"); int warnings = CountSeverity(issues, "warning");
             if (!Confirm("应用预设 '" + preset.Name + "'？\n错误 " + errors + " / 警告 " + warnings + "。\n将恢复启用列表、性能配置和游戏设置；会先备份 enabled_mods 与 Java Preferences。")) return;
             RunBackground("应用预设", delegate

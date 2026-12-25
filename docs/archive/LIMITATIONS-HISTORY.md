@@ -196,4 +196,4 @@
 - 已构建（120 PASS，待部署）：①HotspotProbe.memoryEmpty 改普通 long 计数消除 3% LongAdder 开销；②FactionRelationCache 改为 64 槽直接映射（原 4 槽环形，命中率低导致 32 次 raw HashMap.get）；③LocationEntityMap 用 64 槽直接映射 positive/negative lookup 缓存并清空于 put/remove/clear。
 
 ---
-> 0.62 开发中（未发布/未部署）入口：[UNFINISHED-0.62](../UNFINISHED-0.62.md) ｜ [UPLINK 设计](../DESIGN-0.62-UPLINK.md) ｜ 0.62 新文件索引见 [IMPLEMENTATION-INDEX.md](../IMPLEMENTATION-INDEX.md) ｜ [文档总索引](../README.md)
+> 0.62 开发中（未发布/未部署）入口：[UNFINISHED-0.62](./UNFINISHED-0.62.md) ｜ [UPLINK 设计](./DESIGN-0.62-UPLINK.md) ｜ 0.62 新文件索引见 [IMPLEMENTATION-INDEX.md](../IMPLEMENTATION-INDEX.md) ｜ [文档总索引](../README.md)

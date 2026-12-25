@@ -3,7 +3,9 @@ package perf.galaxy.fleet;
 import com.fs.starfarer.api.SettingsAPI;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.combat.CombatReadinessPlugin;
+import com.fs.starfarer.api.combat.MutableShipStatsAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
+import com.fs.starfarer.api.fleet.RepairTrackerAPI;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.campaign.fleet.CampaignFleet;
 import com.fs.starfarer.campaign.fleet.FleetData;
@@ -41,8 +43,18 @@ public final class FleetStrengthCacheSupport {
         if (fleet == null) {
             return;
         }
+        try {
+            refreshOwnStrengthInternal(fleet, frame);
+        } catch (RuntimeException | LinkageError failure) {
+            FleetCacheMetrics.safeFailure("strength.own", failure);
+            invalidateStrengthCacheQuietly(fleet);
+            throw failure;
+        }
+    }
+
+    private static void refreshOwnStrengthInternal(final CampaignFleet fleet, final long frame) {
         final FleetData data = fleet.getFleetData();
-        final List<? extends FleetMemberAPI> members = data == null ? null : data.getMembersNoSync();
+        final List<? extends FleetMemberAPI> members = data == null ? null : data.getMembers();
         final int version = data instanceof FleetMembershipVersionBridge bridge
                 ? bridge.ssoptimizer$getMembershipVersion() : -1;
         final boolean cacheable = fleet.getBattle() == null && version >= 0;
@@ -63,8 +75,16 @@ public final class FleetStrengthCacheSupport {
                 final CombatReadinessPlugin crPlugin = settings == null ? null : settings.getCRPlugin();
                 for (int i = 0, n = members.size(); i < n; i++) {
                     final FleetMemberAPI member = members.get(i);
+                    if (member == null) {
+                        continue;
+                    }
                     if (!member.canBeDeployedForCombat()) {
                         continue;
+                    }
+                    final MutableShipStatsAPI stats = member.getStats();
+                    if (stats == null) {
+                        FleetCacheMetrics.safeUnavailable("strength.own.memberStats");
+                        throw new IllegalStateException("fleet strength cache: member stats unavailable");
                     }
                     if (!member.isCivilian()) {
                         allCiv = false;
@@ -72,10 +92,11 @@ public final class FleetStrengthCacheSupport {
                     }
                     final float memberStrength = Misc.getMemberStrength(member, true, true, true);
                     ownStrength += memberStrength;
-                    final float cr = member.getRepairTracker().getCR();
+                    final RepairTrackerAPI tracker = member.getRepairTracker();
+                    final float cr = tracker == null ? 0.0F : tracker.getCR();
                     final float deployCost = member.getDeployCost();
                     if (crPlugin != null
-                            && cr < deployCost + crPlugin.getCriticalMalfunctionThreshold(member.getStats())) {
+                            && cr < deployCost + crPlugin.getCriticalMalfunctionThreshold(stats)) {
                         lowCrStrength += memberStrength;
                     }
                     if (!member.isFighterWing() || cr > 0.1F) {
@@ -150,6 +171,16 @@ public final class FleetStrengthCacheSupport {
         if (fleet == null) {
             return;
         }
+        try {
+            refreshOtherStrengthInternal(fleet, frame);
+        } catch (RuntimeException | LinkageError failure) {
+            FleetCacheMetrics.safeFailure("strength.other", failure);
+            invalidateStrengthCacheQuietly(fleet);
+            throw failure;
+        }
+    }
+
+    private static void refreshOtherStrengthInternal(final CampaignFleet fleet, final long frame) {
         final FleetData data = fleet.getFleetData();
         final List<? extends FleetMemberAPI> members = data == null ? null : data.getMembers();
         final int version = data instanceof FleetMembershipVersionBridge bridge
@@ -167,8 +198,15 @@ public final class FleetStrengthCacheSupport {
             if (members != null && !members.isEmpty()) {
                 for (int i = 0, n = members.size(); i < n; i++) {
                     final FleetMemberAPI member = members.get(i);
+                    if (member == null) {
+                        continue;
+                    }
                     if (!member.canBeDeployedForCombat()) {
                         continue;
+                    }
+                    if (member.getStats() == null) {
+                        FleetCacheMetrics.safeUnavailable("strength.other.memberStats");
+                        throw new IllegalStateException("fleet strength cache: member stats unavailable");
                     }
                     if (!member.isCivilian()) {
                         otherFp += member.getFleetPointCost();
@@ -210,9 +248,26 @@ public final class FleetStrengthCacheSupport {
         if (fleet == null) {
             return;
         }
-        FleetCacheMetrics.strengthInvalidated();
-        synchronized (STATES) {
-            STATES.remove(fleet);
+        try {
+            FleetCacheMetrics.strengthInvalidated();
+        } catch (RuntimeException | LinkageError failure) {
+            FleetCacheMetrics.safeFailure("strength.invalidate.metrics", failure);
+        }
+        try {
+            synchronized (STATES) {
+                STATES.remove(fleet);
+            }
+        } catch (RuntimeException | LinkageError failure) {
+            FleetCacheMetrics.safeFailure("strength.invalidate", failure);
+        }
+    }
+
+    private static void invalidateStrengthCacheQuietly(final CampaignFleet fleet) {
+        try {
+            invalidateStrengthCache(fleet);
+        } catch (RuntimeException | LinkageError failure) {
+            FleetCacheMetrics.safeFailure("strength.invalidate", failure);
+            // fail open: the caller must still reach the vanilla encounter-option path
         }
     }
 

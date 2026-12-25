@@ -14,6 +14,7 @@ namespace GalaxyKernelCore.UI
     internal sealed partial class ConsoleShell : Form, IMessageFilter
     {
         private PathOptions paths;
+        private string currentGameVersion;
         private readonly bool autoInstall;
         private readonly JobLog log = new JobLog();
         private readonly Dictionary<string, Panel> pages = new Dictionary<string, Panel>();
@@ -39,12 +40,15 @@ namespace GalaxyKernelCore.UI
         private int uiRefreshRate = 60;
         private bool dpiScaled;
         private readonly bool noUplink;
+        private readonly bool dumpJavaList;
 
         public ConsoleShell(string[] args, bool autoInstall)
         {
             this.autoInstall = autoInstall;
             this.noUplink = Array.IndexOf(args, "--no-uplink") >= 0;
+            this.dumpJavaList = Array.IndexOf(args, "--dump-java") >= 0;
             paths = PathOptions.Detect(args);
+            currentGameVersion = paths == null ? null : GameVersionReader.Read(paths.GameRoot);
             uiScale = GetUiScale();
             uiRefreshRate = UiSettings.LoadRefreshRate();
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -94,7 +98,9 @@ namespace GalaxyKernelCore.UI
                 string dumpUi = ArgValue(args, "--dump-ui");
                 if (!string.IsNullOrEmpty(dumpUi)) { DumpUiTree(dumpUi); Close(); return; }
                 if (Array.IndexOf(args, "--open-bake") >= 0) ShowBakeDialog();
-                if (Array.IndexOf(args, "--open-uninstall") >= 0) ShowUninstallDialog();
+                if (Array.IndexOf(args, "--smoke-uninstall") >= 0) ShowUninstallDialog(true);
+                else if (Array.IndexOf(args, "--open-uninstall") >= 0) ShowUninstallDialog();
+                if (Array.IndexOf(args, "--smoke-java") >= 0) ShowJavaManagerDialog(true);
                 if (Array.IndexOf(args, "--smoke-ui") >= 0)
                 {
                     log.Info("UI_SMOKE_OK");
@@ -169,7 +175,7 @@ namespace GalaxyKernelCore.UI
                 AutoScaleMode = AutoScaleMode.Dpi;
                 UiDpi.Scaling = true;
                 try { PerformAutoScale(); } finally { UiDpi.Scaling = false; }
-                foreach (Panel pg in pages.Values) { GlassPanel gp = pg as GlassPanel; if (gp != null) gp.RefreshBaseTops(); }
+                foreach (Panel pg in pages.Values) { GlassPanel gp = pg as GlassPanel; if (gp != null) { gp.RefreshBaseTops(); gp.RefreshResponsiveLayout(); } }
                 uiScale = GetUiScale();
                 }
         }
@@ -297,7 +303,8 @@ namespace GalaxyKernelCore.UI
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 using (Pen line = new Pen(ConsoleTheme.Border, 1F)) g.DrawLine(line, 0, header.Height - 1, header.Width, header.Height - 1);
                 TextRenderer.DrawText(g, "STARCORE ENGINE  " + EngineVersion.Packaged(paths), ConsoleTheme.Title, new Point((int)(26 * uiScale), (int)(10 * uiScale)), ConsoleTheme.Text, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-                TextRenderer.DrawText(g, "Starsector 0.98a-RC8  ·  precision parallel control deck", ConsoleTheme.MonoSmall, new Point((int)(28 * uiScale), (int)(46 * uiScale)), ConsoleTheme.Muted, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                string gameLabel = string.IsNullOrEmpty(currentGameVersion) ? "版本未检测到" : currentGameVersion;
+                TextRenderer.DrawText(g, "Starsector " + gameLabel + "  ·  precision parallel control deck", ConsoleTheme.MonoSmall, new Point((int)(28 * uiScale), (int)(46 * uiScale)), ConsoleTheme.Muted, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             };
             headerStatus.Font = ConsoleTheme.MonoSmall; headerStatus.ForeColor = ConsoleTheme.Muted; headerStatus.AutoSize = false; headerStatus.TextAlign = ContentAlignment.MiddleRight; headerStatus.Dock = DockStyle.Right; headerStatus.Width = 450; headerStatus.Padding = new Padding(0, 0, 12, 0); headerStatus.BackColor = Color.Transparent; header.Controls.Add(headerStatus);
             FlowLayoutPanel windowButtons = new FlowLayoutPanel(); windowButtons.Dock = DockStyle.Right; windowButtons.Width = 168; windowButtons.FlowDirection = FlowDirection.LeftToRight; windowButtons.WrapContents = false; windowButtons.Padding = new Padding(4, 23, 4, 0); windowButtons.BackColor = Color.Transparent;
@@ -317,13 +324,16 @@ namespace GalaxyKernelCore.UI
                 using (SolidBrush label = new SolidBrush(ConsoleTheme.Muted)) e.Graphics.DrawString("CONTROL DECK", ConsoleTheme.MonoSmall, label, 18 * uiScale, 14 * uiScale);
             };
             FlowLayoutPanel navHost = new FlowLayoutPanel(); navHost.Dock = DockStyle.Fill; navHost.FlowDirection = FlowDirection.TopDown; navHost.WrapContents = false; navHost.Padding = new Padding(12, 42, 12, 12); navHost.BackColor = Color.Transparent; side.Controls.Add(navHost);
+            AddNavSection(navHost, "开始");
             AddNav(navHost, "dashboard", "总览");
-            AddNav(navHost, "features", "功能与优化");
+            AddNavSection(navHost, "游戏");
             AddNav(navHost, "install", "安装与修复");
             AddNav(navHost, "bake", "组件工坊");
             AddNav(navHost, "mods", "Mod 管理器");
             AddNav(navHost, "settings", "游戏配置");
             AddNav(navHost, "keys", "按键映射");
+            AddNavSection(navHost, "维护与高级");
+            AddNav(navHost, "features", "功能与优化");
             AddNav(navHost, "backup", "备份与回滚");
             AddNav(navHost, "advanced", "高级");
 
@@ -388,9 +398,15 @@ namespace GalaxyKernelCore.UI
 
         private void AddNav(FlowLayoutPanel host, string key, string text)
         {
-            ConsoleButton button = new ConsoleButton(); button.Text = "    " + text; button.Width = 192; button.Height = 42; button.TextAlign = ContentAlignment.MiddleLeft; button.Margin = new Padding(0, 0, 0, 6); button.Font = ConsoleTheme.Body;
+            ConsoleButton button = new ConsoleButton(); button.Text = "    " + text; button.Width = 192; button.Height = 38; button.TextAlign = ContentAlignment.MiddleLeft; button.Margin = new Padding(0, 0, 0, 4); button.Font = ConsoleTheme.Body;
             button.Click += delegate { ShowPage(key); };
             nav[key] = button; host.Controls.Add(button);
+        }
+
+        private void AddNavSection(FlowLayoutPanel host, string text)
+        {
+            Label label = new Label(); label.Text = text; label.AutoSize = false; label.Width = 192; label.Height = 20; label.Margin = new Padding(2, 4, 0, 2); label.Font = ConsoleTheme.MonoSmall; label.ForeColor = ConsoleTheme.Muted; label.BackColor = Color.Transparent; label.TextAlign = ContentAlignment.MiddleLeft;
+            host.Controls.Add(label);
         }
 
         private void ShowPage(string key)
@@ -413,6 +429,7 @@ namespace GalaxyKernelCore.UI
                     if (key == "keys") RefreshKeybindPage();
                     if (key == "bake") RefreshComponents();
                     if (key == "backup") RefreshBackups();
+                    if (key == "dashboard") RefreshHomeCards();
                 }
                 catch (Exception error) { log.Warn("页面刷新失败: " + error.Message); }
             };
@@ -424,6 +441,7 @@ namespace GalaxyKernelCore.UI
             headerStatus.Text = "GAME: " + (IsGameRootValid() ? "READY" : (Directory.Exists(paths.GameRoot) ? "NOT_GAME" : "MISSING")) + "  //  CPU: " + SafeCpu();
             ApplyStatusLine();
             cpuLine.Text = "CPU: " + CpuStats.Topology() + "  //  " + (CpuTopology.Read().IsHybrid ? "Intel hybrid P/E, prefer performance core" : "unified topology, physical core preferred");
+            RefreshHomeCards();
             if (installUpdateButton != null)
             {
                 bool present = EngineVersion.ModPresent(paths);

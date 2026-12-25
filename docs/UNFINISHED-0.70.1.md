@@ -1,6 +1,6 @@
 # 0.70.1 未完成 / 验证缺口
 
-> Stale: 2026-12-24 已复核 ｜ 状态：0.70.1 已发布 GitHub Release v0.70.1（tag v0.70.1）、本地验证/打包并已部署本机 live、本地发布区与 D 新装；上一发布版 v0.70.0（历史）。本页只列未完成/未证项，不把设计或未测写成通过。
+> Stale: 2026-12-25 已复核 ｜ 状态：0.70.1 已发布 GitHub Release v0.70.1（tag v0.70.1）、本地验证/打包并已部署本机 live、本地发布区与 D 新装；上一发布版 v0.70.0（历史）。本页只列未完成/未证项，不把设计或未测写成通过。
 > 单一源入口：[INDEX.md](../INDEX.md) ｜ 依据：[TESTING.md](TESTING.md)、[LIMITATIONS.md](LIMITATIONS.md)、[COMPLIANCE.md](COMPLIANCE.md)。
 
 ## 1. 未完成功能
@@ -31,4 +31,4 @@
 
 ## 4. 历史
 
-- 0.70.0 的验证记录与未证项保留在 [CHANGELOG.md](CHANGELOG.md) 的 0.70.0 历史小节；0.62 历史缺口见 [UNFINISHED-0.62.md](UNFINISHED-0.62.md)。
+- 0.70.0 的验证记录与未证项保留在 [CHANGELOG.md](CHANGELOG.md) 的 0.70.0 历史小节；0.62 历史缺口见 [UNFINISHED-0.62.md](archive/UNFINISHED-0.62.md)。

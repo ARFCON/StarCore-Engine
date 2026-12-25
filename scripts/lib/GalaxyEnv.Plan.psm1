@@ -282,11 +282,18 @@ function New-EnvPlan([hashtable]$Context) {
     # ---- uninstall remove-path + restore-jar ----
     if ($uninstall) {
         $removeRels = New-Object System.Collections.ArrayList
-        $removeEngine = ($Context.RemoveEngine -or $Context.RemoveModFolder)
-        if ($removeEngine) { foreach ($r0 in @("mods/galaxy-kernel", "GalaxyKernelLauncher.exe", "GalaxyKernelLauncherSilent.exe", "GalaxyKernelCore.exe", "galaxy-kernel-game-root.txt", "galaxy-kernel-launcher-update.log")) { [void]$removeRels.Add(@{ Rel = $r0; RuleId = "UNINSTALL-ENGINE" }) } }
-        if ($Context.RemoveFr) { $frRels = @("starsector-core/fr.jar", "starsector-core/fr-resource-cache-agent.jar", "starsector-core/fr.version.txt"); if ($Context.PurgeUserConfig) { $frRels += "fr-resource-cache" }; foreach ($r0 in $frRels) { [void]$removeRels.Add(@{ Rel = $r0; RuleId = "UNINSTALL-FR" }) } }
+        if ($Context.RemoveEngine -or $Context.RemoveModFolder) { foreach ($r0 in @("mods/galaxy-kernel")) { [void]$removeRels.Add(@{ Rel = $r0; RuleId = "UNINSTALL-ENGINE" }) } }
+        if ($Context.RemoveEngine) { foreach ($r0 in @("GalaxyKernelLauncher.exe", "GalaxyKernelLauncherSilent.exe", "GalaxyKernelCore.exe", "galaxy-kernel-game-root.txt", "galaxy-kernel-launcher-update.log")) { [void]$removeRels.Add(@{ Rel = $r0; RuleId = "UNINSTALL-ENGINE" }) } }
+        if ($Context.RemoveFr) { $frRels = @("starsector-core/fr.jar", "starsector-core/fr-resource-cache-agent.jar", "starsector-core/fr.version.txt", "starsector-core/fr.exe", "starsector-core/fr.bat", "starsector-core/fr.noterminal.bat", "starsector-core/fr.readme.txt", "starsector-core/fr.vmparams", "starsector-core/FR_SS.ico"); if ($Context.PurgeUserConfig) { $frRels += "fr-resource-cache" }; foreach ($r0 in $frRels) { [void]$removeRels.Add(@{ Rel = $r0; RuleId = "UNINSTALL-FR" }) } }
         if ($Context.RemoveHypernova) { [void]$removeRels.Add(@{ Rel = "mods/hypernova_infinite_engine"; RuleId = "UNINSTALL-HYPERNOVA" }) }
         if ($Context.RemoveVram) { [void]$removeRels.Add(@{ Rel = "mods/VramOptimizer"; RuleId = "UNINSTALL-VRAM" }) }
+        if ($Context.RemoveEngine) {
+            $mikoBatNow = Join-Path $gameRoot 'Miko_Rouge.bat'
+            if (Test-EnvMikoBatStarCoreRewritten $mikoBatNow) {
+                $mikoBak = Get-EnvLatestMikoBatBackup -GameRoot $gameRoot
+                if ($mikoBak) { [void]$actions.Add(@{ Id = 'restore-miko-bat'; Kind = 'restore-miko-bat'; TargetRel = 'Miko_Rouge.bat'; Summary = ('restore original Miko_Rouge.bat from backup ' + $mikoBak.Name); Owned = $true; Reversible = $true; RuleId = 'UNINSTALL-MIKO-BAT'; Data = @{ Path = $mikoBatNow; Rel = 'Miko_Rouge.bat'; Backup = $mikoBak.FullName; BackupName = $mikoBak.Name; ExpectedSha256 = (Get-EnvFileSha256 $mikoBatNow) } }) }
+            }
+        }
         foreach ($rr in $removeRels) {
             $full = Join-Path $gameRoot ($rr.Rel.Replace("/", "\"))
             if (-not (Test-Path -LiteralPath $full)) { continue }

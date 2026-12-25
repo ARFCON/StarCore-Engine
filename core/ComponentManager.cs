@@ -86,6 +86,14 @@ namespace GalaxyKernelCore
             return version.Success ? version.Groups[1].Value : "已安装";
         }
 
+        public static string InstalledVramGameVersion(PathOptions paths)
+        {
+            string info = Path.Combine(paths.GameRoot, "mods", "VramOptimizer", "mod_info.json");
+            if (!File.Exists(info)) return null;
+            try { return ModInfo.Load(info).GameVersion; }
+            catch (Exception) { return null; }
+        }
+
         public static void InstallVram(PathOptions paths, ReleaseInfo release)
         {
             string zip = Path.Combine(paths.GameRoot, "vramoptimizer-latest.zip");

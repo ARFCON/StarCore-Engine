@@ -41,132 +41,291 @@ public final class FleetCountsCacheSupport {
         float cachedBaseStrength;
         ShipAPI.HullSize preLargest;
         boolean signatureUnavailable;
+        boolean profileCaptured;
+        boolean strengthCaptured;
+    }
+
+    static final class Signature {
+        int count;
+        long hash;
+        boolean unavailable;
     }
 
     /** HEAD hook. Returns true when cached counts were applied and vanilla updateCounts must be skipped. */
     public static boolean tryReuseCounts(final CampaignFleet fleet) {
+        clearCaptureQuietly();
         if (fleet == null) {
             return false;
         }
-        final FleetData data = fleet.getFleetData();
-        if (data == null) {
-            FleetCacheMetrics.countsCall(false);
+        boolean metricRecorded = false;
+        try {
+            final FleetData data = fleet.getFleetData();
+            if (data == null) {
+                metricRecorded = true;
+                FleetCacheMetrics.countsCall(false);
+                noteUnavailable("counts.data");
+                invalidateState(fleet);
+                return false;
+            }
+            final List<? extends FleetMemberAPI> members = data.getMembers();
+            final int version = versionOf(data);
+            final boolean player = fleet.isPlayerFleet();
+            final Signature signature = scanSafely(members, player);
+            final State state = stateOf(fleet);
+            synchronized (state) {
+                if (canReuse(state, signature, version, player) && applyCached(fleet, state)) {
+                    FleetCacheMetrics.countsCall(true);
+                    return true;
+                }
+                recordMiss(fleet, state, signature, version, player);
+                metricRecorded = true;
+                FleetCacheMetrics.countsCall(false);
+                return false;
+            }
+        } catch (RuntimeException | LinkageError failure) {
+            noteFailure("counts", failure);
+            clearCaptureQuietly();
             invalidateState(fleet);
+            if (!metricRecorded) {
+                try {
+                    FleetCacheMetrics.countsCall(false);
+                } catch (RuntimeException | LinkageError ignored) {
+                    noteFailure("counts.metrics", ignored);
+                }
+            }
             return false;
         }
-        final List<? extends FleetMemberAPI> members = data.getMembersNoSync();
-        final int version = data instanceof FleetMembershipVersionBridge bridge
+    }
+
+    private static int versionOf(final FleetData data) {
+        return data instanceof FleetMembershipVersionBridge bridge
                 ? bridge.ssoptimizer$getMembershipVersion() : -1;
-        final int count = members.size();
-        final boolean player = fleet.isPlayerFleet();
-        boolean unavailable = false;
-        long signature = SIGNATURE_SEED;
-        for (int i = 0; i < count; i++) {
+    }
+
+    static Signature scanSafely(final List<? extends FleetMemberAPI> members, final boolean player) {
+        try {
+            final Signature result = scan(members, player);
+            if (result.unavailable) {
+                noteUnavailable("counts.scan");
+            }
+            return result;
+        } catch (RuntimeException | LinkageError failure) {
+            noteFailure("counts.scan", failure);
+            noteUnavailable("counts.scan");
+            final Signature failed = new Signature();
+            failed.count = members == null ? 0 : members.size();
+            failed.unavailable = true;
+            failed.hash = SIGNATURE_SEED;
+            return failed;
+        }
+    }
+
+    private static Signature scan(final List<? extends FleetMemberAPI> members, final boolean player) {
+        final Signature signature = new Signature();
+        signature.count = members == null ? 0 : members.size();
+        if (members == null) {
+            signature.unavailable = true;
+        }
+        long hash = SIGNATURE_SEED;
+        for (int i = 0; i < signature.count; i++) {
             final FleetMemberAPI member = members.get(i);
+            if (member == null) {
+                signature.unavailable = true;
+                continue;
+            }
             final MutableShipStatsAPI shipStats = member.getStats();
-            final int profileGen = generation(shipStats.getSensorProfile());
-            final int strengthGen = generation(shipStats.getSensorStrength());
+            if (shipStats == null) {
+                signature.unavailable = true;
+                continue;
+            }
+            final MutableStat profileStat = shipStats.getSensorProfile();
+            final MutableStat strengthStat = shipStats.getSensorStrength();
+            if (profileStat == null || strengthStat == null) {
+                signature.unavailable = true;
+                continue;
+            }
+            final int profileGen = generation(profileStat);
+            final int strengthGen = generation(strengthStat);
             if (profileGen < 0 || strengthGen < 0) {
-                unavailable = true;
+                signature.unavailable = true;
             }
             final int flags = (member.isMothballed() ? 1 : 0)
                     | (player && member.getVariant() != null
                     && member.getVariant().hasTag("ship_unique_signature") ? 2 : 0);
-            signature = signature * 31L + System.identityHashCode(member);
-            signature = signature * 31L + profileGen;
-            signature = signature * 31L + strengthGen;
-            signature = signature * 31L + flags;
+            hash = hash * 31L + System.identityHashCode(member);
+            hash = hash * 31L + profileGen;
+            hash = hash * 31L + strengthGen;
+            hash = hash * 31L + flags;
         }
-        final State state = stateOf(fleet);
-        synchronized (state) {
-            if (!unavailable && state.valid && version >= 0
-                    && state.lastVersion == version
-                    && state.lastCount == count
-                    && state.lastSignature == signature
-                    && state.lastPlayer == player) {
-                final MutableFleetStats stats = fleet.getStats();
-                final float profile = stats.getSensorProfileMod().computeEffective(state.cachedBaseProfile);
-                final float strength = stats.getSensorStrengthMod().computeEffective(state.cachedBaseStrength);
-                final Boolean forceNoProfileUpdate = fleet.getForceNoSensorProfileUpdate();
-                if (forceNoProfileUpdate == null || !forceNoProfileUpdate) {
-                    fleet.setSensorProfile(profile);
-                }
-                fleet.setSensorStrength(strength);
-                FleetCacheMetrics.countsCall(true);
-                return true;
-            }
-            state.preLargest = fleet.getLargestShipSize();
-            state.lastVersion = unavailable ? -1 : version;
-            state.lastCount = count;
-            state.lastSignature = signature;
-            state.lastPlayer = player;
-            state.signatureUnavailable = unavailable;
+        signature.hash = hash;
+        return signature;
+    }
+
+    private static boolean canReuse(final State state, final Signature signature, final int version,
+                                    final boolean player) {
+        return !signature.unavailable && state.valid && version >= 0
+                && state.lastVersion == version
+                && state.lastCount == signature.count
+                && state.lastSignature == signature.hash
+                && state.lastPlayer == player;
+    }
+
+    private static boolean applyCached(final CampaignFleet fleet, final State state) {
+        final MutableFleetStats stats = fleet.getStats();
+        if (stats == null) {
+            noteUnavailable("counts.hit");
             state.valid = false;
-            CAPTURE_FLEET.set(fleet);
-            FleetCacheMetrics.countsCall(false);
             return false;
+        }
+        final StatBonus profileMod = stats.getSensorProfileMod();
+        final StatBonus strengthMod = stats.getSensorStrengthMod();
+        if (profileMod == null || strengthMod == null) {
+            noteUnavailable("counts.hit");
+            state.valid = false;
+            return false;
+        }
+        final float profile = profileMod.computeEffective(state.cachedBaseProfile);
+        final float strength = strengthMod.computeEffective(state.cachedBaseStrength);
+        final Boolean forceNoProfileUpdate = fleet.getForceNoSensorProfileUpdate();
+        if (forceNoProfileUpdate == null || !forceNoProfileUpdate) {
+            fleet.setSensorProfile(profile);
+        }
+        fleet.setSensorStrength(strength);
+        return true;
+    }
+
+    private static void recordMiss(final CampaignFleet fleet, final State state, final Signature signature,
+                                   final int version, final boolean player) {
+        state.preLargest = fleet.getLargestShipSize();
+        state.lastVersion = signature.unavailable ? -1 : version;
+        state.lastCount = signature.count;
+        state.lastSignature = signature.hash;
+        state.lastPlayer = player;
+        state.signatureUnavailable = signature.unavailable;
+        state.valid = false;
+        state.profileCaptured = false;
+        state.strengthCaptured = false;
+        if (!signature.unavailable) {
+            CAPTURE_FLEET.set(fleet);
         }
     }
 
     /** Replacement for the first StatBonus.computeEffective call in updateCounts. */
     public static float computeProfile(final StatBonus bonus, final float base) {
-        final CampaignFleet fleet = CAPTURE_FLEET.get();
-        if (fleet != null) {
-            final State state = stateOf(fleet);
-            synchronized (state) {
-                state.cachedBaseProfile = base;
+        try {
+            final CampaignFleet fleet = CAPTURE_FLEET.get();
+            if (fleet != null) {
+                final State state = stateOf(fleet);
+                synchronized (state) {
+                    state.cachedBaseProfile = base;
+                    state.profileCaptured = true;
+                }
             }
+        } catch (Throwable failure) {
+            noteFailure("counts.computeProfile", failure);
         }
         return bonus.computeEffective(base);
     }
 
     /** Replacement for the second StatBonus.computeEffective call in updateCounts. */
     public static float computeStrength(final StatBonus bonus, final float base) {
-        final CampaignFleet fleet = CAPTURE_FLEET.get();
-        if (fleet != null) {
-            final State state = stateOf(fleet);
-            synchronized (state) {
-                state.cachedBaseStrength = base;
+        try {
+            final CampaignFleet fleet = CAPTURE_FLEET.get();
+            if (fleet != null) {
+                final State state = stateOf(fleet);
+                synchronized (state) {
+                    state.cachedBaseStrength = base;
+                    state.strengthCaptured = true;
+                }
             }
+        } catch (Throwable failure) {
+            noteFailure("counts.computeStrength", failure);
         }
         return bonus.computeEffective(base);
     }
 
     /** RETURN hook. Marks the cache valid only when largestShipSize did not change this run. */
     public static void endUpdateCounts(final CampaignFleet fleet) {
-        CAPTURE_FLEET.remove();
-        if (fleet == null) {
-            return;
-        }
-        final State state = stateOrNull(fleet);
-        if (state == null) {
-            return;
-        }
-        synchronized (state) {
-            if (!state.signatureUnavailable
-                    && state.lastVersion >= 0
-                    && fleet.getLargestShipSize() == state.preLargest) {
-                state.valid = true;
-                FleetCacheMetrics.countsCompleted();
+        try {
+            if (fleet == null) {
+                return;
             }
+            final State state = stateOrNull(fleet);
+            if (state == null) {
+                return;
+            }
+            synchronized (state) {
+                if (!state.signatureUnavailable
+                        && state.lastVersion >= 0
+                        && state.profileCaptured
+                        && state.strengthCaptured
+                        && fleet.getLargestShipSize() == state.preLargest) {
+                    state.valid = true;
+                    FleetCacheMetrics.countsCompleted();
+                }
+            }
+        } catch (Throwable failure) {
+            noteFailure("counts.end", failure);
+        } finally {
+            clearCaptureQuietly();
         }
     }
 
     /** Cache invalidation hook (readResolve/clone). */
     public static void invalidate(final Object fleet) {
-        if (fleet instanceof CampaignFleet) {
-            invalidateState((CampaignFleet) fleet);
+        try {
+            if (fleet instanceof CampaignFleet) {
+                invalidateState((CampaignFleet) fleet);
+            }
+        } catch (Throwable failure) {
+            noteFailure("counts.invalidate", failure);
         }
     }
 
     public static void invalidateCountsCache(final CampaignFleet fleet) {
-        invalidateState(fleet);
+        try {
+            invalidateState(fleet);
+        } catch (Throwable failure) {
+            noteFailure("counts.invalidate", failure);
+        }
     }
 
     private static void invalidateState(final CampaignFleet fleet) {
-        FleetCacheMetrics.countsInvalidated();
-        synchronized (STATES) {
-            STATES.remove(fleet);
+        try {
+            synchronized (STATES) {
+                STATES.remove(fleet);
+            }
+        } catch (Throwable failure) {
+            noteFailure("counts.invalidate", failure);
+        }
+        try {
+            FleetCacheMetrics.countsInvalidated();
+        } catch (RuntimeException | LinkageError failure) {
+            noteFailure("counts.invalidate.metrics", failure);
+        }
+    }
+
+    private static void noteFailure(final String site, final Throwable failure) {
+        try {
+            FleetCacheMetrics.recordFailure(site, failure);
+        } catch (Throwable ignored) {
+            // hook robustness: metrics must never escape
+        }
+    }
+
+    private static void noteUnavailable(final String site) {
+        try {
+            FleetCacheMetrics.recordUnavailable(site);
+        } catch (Throwable ignored) {
+            // hook robustness: metrics must never escape
+        }
+    }
+
+    private static void clearCaptureQuietly() {
+        try {
+            CAPTURE_FLEET.remove();
+        } catch (Throwable ignored) {
+            // hook robustness: stale capture cleanup must never escape
         }
     }
 

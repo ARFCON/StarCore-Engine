@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
+using GalaxyKernelCore.Baking;
+using GalaxyKernelCore.Game;
 using GalaxyKernelCore.Infrastructure;
 using GalaxyKernelShared;
 
@@ -44,7 +46,8 @@ namespace GalaxyKernelCore.UI
             javaStatusLabel = new Label(); javaStatusLabel.Font = ConsoleTheme.MonoSmall; javaStatusLabel.ForeColor = ConsoleTheme.Text; javaStatusLabel.BackColor = Color.Transparent; javaStatusLabel.AutoSize = true; javaStatusLabel.Location = new Point(24, y); page.Controls.Add(javaStatusLabel); y += 28;
             AddAction(page, "应用 Java 路径", 24, y, ApplyJavaPath).Width = 180;
             AddAction(page, "检测 Java", 214, y, RefreshJavaStatus).Width = 140; y += 44;
-            AddHint(page, 24, y, "Java 运行时", "选择顺序：命令行 --java → 星核配置 javaPath → 游戏根 jre\\bin\\java.exe → JAVA_HOME\\bin\\java.exe → PATH 中的 java.exe。每次启动前校验 Java 17 及以上；低于 17 会阻止启动并提示。启动参数由星核启动器自行构建并直传，不读取 Miko_Simple.txt / Miko_Lite.txt / vmparams / fr.vmparams。"); y += 64;
+            AddAction(page, "检测并更换 Java…", 364, y - 44, ShowJavaManagerDialog).Width = 170;
+            AddHint(page, 24, y, "Java 运行时", "自动枚举本机 Java：当前配置 → 游戏根 jre → JAVA_HOME → PATH → 注册表 → 常见安装目录；点「检测并更换 Java…」可看版本/厂商/路径并一键切换，自动模式顺序：命令行 --java → 星核配置 javaPath → 游戏根 jre\\bin\\java.exe → JAVA_HOME\\bin\\java.exe → PATH 中的 java.exe。每次启动前校验 Java 17 及以上；低于 17 会阻止启动并提示。星核不下载、不安装 Java。启动参数由星核启动器自行构建并直传，不读取 Miko_Simple.txt / Miko_Lite.txt / vmparams / fr.vmparams。"); y += 64;
             AddTitle(page, "屏幕与内存（需要重启游戏）", ref y);
             fpsBox = AddNumber(page, "游戏帧率上限 FPS", 360, 30, 1000, ref y);
             vsyncBox = AddCheck(page, "垂直同步 vsync", ref y);
@@ -82,14 +85,14 @@ namespace GalaxyKernelCore.UI
             qualityBox = new ConsoleSelect(); qualityBox.Location = new Point(260, y); qualityBox.Width = 300; qualityBox.Font = ConsoleTheme.MonoSmall;
             qualityBox.Items.AddRange(new object[] { "安全（基础索引/快路径）", "均衡（经济调度）", "极限（全部优化，推荐）" }); qualityBox.SelectedIndex = 2; page.Controls.Add(qualityBox); y += 40;
             FlowLayoutPanel primaryRow = new FlowLayoutPanel(); primaryRow.Location = new Point(24, y); primaryRow.Size = new Size(980, 40); primaryRow.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; primaryRow.WrapContents = false; primaryRow.BackColor = Color.Transparent; page.Controls.Add(primaryRow);
-            ConsoleButton check = AddAction(page, "检查官方最新版（仅提示）", 0, 0, CheckUpdates); check.Size = new Size(210, 34); MoveToFlow(page, primaryRow, check);
-            ConsoleButton install = AddAction(page, "下载并安装选中组件（官方最新版）", 0, 0, InstallComponents); install.Primary = true; install.Size = new Size(280, 34); MoveToFlow(page, primaryRow, install);
+            ConsoleButton check = AddAction(page, "检查官方最新版/兼容版（仅提示）", 0, 0, CheckUpdates); check.Size = new Size(250, 34); MoveToFlow(page, primaryRow, check);
+            ConsoleButton install = AddAction(page, "下载并安装选中组件（官方最新版/兼容版）", 0, 0, InstallComponents); install.Primary = true; install.Size = new Size(330, 34); MoveToFlow(page, primaryRow, install);
             ConsoleButton refresh = AddAction(page, "刷新组件状态", 0, 0, RefreshComponents); refresh.Size = new Size(150, 34); MoveToFlow(page, primaryRow, refresh); y += 44;
             FlowLayoutPanel secondaryRow = new FlowLayoutPanel(); secondaryRow.Location = new Point(24, y); secondaryRow.Size = new Size(980, 40); secondaryRow.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; secondaryRow.WrapContents = false; secondaryRow.BackColor = Color.Transparent; page.Controls.Add(secondaryRow);
             ConsoleButton open = AddAction(page, "打开 VramOptimizer 工具", 0, 0, OpenBakeTool); open.Size = new Size(260, 34); MoveToFlow(page, secondaryRow, open); y += 44;
             BuildBakeProgressControls(page, ref y);
-            AddHint(page, 24, y, "说明", "FR / Hypernova / VramOptimizer 均为可选组件，默认不勾选、不强制安装；星核不内置组件包，只在你手动勾选后查询官方最新版并通过 GitHub 官方发布渠道下载。VramOptimizer 的 DDS 转换由其交互式 DDSCreator.exe 执行；不会自动启动游戏。");
-            page.Resize += delegate { int width = Math.Max(620, page.ClientSize.Width - 56); statusCard.Width = width; bakeLabel.Width = Math.Max(300, width - 36); primaryRow.Width = width; secondaryRow.Width = width; if (bakeProgressButtons != null) bakeProgressButtons.Width = width; if (bakeProgressBar != null) bakeProgressBar.Width = Math.Max(300, width - 24); };
+            AddHint(page, 24, y, "说明", "FR / Hypernova / VramOptimizer 均为可选组件，默认不勾选、不强制安装；星核不内置组件包，只在你手动勾选后通过 GitHub 官方发布渠道下载：FR / Hypernova 取最新版，VramOptimizer 按当前游戏版本选择兼容版并显示目标游戏版本。VramOptimizer 的 DDS 转换由其交互式 DDSCreator.exe 执行；不会自动启动游戏。");
+            page.Resize += delegate { if (UiDpi.Scaling) return; int width = Math.Max(620, page.ClientSize.Width - 56); statusCard.Width = width; bakeLabel.Width = Math.Max(300, width - 36); primaryRow.Width = width; secondaryRow.Width = width; if (bakeProgressButtons != null) bakeProgressButtons.Width = width; if (bakeProgressBar != null) bakeProgressBar.Width = Math.Max(300, width - 24); };
         }
 
         private void LoadSettingsUi()
@@ -171,7 +174,7 @@ namespace GalaxyKernelCore.UI
             {
                 string text = javaPathBox == null ? string.Empty : javaPathBox.Text.Trim();
                 string saved = GameConfig.ReadJavaPath(paths);
-                JavaRuntimeResolution java = JavaRuntime.Resolve(paths.GameRoot, paths.PackageRoot, string.IsNullOrEmpty(saved) ? null : saved, false);
+                JavaRuntimeResolution java = ResolveJavaCached(false);
                 if (javaPathBox != null && javaPathBox.Text != saved) javaStatusLabel.Text = "当前已保存: " + (string.IsNullOrEmpty(saved) ? "(自动探测)" : saved) + "；点击「应用 Java 路径」保存";
                 else if (java.Ok) javaStatusLabel.Text = "已找到 Java " + java.Major + "（" + java.Source + "）: " + java.Exe;
                 else javaStatusLabel.Text = "未找到可用 Java 17+: " + java.Error;
@@ -179,6 +182,7 @@ namespace GalaxyKernelCore.UI
                 foreach (string warning in java.Warnings) log.Warn(warning);
                 if (java.Ok) log.Info("Java 检测: " + java.Display);
                 else log.Warn("Java 检测失败: " + java.Error);
+                RefreshHomeCards();
             }
             catch (Exception error) { if (javaStatusLabel != null) javaStatusLabel.Text = "Java 检测失败: " + error.Message; }
         }
@@ -191,6 +195,7 @@ namespace GalaxyKernelCore.UI
                 if (input.Length == 0)
                 {
                     GameConfig.WriteJavaPath(paths, "");
+                    InvalidateJavaCache();
                     log.Info("已清空 javaPath，启动时按自动顺序探测 Java 17+");
                     RefreshJavaStatus();
                     return;
@@ -199,15 +204,19 @@ namespace GalaxyKernelCore.UI
                 if (!java.Ok)
                 {
                     log.Error("Java 路径无效: " + java.Error);
-                    ConsoleDialog.Show(this, "Java 路径无效", java.Error + "\n\n请填写 java.exe 路径或 JDK/JRE 目录（需要 Java 17 及以上）。", DialogTone.Warning);
+                    bool tooLow = java.Error != null && java.Error.IndexOf("版本过低", StringComparison.Ordinal) >= 0;
+                    ConsoleDialog.Show(this, tooLow ? "Java 版本不兼容" : "Java 路径无效", java.Error + "\n\n请填写 java.exe 路径或 JDK/JRE 目录（需要 Java 17 及以上）。", DialogTone.Warning);
+                    InvalidateJavaCache();
                     RefreshJavaStatus();
                     return;
                 }
                 GameConfig.WriteJavaPath(paths, java.Exe);
+                InvalidateJavaCache();
                 javaPathBox.Text = java.Exe;
                 javaStatusLabel.Text = "已保存: " + java.Exe + "（Java " + java.Major + "）";
                 javaStatusLabel.ForeColor = ConsoleTheme.Success;
                 log.Info("已保存 javaPath=" + java.Exe + "（Java " + java.Major + "，" + java.VersionText + "）");
+                RefreshHomeCards();
             }
             catch (Exception error) { log.Error("应用 Java 路径失败: " + error.Message); }
         }
@@ -259,18 +268,28 @@ namespace GalaxyKernelCore.UI
         {
             RunBackground("检查组件更新", delegate
             {
-                string[][] sources = new string[][] {
-                    new string[] { "FR", "Halke1986/starsector-render", ".zip" },
-                    new string[] { "Hypernova", "f25h-233/Hypernova-Infinite-Engine", ".zip" },
-                    new string[] { "VramOptimizer", "DeCEll-1/VramOptimizer", "win-x64-sc.zip" } };
                 int failures = 0;
-                foreach (string[] entry in sources)
+                failures += CheckLatestComponent("FR", "Halke1986/starsector-render", ".zip");
+                failures += CheckLatestComponent("Hypernova", "f25h-233/Hypernova-Infinite-Engine", ".zip");
+                string gameVersion = GameVersionReader.Read(paths.GameRoot);
+                if (string.IsNullOrEmpty(gameVersion)) { failures++; log.Warn("VramOptimizer 兼容版检查失败: 无法读取当前游戏版本"); }
+                else
                 {
-                    try { log.Info(entry[0] + " 最新版: " + ComponentManager.Latest(entry[1], entry[2]).Tag); }
-                    catch (Exception error) { failures++; log.Warn(entry[0] + " 最新版检查失败: " + error.Message); }
+                    try
+                    {
+                        VramReleaseChoice choice = VramReleaseResolver.Resolve(gameVersion);
+                        log.Info("VramOptimizer 兼容版: " + choice.Tag + "（当前游戏 " + gameVersion + "，目标 " + choice.GameVersion + "）");
+                    }
+                    catch (Exception error) { failures++; log.Warn("VramOptimizer 兼容版检查失败: " + error.Message); }
                 }
-                if (failures == 0) log.Info("组件最新版检查完成");
+                if (failures == 0) log.Info("组件版本检查完成");
             });
+        }
+
+        private int CheckLatestComponent(string name, string repo, string assetMatch)
+        {
+            try { log.Info(name + " 最新版: " + ComponentManager.Latest(repo, assetMatch).Tag); return 0; }
+            catch (Exception error) { log.Warn(name + " 最新版检查失败: " + error.Message); return 1; }
         }
 
         private void InstallComponents() { StartBake(); }

@@ -76,8 +76,8 @@ pwsh -NoProfile -File <交付包>\build.ps1 -JdkHome <游戏根>\jdk-28+13
 
 ## 验证工具
 
-- JFR 热点分析：[JfrHotspots.java](../tools/JfrHotspots.java)；编译/运行命令见 [RUNTIME-TEST.md](RUNTIME-TEST.md)。
-- 运行时日志/失配审计：[Check-ShadowLogs.ps1](../scripts/Check-ShadowLogs.ps1)。
+- JFR 热点分析：[JfrHotspots.java](../../tools/JfrHotspots.java)；编译/运行命令见 [RUNTIME-TEST.md](RUNTIME-TEST.md)。
+- 运行时日志/失配审计：[Check-ShadowLogs.ps1](../../scripts/Check-ShadowLogs.ps1)。
 - JFR 工具已在旧 `emodstate-20261206-211736` capture 上验证（Thread-3 samples=3302；SELF 首领 HashMap.getNode 20.29%、BaseLocation.getEntityById 16.75%、Market.advance 7.84%）。
 - 审计脚本已用合成日志验证通过/失败路径（`SHADOW_AUDIT_OK` / exit 1）。
 

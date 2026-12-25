@@ -19,12 +19,12 @@ namespace GalaxyKernelCore.UI
             statusLine.Text = "游戏目录: " + paths.GameRoot + "\r\n" + engine.StatusLine
                 + "\r\nJava 运行时: " + JavaStatusText()
                 + "\r\nLive JAR: " + ShortHash(Path.Combine(paths.GameRoot, "starsector-core", "starfarer_obf.jar"))
-                + "\r\nAgent: " + ShortHash(Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "agent", "galaxy-kernel-agent.jar"));
+                + "   |   Agent: " + ShortHash(Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "agent", "galaxy-kernel-agent.jar"));
         }
 
         private string JavaStatusText()
         {
-            JavaRuntimeResolution java = JavaRuntime.Resolve(paths.GameRoot, paths.PackageRoot, null, true);
+            JavaRuntimeResolution java = ResolveJavaCached(false);
             return java.Ok ? ("Java " + java.Major + " @ " + java.Exe) : "未找到 Java 17+（可在设置中指定路径）";
         }
 

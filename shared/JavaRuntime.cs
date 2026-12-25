@@ -40,9 +40,20 @@ namespace GalaxyKernelShared
 
         public static JavaRuntimeResolution Resolve(string gameRoot, string packageRoot, string explicitPath, bool silent)
         {
+            return ResolveInternal(gameRoot, packageRoot, explicitPath, silent, true);
+        }
+
+        /// <summary>Finds the Java that automatic order would pick, ignoring the saved javaPath override.</summary>
+        public static JavaRuntimeResolution ResolveAuto(string gameRoot, string packageRoot, bool silent)
+        {
+            return ResolveInternal(gameRoot, packageRoot, null, silent, false);
+        }
+
+        private static JavaRuntimeResolution ResolveInternal(string gameRoot, string packageRoot, string explicitPath, bool silent, bool includeSaved)
+        {
             List<Candidate> candidates = new List<Candidate>();
             if (!string.IsNullOrEmpty(explicitPath)) candidates.Add(new Candidate { Path = explicitPath, Source = "命令行 --java", Explicit = true });
-            string saved = StarCoreConfig.ReadValue(gameRoot, packageRoot, ConfigKey);
+            string saved = includeSaved ? StarCoreConfig.ReadValue(gameRoot, packageRoot, ConfigKey) : null;
             if (!string.IsNullOrEmpty(saved)) candidates.Add(new Candidate { Path = saved, Source = "星核配置 javaPath", Explicit = true });
             if (!string.IsNullOrEmpty(gameRoot))
             {
@@ -117,18 +128,25 @@ namespace GalaxyKernelShared
                 info.FileName = exe; info.Arguments = "-version"; info.UseShellExecute = false; info.CreateNoWindow = true;
                 info.RedirectStandardOutput = true; info.RedirectStandardError = true;
                 StringBuilder text = new StringBuilder();
+                object textGate = new object();
                 using (Process process = new Process())
                 {
                     process.StartInfo = info;
-                    process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e) { if (e.Data != null) text.AppendLine(e.Data); };
-                    process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e) { if (e.Data != null) text.AppendLine(e.Data); };
+                    process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e) { if (e.Data != null) { lock (textGate) text.AppendLine(e.Data); } };
+                    process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e) { if (e.Data != null) { lock (textGate) text.AppendLine(e.Data); } };
                     process.Start();
                     process.BeginOutputReadLine(); process.BeginErrorReadLine();
-                    if (!process.WaitForExit(6000)) { try { process.Kill(); } catch { } error = "probe timeout"; return false; }
+                    if (!process.WaitForExit(6000))
+                    {
+                        try { process.Kill(); } catch { }
+                        try { process.WaitForExit(1000); } catch { }
+                        error = "probe timeout";
+                        return false;
+                    }
                     process.WaitForExit();
                     if (process.ExitCode != 0) { error = "exit=" + process.ExitCode; return false; }
                 }
-                string output = text.ToString();
+                string output; lock (textGate) output = text.ToString();
                 Match match = Regex.Match(output, "version\\s+\"([^\"]+)\"");
                 if (!match.Success) { error = "cannot parse java -version"; return false; }
                 versionText = match.Groups[1].Value.Trim();

@@ -45,7 +45,7 @@ namespace GalaxyKernelCore.UI
             VicCompatFixer.Apply(paths, delegate(string message) { log.Info(message); });
             JavaRuntimeResolution java = JavaRuntime.Resolve(paths.GameRoot, paths.PackageRoot, null, true);
             if (!java.Ok) log.Warn("未找到 Java 17+（" + java.Error + "）；安装已完成，启动前请在设置中指定 Java 路径或安装任意 Java 17+");
-            log.Info("FR / Hypernova / VramOptimizer 为可选组件，默认不安装、不强制；如需请在「组件工坊」手动勾选，并通过官方最新版渠道下载。");
+            log.Info("FR / Hypernova / VramOptimizer 为可选组件，默认不安装、不强制；如需请在「组件工坊」手动勾选，通过 GitHub Releases 官方渠道下载（FR / Hypernova 取最新版，VramOptimizer 按当前游戏版本选择兼容版）。");
             RefreshUplinkReport();
         }
 
@@ -124,9 +124,12 @@ namespace GalaxyKernelCore.UI
             if (string.IsNullOrEmpty(selected)) return;
             if (!GameRootLocator.IsGameRoot(selected)) { log.Error("该目录不包含 starsector-core/starfarer_obf.jar"); ConsoleDialog.Show(this, "目录无效", "所选目录不包含 starsector-core\\starfarer_obf.jar，请选择远行星号游戏根目录。", DialogTone.Warning); return; }
             paths.ApplyGameRoot(selected, "手动选择");
+            RefreshCurrentGameVersion();
             try { PathOptions.SaveGameRoot(selected); } catch (Exception saveError) { log.Warn("保存游戏目录指针失败（本次仍可使用）: " + saveError.Message); }
             RefreshStatus(); log.Info("已选择游戏目录: " + selected + "（手动选择）");
         }
+
+        private void RefreshCurrentGameVersion() { currentGameVersion = GameVersionReader.Read(paths.GameRoot); }
 
         private void AutoDetectGameRoot()
         {
@@ -144,6 +147,7 @@ namespace GalaxyKernelCore.UI
                     BeginInvoke((Action)delegate
                     {
                         paths.ApplyGameRoot(hit.Root, hit.Source);
+                        RefreshCurrentGameVersion();
                         try { PathOptions.SaveGameRoot(hit.Root); } catch { }
                         log.Info("已自动识别游戏目录: " + hit.Root + "（" + hit.Source + "）");
                         RefreshStatus();
@@ -159,7 +163,7 @@ namespace GalaxyKernelCore.UI
             {
                 JavaRuntimeResolution java = JavaRuntime.Resolve(paths.GameRoot, paths.PackageRoot, null, true);
                 string javaText = java.Ok ? ("已安装（Java " + java.Major + "，" + java.Source + "）") : "未找到 Java 17+";
-                string text = "FR: " + Show(ComponentManager.InstalledFr(paths)) + "\r\nHypernova: " + Show(ComponentManager.InstalledHypernova(paths)) + "\r\nJava 运行时: " + javaText + "\r\nVramOptimizer: " + Show(ComponentManager.InstalledVram(paths)) + "（DDS 转换入口：外部交互式 DDSCreator.exe）\r\n提示：三个组件均为可选项，默认不安装、不强制；仅支持官方最新版渠道（GitHub Releases）。";
+                string text = "FR: " + Show(ComponentManager.InstalledFr(paths)) + "\r\nHypernova: " + Show(ComponentManager.InstalledHypernova(paths)) + "\r\nJava 运行时: " + javaText + "\r\nVramOptimizer: " + Show(ComponentManager.InstalledVram(paths)) + "（DDS 转换入口：外部交互式 DDSCreator.exe）\r\n当前游戏版本: " + (currentGameVersion ?? "未检测到") + "\r\n提示：三个组件均为可选项，默认不安装、不强制；通过 GitHub Releases 官方渠道下载（FR / Hypernova 取最新版，VramOptimizer 按当前游戏版本选择兼容版）。";
                 SetLabel(bakeLabel, text);
             }
             catch (Exception error) { SetLabel(bakeLabel, "读取组件状态失败: " + error.Message); }

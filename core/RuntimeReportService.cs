@@ -229,7 +229,7 @@ namespace GalaxyKernelCore
             if (!report.ModEnabled) report.Todos.Add("启用优化 Mod：" + ModName + " (" + ModId + ")");
             List<string> missing = new List<string>();
             foreach (FeatureStateItem item in report.Components) if (item.State != "已安装") missing.Add(item.Name + "（" + item.State + "）");
-            if (missing.Count > 0) report.Todos.Add("可选组件（不强制安装；组件工坊手动选择后从官方最新版渠道下载）：" + string.Join("、", missing.ToArray()));
+            if (missing.Count > 0) report.Todos.Add("可选组件（不强制安装；组件工坊手动选择后从 GitHub 官方发布渠道下载，VramOptimizer 按当前游戏版本选兼容版）：" + string.Join("、", missing.ToArray()));
             if (!agent || !liveState) report.Todos.Add("修复 Live JAR / Agent（运行一键安装 / 更新）");
             if (!launcherOk) report.Todos.Add("更新 Launcher / 检查 Java 运行时");
             if (!perf.AggressiveCampaignParallel) report.Todos.Add("开启激进并行（aggressiveCampaignParallel）");

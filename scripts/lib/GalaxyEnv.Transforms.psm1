@@ -2,6 +2,21 @@
 # GalaxyEnv.Transforms.psm1 - plan hashing and property/diff helpers for StarCore environment (no launch-file transforms).
 Set-StrictMode -Off
 
+function Test-EnvMikoBatStarCoreRewritten([string]$Path) {
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+    $text = ''; try { $text = [System.IO.File]::ReadAllText($Path) } catch { return $false }
+    return (($text -match '(?im)^\s*@TITLE\s+StarCore Engine Launcher\s*$') -and ($text -match 'GalaxyKernelLauncher\.exe') -and ($text -notmatch '(?i)jdk-25|Miko_Simple|Miko_Lite|vmparams'))
+}
+
+function Get-EnvLatestMikoBatBackup([string]$GameRoot) {
+    if (-not $GameRoot) { return $null }
+    $root = $GameRoot.TrimEnd([char]92, [char]47)
+    if (-not (Test-Path -LiteralPath $root -PathType Container)) { return $null }
+    $items = @(Get-ChildItem -LiteralPath $root -File -Filter 'Miko_Rouge.bat.bak-galaxykernel-*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
+    if ($items.Count -eq 0) { return $null }
+    return $items[0]
+}
+
 function ConvertTo-EnvActionKey($a) { return ($a.Id + "|" + $a.Kind + "|" + $a.TargetRel + "|" + (ConvertTo-EnvJson $a.Data -Compress)) }
 
 function Get-EnvPlanHash([object[]]$Actions, [string]$Mode, [string]$ManifestSha) {
@@ -94,6 +109,13 @@ function Get-EnvActionSchemaFields([hashtable]$Action, [hashtable]$Plan, [hashta
         "ensure-mod-zip" { $before = "marker=absent"; $after = ("target=" + [string]$Action.Data.TargetRel); $diff = @("+ " + [string]$Action.Data.TargetRel) }
         "rewrite-miko-bat" {
             $pth = [string]$Action.Data.Path; $oldTxt = [System.IO.File]::ReadAllText($pth); $newTxt = [string]$Action.Data.NewContent
+            $before = ("sha256=" + (& $sha $oldTxt) + " lines=" + (& $lines $oldTxt)); $after = ("sha256=" + (& $sha $newTxt) + " lines=" + (& $lines $newTxt))
+            $diff = @(Get-EnvTextLineDiff -OldText $oldTxt -NewText $newTxt)
+        }
+        "restore-miko-bat" {
+            $pth = [string]$Action.Data.Path; $bak = [string]$Action.Data.Backup
+            $oldTxt = ''; if ($pth -and (Test-Path -LiteralPath $pth -PathType Leaf)) { $oldTxt = [System.IO.File]::ReadAllText($pth) }
+            $newTxt = ''; if ($bak -and (Test-Path -LiteralPath $bak -PathType Leaf)) { $newTxt = [System.IO.File]::ReadAllText($bak) }
             $before = ("sha256=" + (& $sha $oldTxt) + " lines=" + (& $lines $oldTxt)); $after = ("sha256=" + (& $sha $newTxt) + " lines=" + (& $lines $newTxt))
             $diff = @(Get-EnvTextLineDiff -OldText $oldTxt -NewText $newTxt)
         }

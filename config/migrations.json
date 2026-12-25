@@ -48,7 +48,7 @@
         "patch.campaign-fleet-broadphase"
       ],
       "reason": "Combat Turbo 0.9.5 退役 5 个实验键（普通配置忽略并告警）",
-      "evidence": "docs/0.63-LICENSE-INVENTORY.md §3.2; Combat Turbo README L146-148; docs/FLAGS.md"
+      "evidence": "docs/0.70.1-LICENSE-INVENTORY.md §3.2; Combat Turbo README L146-148; docs/FLAGS.md"
     },
     {
       "id": "DEP-CT-DIAG-KEYS",
@@ -271,7 +271,7 @@
       "type": "rewrite-miko-bat",
       "path": "Miko_Rouge.bat",
       "reason": "旧 Miko_Rouge.bat（引用 jdk-25 / Miko_Simple.txt / vmparams）先备份再改写为调用 GalaxyKernelLauncher.exe；不再读取旧启动参数",
-      "evidence": "docs/DESIGN-0.63.md §0.70.1"
+      "evidence": "docs/archive/DESIGN-0.70.0.md §0.70.1"
     }
   ],
   "modAdapters": {

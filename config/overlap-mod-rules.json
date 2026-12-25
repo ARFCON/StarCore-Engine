@@ -24,7 +24,7 @@
       ],
       "requiresConsent": false,
       "reason": "独立 Combat Turbo 0.9.5 与星核硬冲突（StarCore-first 不生效 / CT-first 双方 halt）；移除冲突 agent 行并关闭 mod 启用项",
-      "evidence": "docs/0.63-LICENSE-INVENTORY.md §3.2; Combat Turbo README L12/L225-232",
+      "evidence": "docs/0.70.1-LICENSE-INVENTORY.md §3.2; Combat Turbo README L12/L225-232",
       "since": "0.70.0"
     },
     {
@@ -80,7 +80,7 @@
       "agentPatterns": [],
       "requiresConsent": false,
       "reason": "MixinFR/MixinLib 为 GPL-3.0 组合体且与已装 FR/VramOptimizer 冲突；绝不并入/不拷贝源码",
-      "evidence": "docs/0.63-LICENSE-INVENTORY.md §3.1; docs/archive/AGENT-PACKS-AUDIT.md",
+      "evidence": "docs/0.70.1-LICENSE-INVENTORY.md §3.1",
       "since": "0.70.0"
     },
     {

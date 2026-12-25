@@ -12,7 +12,9 @@ docs/archive/*
 !docs/archive/TESTING-0.50.md
 !docs/archive/RUNTIME-TEST.md
 *.log
-*.bak*
+*.bak
+*.bak-*
+*.bak.*
 mod/galaxy-kernel/jars/
 mod/galaxy-kernel/agent/
 mod/galaxy-kernel/api/

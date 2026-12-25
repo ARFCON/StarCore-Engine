@@ -179,6 +179,16 @@ function Invoke-EnvAction([hashtable]$Context, [hashtable]$Plan, [hashtable]$Sta
             $State.ExpectedHashes[$target] = Get-EnvFileSha256 $target
             Add-EnvRemoved -State $State -RuleId ([string]$Action.RuleId) -Category 'deprecated' -Path ([string]$Action.Data.Rel) -Bytes ([long]$oldBytes) -BackupPath $backup -Detail 'legacy Miko_Rouge.bat backed up and rewritten to GalaxyKernelLauncher.exe'
         }
+        "restore-miko-bat" {
+            $target = [string]$Action.Data.Path; $backupPath = [string]$Action.Data.Backup
+            if ((-not (Test-Path -LiteralPath $target -PathType Leaf)) -or (-not (Test-Path -LiteralPath $backupPath -PathType Leaf))) { throw "MIKO_BAT_IO_MISSING" }
+            if (-not (Test-EnvMikoBatStarCoreRewritten $target)) { throw "MIKO_BAT_SIGNATURE_MISMATCH" }; if ($Action.Data.ExpectedSha256 -and ((Get-EnvFileSha256 $target) -ne [string]$Action.Data.ExpectedSha256)) { throw "MIKO_BAT_CHANGED" }
+            $txnBackup = Join-Path $TxnDir 'restore-miko-bat.previous.bat'
+            Move-Item -LiteralPath $target -Destination $txnBackup -Force; $State.Journal.Add(@{ type = 'file-swap'; path = $target; backupPath = $txnBackup }) | Out-Null
+            Copy-Item -LiteralPath $backupPath -Destination $target -Force
+            $oldBytes = (Get-Item -LiteralPath $txnBackup).Length; $State.ExpectedHashes[$target] = Get-EnvFileSha256 $target
+            Add-EnvRemoved -State $State -RuleId ([string]$Action.RuleId) -Category 'cleanup' -Path ([string]$Action.Data.Rel) -Bytes ([long]$oldBytes) -BackupPath $backupPath -Detail ('restored original from backup ' + [string]$Action.Data.BackupName)
+        }
         "edit-enabled-mods" {
             $enabled = Read-EnvEnabledMods -GameRoot $gameRoot
             if (-not $enabled.Exists) { throw "ENABLED_MODS_MISSING_AT_APPLY" }
@@ -373,6 +383,12 @@ function Invoke-EnvRollback([hashtable]$Context, [hashtable]$Plan, [hashtable]$S
                         Copy-Item -LiteralPath ([string]$j.backupPath) -Destination ([string]$j.path) -Force
                         Remove-Item -LiteralPath ([string]$j.backupPath) -Force
                     }
+                    $rolled++
+                }
+                "file-swap" {
+                    if (-not $j.backupPath -or -not (Test-Path -LiteralPath ([string]$j.backupPath))) { throw ("BACKUP_MISSING " + [string]$j.path) }
+                    $parent = Split-Path -Parent ([string]$j.path); if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+                    if (Test-Path -LiteralPath ([string]$j.path)) { Remove-Item -LiteralPath ([string]$j.path) -Force }; Move-Item -LiteralPath ([string]$j.backupPath) -Destination ([string]$j.path) -Force
                     $rolled++
                 }
                 "dir" { if (Test-Path -LiteralPath ([string]$j.path)) { Remove-Item -LiteralPath ([string]$j.path) -Recurse -Force -ErrorAction SilentlyContinue }; $rolled++ }

@@ -66,6 +66,12 @@ public final class GalaxyAgent {
             boolean aggressiveScript = Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveScriptParallel", "false"));
             boolean hotspotDiagnostics = FeatureSwitches.diagnosticsHotspot();
             add(inst, new FpsDisplayTransformer(), false);
+            if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.mociRenderGuard", "true"))) {
+                boolean mociGuardRegistered = add(inst, new MociRenderGuardTransformer(), false);
+                log("MOCI_RENDER_GUARD switch=true transformer=" + (mociGuardRegistered ? "REGISTERED" : "SKIPPED"));
+            } else {
+                log("MOCI_RENDER_GUARD switch=false");
+            }
             add(inst, new MiscNormalizeAngleTransformer(), false);
             if (FeatureSwitches.memoryAdvanceFastPath()) {
                 add(inst, new MemoryAdvanceTransformer(hotspotDiagnostics), false);
