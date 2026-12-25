@@ -16,11 +16,11 @@
 
 ## B. 0.71 开发版已实现项与未证边界（本地离线/场景验收通过；Release 未发布）
 - **Java 自动检测/切换**：已实现——后台扫描本机已有 Java 并缓存结果，候选去重、低于 17 给出低版本提示/标记不可用；主页显示当前 Java，可保存 `javaPath`、恢复自动、重新检测、浏览 `java.exe`，失效时回退自动顺序；不下载不安装。C# 夹具 8/74/0 含 JavaDiscovery/JavaPreferences 用例；真实多 Java 环境/用户环境未全证。
-- **主页与菜单整合**：已实现——3 个主操作（一键安装/更新、启动游戏、选择/识别目录）+ 3 张状态卡（游戏目录/Java/可选组件）+ 6 个常用磁贴（Java 管理器/组件工坊/Mod 管理器/游戏配置/功能与优化/备份与回滚）；更多/高级收纳与左侧导航分组；1280×920 不滚动、1000×680 可滚动、无重叠；UI verify 15/15（`smoke-pages`/`uninstall`/`java`、两种分辨率 dump 与截图）；真机/人工全页点击未全证。
+- **主页与菜单整合**：已实现——3 个主操作（一键安装/更新、启动游戏、选择/识别目录）+ 3 张状态卡（游戏目录/Java/可选组件）+ 6 个常用磁贴（Java 管理器/组件工坊/Mod 管理器/游戏配置/功能与优化/备份与回滚）；更多/高级收纳与左侧导航分组；1280×920 不滚动、1000×680 可滚动、无重叠；UI verify 19/19（`smoke-pages`/`uninstall`/`java`、两种分辨率 dump 与截图）；真机/人工全页点击未全证。
 - **FleetCounts 及同类缓存回退**：已实现 fail-open——无法安全计算（空成员/空 `stats`/空成员列表/预期数据异常）时失效并回退原版、不复用旧值；`fleetCacheMetrics`（默认 `false`）控制观测计数与限频失败日志（`fleet-cache-metrics.log`，每进程最多 64 行、每 5 秒 1 行）；同类缓存（FleetStrength/TacticalModuleStrength/advance 钩子等）一并加固；TestMain 218/0 通过；0.70.1 不包含此修复；真机/用户环境未全证。
 - **VO 版本匹配**：已实现按游戏版本匹配官方 VramOptimizer 发行版并完成真实网络 Resolve 3/3（`0.98a-RC8 → v1.0.48`、`0.98.5a-RC3 → v1.0.51`、`0.99a → 无兼容版错误`；当次 GitHub API 限额余 36）；C# 夹具 8/74/0 含 VramVersionSelection 用例；无兼容版明确报错；真机/更多版本/网络条件未全证；DDS 转换仍需手动 `DDSCreator.exe`。
 - **Moci RenderGuard**：已实现（本地离线验证）——仅对已确认的 `Moci_MeleeHitEffects$SparkRenderer` 无 OpenGL 上下文异常涉及的 `render`/`cleanup`/`deleteGpu` 做 fail-open 兜底；首次 `Throwable` 捕获后禁用该渲染器并仅记录一次日志，后续 `render` 直接返回；不修复渲染根因、不修改用户 Mod、不修改其它类/方法；可用 `-Dstarsector.galaxy.mociRenderGuard=false` 关闭；离线 TestMain 218/0 含 2 项新测；是否由 FR 线程触发仍待确认；用户环境未实机验证，不保证所有用户环境。详见 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)。
-- **卸载改动（S10，0.71 开发版）**：已实现并通过本地离线/场景验收——`-RemoveFr` 移除 9 个 FR 活动文件（备份与 `fr-resource-cache` 保留，仅 `-PurgeUserConfig` 清缓存）；`-RemoveModFolder` 仅删 `mods/galaxy-kernel` 与 enabled id；`-RemoveEngine` 完整清理并在星核改写签名+备份存在时恢复最新 `Miko_Rouge.bat`（`restore-miko-bat`/`UNINSTALL-MIKO-BAT`，事务+回滚）；UI 恢复 JAR 联动与文案更新；`Test-GalaxyEnv -SkipPwsh` 431/0、FastVerify 434/0×2 = 868/0、UI verify 15/15 通过；真机端到端未全证。
+- **卸载改动（S10，0.71 开发版）**：已实现并通过本地离线/场景验收——`-RemoveFr` 移除 9 个 FR 活动文件（备份与 `fr-resource-cache` 保留，仅 `-PurgeUserConfig` 清缓存）；`-RemoveModFolder` 仅删 `mods/galaxy-kernel` 与 enabled id；`-RemoveEngine` 完整清理并在星核改写签名+备份存在时恢复最新 `Miko_Rouge.bat`（`restore-miko-bat`/`UNINSTALL-MIKO-BAT`，事务+回滚）；UI 恢复 JAR 联动与文案更新；`Test-GalaxyEnv -SkipPwsh` 431/0、FastVerify 434/0×2 = 868/0、UI verify 19/19 通过；真机端到端未全证。
 - **发布边界**：0.71 开发版已实现并通过本地离线/场景验收；Release 未发布、最新正式版仍为 v0.70.1；真机/用户环境/真实网络未全证；0.71 不自动创建 GitHub Release、不自动部署；版本号 0.71.0 为占位。
 
 ## C. 底层不变式与历史坑

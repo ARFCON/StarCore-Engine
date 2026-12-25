@@ -16,7 +16,7 @@
 - User docs: [Quick Start](docs/en/QUICKSTART.md) | [Install](docs/en/INSTALL.md) | [FAQ](docs/en/FAQ.md) | [Troubleshooting](docs/en/TROUBLESHOOTING.md)
 - Chinese: [快速开始](docs/QUICKSTART.md) | [安装](docs/INSTALL.md) | [FAQ](docs/FAQ.md) | [故障排查](docs/TROUBLESHOOTING.md)
 - The 0.71 development build is implemented and has passed local offline/scenario acceptance; Release unpublished, latest stable v0.70.1; real-machine, user-environment and real-network verification is not fully proven; unverified items and boundaries are in [LIMITATIONS](docs/en/LIMITATIONS.md), [TROUBLESHOOTING](docs/en/TROUBLESHOOTING.md) and the formal Release notes.
-- Latest local verification of the 0.71 development build: final full build (JDK17) exit 0, `MAIN sources=170`/`API=17`/`test sources=77`, `TESTS 218/0`, `AGENT`/`CORE`/`LAUNCHER` OK, `AGENT_*SMOKE_OK`, `PATCH_DUMP_OK`; C# fixtures 8/74/0; `Test-GalaxyEnv -SkipPwsh 431/0`; `FastVerify ps51 434/0 + pwsh7 434/0 = 868/0`; UI verify 15/15; VO Resolve 3/3 (real network, rate limit remaining 36); Moci guard offline TestMain 218/0 with 2 new tests; see [TESTING.md](docs/TESTING.md) §1.
+- Latest local verification of the 0.71 development build: final full build (JDK17) exit 0, `MAIN sources=170`/`API=17`/`test sources=77`, `TESTS 218/0`, `AGENT`/`CORE`/`LAUNCHER` OK, `AGENT_*SMOKE_OK`, `PATCH_DUMP_OK`; C# fixtures 8/74/0; `Test-GalaxyEnv -SkipPwsh 431/0`; `FastVerify ps51 434/0 + pwsh7 434/0 = 868/0`; UI verify 19/19; VO Resolve 3/3 (real network, rate limit remaining 36); Moci guard offline TestMain 218/0 with 2 new tests; see [TESTING.md](docs/TESTING.md) §1.
 
 ## 0.70.1 current stable release (published)
 - Changes: [CHANGELOG.md](docs/CHANGELOG.md) | [CHANGELOG-HUMAN.md](docs/CHANGELOG-HUMAN.md)

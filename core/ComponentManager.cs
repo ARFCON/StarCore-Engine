@@ -28,7 +28,6 @@ namespace GalaxyKernelCore
 
     internal static class ComponentManager
     {
-        private static readonly string[] Mirrors = { "https://gh-proxy.com/", "https://gh.moeyy.xyz/", "https://ghfast.top/", "https://ghproxy.net/" };
         public static Action<string, int> Progress;
 
         private static void Report(string text, int percent) { if (Progress != null) Progress(text, percent); }
@@ -119,62 +118,7 @@ namespace GalaxyKernelCore
 
         public static DownloadResult DownloadFast(string url, string destination)
         {
-            List<string> candidates = new List<string>();
-            if (url.IndexOf("github.com", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                foreach (string mirror in Mirrors) candidates.Add(mirror + url);
-            }
-            candidates.Add(url);
-            string best = null; double bestSpeed = 0;
-            foreach (string candidate in candidates)
-            {
-                double speed = Probe(candidate);
-                Report("测试下载源: " + candidate + " " + speed.ToString("F2") + " MB/s", 5);
-                if (speed > bestSpeed) { bestSpeed = speed; best = candidate; }
-            }
-            if (best == null) best = url;
-            Report("使用下载源: " + best, 8);
-            try { Download(best, destination); return new DownloadResult(best, true, null); }
-            catch (Exception failure)
-            {
-                if (best != url)
-                {
-                    try { Download(url, destination); return new DownloadResult(url, true, failure.Message); }
-                    catch (Exception direct)
-                    {
-                        throw new InvalidOperationException("下载失败（镜像与直连均失败）。镜像: " + failure.Message + "；直连: " + direct.Message);
-                    }
-                }
-                throw;
-            }
-        }
-
-        private static double Probe(string url)
-        {
-            try
-            {
-                HttpWebRequest request = TlsBootstrap.CreateRequest(url, 6000, 6000);
-                request.AddRange(0, 1048575);
-                Stopwatch watch = Stopwatch.StartNew();
-                using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
-                using (Stream stream = response.GetResponseStream())
-                {
-                    byte[] buffer = new byte[65536]; int total = 0, read;
-                    while ((read = stream.Read(buffer, 0, buffer.Length)) > 0 && total < 1048576) total += read;
-                    watch.Stop();
-                    return total > 65536 ? total / 1048576.0 / Math.Max(0.001, watch.Elapsed.TotalSeconds) : 0;
-                }
-            }
-            catch { return 0; }
-        }
-
-        private static void Download(string url, string destination)
-        {
-            TlsBootstrap.DownloadFile(url, destination, 30000, 60000, 2, delegate(long done, long total)
-            {
-                int percent = total > 0 ? (int)(done * 80 / total) + 10 : 30;
-                Report("下载中 " + (done / 1048576).ToString("F1") + "/" + (total > 0 ? (total / 1048576).ToString("F1") : "?") + " MB", Math.Min(90, percent));
-            });
+            return ComponentDownloader.DownloadFast(url, destination, Report);
         }
 
         public static void InstallFr(PathOptions paths, ReleaseInfo release)
@@ -464,9 +408,4 @@ namespace GalaxyKernelCore
         }
     }
 
-    internal sealed class DownloadResult
-    {
-        public string Source; public bool Ok; public string Note;
-        public DownloadResult(string source, bool ok, string note) { Source = source; Ok = ok; Note = note; }
-    }
 }

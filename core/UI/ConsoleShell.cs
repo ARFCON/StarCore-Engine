@@ -97,6 +97,8 @@ namespace GalaxyKernelCore.UI
                 if (Array.IndexOf(args, "--smoke-pages") >= 0) { ShowPage("mods"); ShowPage("settings"); ShowPage("bake"); ShowPage("backup"); ShowPage("advanced"); ShowPage("dashboard"); }
                 string dumpUi = ArgValue(args, "--dump-ui");
                 if (!string.IsNullOrEmpty(dumpUi)) { DumpUiTree(dumpUi); Close(); return; }
+                string dumpUplink = ArgValue(args, "--dump-uplink");
+                if (!string.IsNullOrEmpty(dumpUplink)) { ScheduleUplinkDump(dumpUplink); return; }
                 if (Array.IndexOf(args, "--open-bake") >= 0) ShowBakeDialog();
                 if (Array.IndexOf(args, "--smoke-uninstall") >= 0) ShowUninstallDialog(true);
                 else if (Array.IndexOf(args, "--open-uninstall") >= 0) ShowUninstallDialog();

@@ -125,7 +125,8 @@ namespace GalaxyKernelCore.UI
         public Point PortScreenPoint()
         {
             if (Panel.Collapsed) return Panel.PointToScreen(new Point(Panel.Width / 2, Panel.Height / 2));
-            float k = Panel.ScaleFactor; return Panel.PointToScreen(new Point((int)(2.5F * k), Panel.Height / 2));
+            Point origin = Panel.PointToScreen(Point.Empty);
+            return new Point(origin.X - 16, origin.Y + Panel.Height / 2);
         }
 
         public void SaveState()
@@ -195,6 +196,8 @@ namespace GalaxyKernelCore.UI
 
         private static string StatePath()
         {
+            string overridePath = Environment.GetEnvironmentVariable("GALAXYKERNEL_UPLINK_STATE");
+            if (!string.IsNullOrEmpty(overridePath)) return overridePath;
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GalaxyKernel");
             Directory.CreateDirectory(dir); return Path.Combine(dir, "uplink-state.txt");
         }

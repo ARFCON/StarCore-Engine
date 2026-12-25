@@ -13,14 +13,15 @@ namespace GalaxyKernelCore.UI
         private readonly Form ownerForm;
         private readonly Func<Point> sourcePoint;
         private readonly Func<Point> targetPoint;
+        private readonly Func<Rectangle> occluder;
         private Bitmap buffer;
         private float phase;
         private bool active = true;
         private bool motionEnabled = true;
 
-        public CableOverlay(Form owner, Func<Point> source, Func<Point> target)
+        public CableOverlay(Form owner, Func<Point> source, Func<Point> target, Func<Rectangle> occluder = null)
         {
-            ownerForm = owner; sourcePoint = source; targetPoint = target;
+            ownerForm = owner; sourcePoint = source; targetPoint = target; this.occluder = occluder;
             FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual; ShowInTaskbar = false;
             MinimizeBox = false; MaximizeBox = false; ControlBox = false; ShowIcon = false; Text = string.Empty;
             BackColor = Color.Black; Owner = owner; Enabled = false; TabStop = false;
@@ -28,6 +29,7 @@ namespace GalaxyKernelCore.UI
         }
 
         protected override bool ShowWithoutActivation { get { return true; } }
+        public bool ClipsOccluder { get { return occluder != null; } }
 
         protected override CreateParams CreateParams
         {
@@ -97,9 +99,20 @@ namespace GalaxyKernelCore.UI
                     if (buffer != null) buffer.Dispose();
                     buffer = new Bitmap(viewport.Width, viewport.Height, PixelFormat.Format32bppPArgb);
                 }
+                Rectangle cover = Rectangle.Empty;
+                try { if (occluder != null) cover = occluder(); } catch { cover = Rectangle.Empty; }
                 using (Graphics g = Graphics.FromImage(buffer))
                 {
                     g.Clear(Color.Transparent); g.SmoothingMode = SmoothingMode.AntiAlias;
+                    if (cover.Width > 0 && cover.Height > 0)
+                    {
+                        cover.Offset(-viewport.X, -viewport.Y);
+                        using (Region clip = new Region(new Rectangle(0, 0, viewport.Width, viewport.Height)))
+                        {
+                            clip.Exclude(cover);
+                            g.SetClip(clip, CombineMode.Replace);
+                        }
+                    }
                     Point ls = new Point(s.X - viewport.X, s.Y - viewport.Y);
                     Point lt = new Point(t.X - viewport.X, t.Y - viewport.Y);
                     PaintCable(g, ls, lt, dx, dir);

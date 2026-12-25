@@ -34,8 +34,8 @@
 ## 6. 卸载
 - 通过游戏根内的卸载入口或控制台卸载界面操作；支持 `-DryRun` 预演与按项选择（是否移除引擎、组件、Mod 目录、恢复 JAR、清除用户配置等）。
 - 默认保留用户配置、`saves` 与 `starcore-data` 备份；只有显式 `-PurgeUserConfig` 才清除用户配置。程序包目录（`PackageRoot`，例如独立解压的 `GalaxyKernel` 目录）默认保留，可在确认后手动删除。
-- 0.71 开发版已实现卸载修复 S10（本地离线/场景验收通过；Release 未发布）：`-RemoveFr` 移除 9 个 FR 活动文件（`fr.jar`、`fr-resource-cache-agent.jar`、`fr.version.txt`、`fr.exe`、`fr.bat`、`fr.noterminal.bat`、`fr.readme.txt`、`fr.vmparams`、`FR_SS.ico`；备份与 `fr-resource-cache` 保留，仅 `-PurgeUserConfig` 清缓存）；`-RemoveModFolder` 只删除 `mods/galaxy-kernel` 与 enabled id；`-RemoveEngine` 完整清理引擎/启动器/日志并在当前 `Miko_Rouge.bat` 为星核改写签名且存在备份时恢复最新 `Miko_Rouge.bat`（动作 `restore-miko-bat`、规则 `UNINSTALL-MIKO-BAT`，纳入事务与回滚）；无备份/签名不符/仅 `-RemoveModFolder` 不改动 bat；UI 恢复 JAR 联动与文案已更新。`Test-GalaxyEnv -SkipPwsh` 431/0、`FastVerify` 434/0×2 = 868/0、UI verify 15/15 通过；真机端到端未全证。
-- 卸载前请关闭游戏与启动器；卸载后如原版游戏 JAR 被修改过，按卸载选项决定是否恢复备份（0.71 开发版 UI 已提供恢复 JAR 与引擎勾选的联动逻辑与文案，并通过 UI verify 15/15 的 smoke/布局 dump 与截图；人工实机点击全流程未全证）。
+- 0.71 开发版已实现卸载修复 S10（本地离线/场景验收通过；Release 未发布）：`-RemoveFr` 移除 9 个 FR 活动文件（`fr.jar`、`fr-resource-cache-agent.jar`、`fr.version.txt`、`fr.exe`、`fr.bat`、`fr.noterminal.bat`、`fr.readme.txt`、`fr.vmparams`、`FR_SS.ico`；备份与 `fr-resource-cache` 保留，仅 `-PurgeUserConfig` 清缓存）；`-RemoveModFolder` 只删除 `mods/galaxy-kernel` 与 enabled id；`-RemoveEngine` 完整清理引擎/启动器/日志并在当前 `Miko_Rouge.bat` 为星核改写签名且存在备份时恢复最新 `Miko_Rouge.bat`（动作 `restore-miko-bat`、规则 `UNINSTALL-MIKO-BAT`，纳入事务与回滚）；无备份/签名不符/仅 `-RemoveModFolder` 不改动 bat；UI 恢复 JAR 联动与文案已更新。`Test-GalaxyEnv -SkipPwsh` 431/0、`FastVerify` 434/0×2 = 868/0、UI verify 19/19 通过；真机端到端未全证。
+- 卸载前请关闭游戏与启动器；卸载后如原版游戏 JAR 被修改过，按卸载选项决定是否恢复备份（0.71 开发版 UI 已提供恢复 JAR 与引擎勾选的联动逻辑与文案，并通过 UI verify 19/19 的 smoke/布局 dump 与截图；人工实机点击全流程未全证）。
 
 ## 7. 校验与故障处理
 - 下载后以 Release 资产页/SHA256SUMS 校验 SHA256；不要从非官方渠道下载。

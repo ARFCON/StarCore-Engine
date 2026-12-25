@@ -16,7 +16,7 @@
 - 用户文档：[QUICKSTART](docs/QUICKSTART.md) ｜ [INSTALL](docs/INSTALL.md) ｜ [FAQ](docs/FAQ.md) ｜ [TROUBLESHOOTING](docs/TROUBLESHOOTING.md)
 - English: [Quick Start](docs/en/QUICKSTART.md) ｜ [Install](docs/en/INSTALL.md) ｜ [FAQ](docs/en/FAQ.md) ｜ [Troubleshooting](docs/en/TROUBLESHOOTING.md)
 - 0.71 开发版已实现并通过本地离线/场景验收；Release 未发布、最新正式版 v0.70.1；真机/用户环境/真实网络未全证；未证项与边界以 [LIMITATIONS](docs/LIMITATIONS.md)、[TROUBLESHOOTING](docs/TROUBLESHOOTING.md) 和各 Release 说明为准。
-- 0.71 开发版最新本地验证：最终全量构建（JDK17）exit 0、`MAIN sources=170`/`API=17`/`test sources=77`、`TESTS 218/0`、`AGENT`/`CORE`/`LAUNCHER` OK、`AGENT_*SMOKE_OK`、`PATCH_DUMP_OK`；C# 夹具 8/74/0；`Test-GalaxyEnv -SkipPwsh 431/0`；`FastVerify ps51 434/0 + pwsh7 434/0 = 868/0`；UI verify 15/15；VO Resolve 3/3（真实网络，限额余 36）；Moci guard 离线 TestMain 218/0 含 2 新测；详见 [TESTING.md](docs/TESTING.md) §1。
+- 0.71 开发版最新本地验证：最终全量构建（JDK17）exit 0、`MAIN sources=170`/`API=17`/`test sources=77`、`TESTS 218/0`、`AGENT`/`CORE`/`LAUNCHER` OK、`AGENT_*SMOKE_OK`、`PATCH_DUMP_OK`；C# 夹具 8/74/0；`Test-GalaxyEnv -SkipPwsh 431/0`；`FastVerify ps51 434/0 + pwsh7 434/0 = 868/0`；UI verify 19/19；VO Resolve 3/3（真实网络，限额余 36）；Moci guard 离线 TestMain 218/0 含 2 新测；详见 [TESTING.md](docs/TESTING.md) §1。
 
 ## 0.70.1 当前正式版（已发布）
 - 变更：[CHANGELOG.md](docs/CHANGELOG.md) ｜ [CHANGELOG-HUMAN.md](docs/CHANGELOG-HUMAN.md)

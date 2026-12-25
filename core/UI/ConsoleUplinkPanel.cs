@@ -106,7 +106,6 @@ namespace GalaxyKernelCore.UI
             using (LinearGradientBrush glow = new LinearGradientBrush(new Rectangle(0, 0, w, Math.Max(2, (int)(64F * k))), Color.FromArgb(40, ConsoleTheme.Accent), Color.FromArgb(0, ConsoleTheme.Accent), 90F)) g.FillRectangle(glow, 0, 0, w, Math.Max(2, (int)(64F * k)));
             using (SolidBrush accent = new SolidBrush(ConsoleTheme.Accent)) g.FillRectangle(accent, 14F * k, 11F * k, 4F * k, 17F * k);
             TextRenderer.DrawText(g, "STAR UPLINK // 星核链路", headerFont, R(24F * k, 6F * k, w - 92F * k, 28F * k), ConsoleTheme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-            DrawPort(g, 2.5F * k, h / 2F, k);
             using (Pen line = new Pen(Color.FromArgb(120, ConsoleTheme.Border))) g.DrawLine(line, 1, (int)(38F * k), w - 2, (int)(38F * k));
             DrawStatusDot(g, w - 58F * k, 19F * k, k);
             if (Collapsed) return;
@@ -315,12 +314,5 @@ namespace GalaxyKernelCore.UI
             }
         }
 
-        private static void DrawPort(Graphics g, float x, float y, float k)
-        {
-            using (SolidBrush halo = new SolidBrush(Color.FromArgb(45, ConsoleTheme.Accent))) g.FillEllipse(halo, x - 10F * k, y - 10F * k, 20F * k, 20F * k);
-            using (SolidBrush fill = new SolidBrush(ConsoleTheme.Background)) g.FillEllipse(fill, x - 5F * k, y - 5F * k, 10F * k, 10F * k);
-            using (Pen ring = new Pen(ConsoleTheme.Accent2, 1.6F * k)) g.DrawEllipse(ring, x - 5F * k, y - 5F * k, 10F * k, 10F * k);
-            using (SolidBrush core = new SolidBrush(ConsoleTheme.Accent2)) g.FillEllipse(core, x - 2F * k, y - 2F * k, 4F * k, 4F * k);
-        }
     }
 }

@@ -44,7 +44,7 @@
 ## 7. 安装/升级/卸载问题
 - 安装/更新前关闭游戏与启动器；若提示占用，检查星核自身程序与转换器进程不被误判（0.70.1 已修）；真实并发场景未实测。
 - 从旧版 properties 状态首次升级 0.70.1 曾出现 `patch-jar` 失败并自动回滚；保留 `starcore-data/backups` 后重试，并记录日志。
-- 卸载修复（S10，0.71 开发版已实现并通过本地离线/场景验收）：`-RemoveFr` 移除 9 个 FR 活动文件（备份与 `fr-resource-cache` 保留）；`-RemoveModFolder` 仅删 mod 文件夹与 enabled id；`-RemoveEngine` 完整清理并在星核改写签名+备份存在时恢复最新 `Miko_Rouge.bat`（事务+回滚）；UI 恢复 JAR 联动与文案更新。`Test-GalaxyEnv -SkipPwsh` 431/0、FastVerify 434/0×2 = 868/0、UI verify 15/15 通过；真机端到端未全证、Release 未发布。如遇卸载残留，请保留日志与备份，按 [INSTALL.md](INSTALL.md) 的卸载开关选择相应选项（`-DryRun` 可先预演）。
+- 卸载修复（S10，0.71 开发版已实现并通过本地离线/场景验收）：`-RemoveFr` 移除 9 个 FR 活动文件（备份与 `fr-resource-cache` 保留）；`-RemoveModFolder` 仅删 mod 文件夹与 enabled id；`-RemoveEngine` 完整清理并在星核改写签名+备份存在时恢复最新 `Miko_Rouge.bat`（事务+回滚）；UI 恢复 JAR 联动与文案更新。`Test-GalaxyEnv -SkipPwsh` 431/0、FastVerify 434/0×2 = 868/0、UI verify 19/19 通过；真机端到端未全证、Release 未发布。如遇卸载残留，请保留日志与备份，按 [INSTALL.md](INSTALL.md) 的卸载开关选择相应选项（`-DryRun` 可先预演）。
 
 ## 8. 如何反馈
 - 提供：游戏版本、星核版本（0.70.1 或 0.71 dev commit/占位）、复现步骤、`starsector.log` 相关栈、星核日志/备份目录列表、已装 Mod 与可选组件版本。

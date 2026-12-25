@@ -7,11 +7,11 @@
 ## 1. 0.71 开发版当前验证（2026-12-25；已实现并通过本地离线/场景验收；Release 未发布）
 
 - 口径：**0.71 开发版已实现并通过本地离线/场景验收；Release 未发布、最新正式版仍为 v0.70.1；真机/用户环境/真实网络未全证**，不构成超出验证范围的承诺；版本号 0.71.0 为占位。0.70.1 发布基线见 §2–§9。
-- 最终全量构建（JDK17）：`exit 0`；`MAIN sources=170`、`API=17`、`test sources=77`；`TESTS passed=218 failed=0`；`AGENT` / `CORE` / `LAUNCHER` 各 OK；`AGENT_*SMOKE_OK`；`PATCH_DUMP_OK`。相对 0.70.1 发布基线 226/0：移除 4 个已退役测试类（`DueQueueTest`、`EntityIdIndexTest`、`FastMathTest`、`IndexRegistryTest`）并新增本轮回归测试（含 `MociRenderGuardRegressionTest`、`FleetCacheFailOpenTest`、`FleetHullCacheFailOpenTest` 等；Moci guard 含 2 项新测）。
+- **最终全量构建（JDK17，含 2026-12-25 深夜热修后复跑）：`exit 0`；`MAIN sources=170`、`API=17`、`test sources=77`；`CORE_EXE_OK bytes=407040`；`TESTS passed=218 failed=0`；`AGENT` / `LAUNCHER` 各 OK；`AGENT_*SMOKE_OK`；`PATCH_DUMP_OK`。相对 0.70.1 发布基线 226/0：移除 4 个已退役测试类（`DueQueueTest`、`EntityIdIndexTest`、`FastMathTest`、`IndexRegistryTest`）并新增本轮回归测试（含 `MociRenderGuardRegressionTest`、`FleetCacheFailOpenTest`、`FleetHullCacheFailOpenTest` 等；Moci guard 含 2 项新测）。
 - C# 夹具：**8/74/0**（8 个夹具文件、74 项通过、0 失败）；含 `JavaDiscoveryTests`、`VramVersionSelectionTests` 等。
 - 环境/安装/卸载夹具（`Test-GalaxyEnv -SkipPwsh`）：**431 PASS / 0 FAIL**（PS5.1，`TEST_GALAXY_ENV_OK`、`P.parse.ps51 errors=0`）；新用例计数 `U.*` 60、`UM.*` 23、`MN.*` 3、`MM.*` 3、`MR.*` 5、`PU.*` 9；自动兼容修复断言 `FX.frfix` 12 + `FX.font` 16 = 28；夹具 `New-GalaxyEnvFixture.ps1` 支持 `-WithLegacyLaunch` / `-WithFrLayout` / `-WithFrfix` / `-WithStaleFontDds` 等。
-- 分片快速验证（`Run-FastVerify -Full -Shards 6`）：**`ps51=434/0` + `pwsh7=434/0` = 868/0**；`totalWall=71.65s`（run `20261225-232627`，日志 `内部记录`，`FASTVERIFY_OK`）。直接 `Test-GalaxyEnv -SkipPwsh` 431/0 与分片入口 434/平台为不同入口/计数口径。
-- UI verify：**15/15**（`smoke-pages` / `uninstall` / `java`、1280×920 与 1000×680 布局 dump 与截图；1280×920 不滚动、1000×680 可滚动、无重叠）。
+- **分片快速验证（`Run-FastVerify -Full -Shards 6`，热修后复跑）：`ps51=434/0` + `pwsh7=434/0` = 868/0**；`totalWall=52.08s`（run `20261226-001202`，`FASTVERIFY_OK`）。直接 `Test-GalaxyEnv -SkipPwsh` 431/0 与分片入口 434/平台为不同入口/计数口径。
+- **UI verify：19/19**（`smoke-pages` / `uninstall` / `java`、`dump-uplink` 链路几何自检、1280×920 与 1000×680 布局 dump 与截图；1280×920 不滚动、1000×680 可滚动、无重叠；截图改用 PrintWindow，避免锁屏/远程会话 CopyFromScreen 全黑）。
 - VO Resolve：**3/3** 真实网络通过（`0.98a-RC8 → v1.0.48（0.98a-RC5）`、`0.98.5a-RC3 → v1.0.51（0.98.5a-RC3）`、`0.99a → 无兼容版错误`；当次 GitHub API 限额余 36）；DDS/BC7 转换仍需手动运行 `DDSCreator.exe`。
 - 0.71 开发版已落地事实：
   - **Java 自动检测/切换**：后台扫描本机 Java 并缓存结果，显示版本/厂商/路径并去重；低版本（<17）给出提示/标记不可用；主页显示当前 Java，可保存 `javaPath`、恢复自动、重新检测、浏览 `java.exe`；所选失效回退自动顺序；不下载、不安装 Java。
@@ -19,7 +19,9 @@
   - **FleetCounts 安全回退**：缓存无法安全计算（空成员/空 `stats`/空成员列表/预期数据异常）时 fail-open 并回退原版 `CampaignFleet.updateCounts()`，不复用旧 base 值；`fleetCacheMetrics`（默认 false）控制观测计数与限频失败日志（`fleet-cache-metrics.log`，每进程最多 64 行、每 5 秒 1 行）；同类缓存（FleetStrength、TacticalModuleStrength、advance 钩子等）一并加固。
   - **Moci RenderGuard**：仅对 `Moci_MeleeHitEffects$SparkRenderer` 的 `render`/`cleanup`/`deleteGpu` 做 fail-open 兜底；首次 `Throwable` 捕获后禁用该渲染器并仅记录一次日志（`MOCI_RENDER_GUARD disabled=true ...`），后续 `render` 直接返回；不修复渲染根因、不修改用户 Mod、不修改其它类/方法；可用 `-Dstarsector.galaxy.mociRenderGuard=false` 关闭；离线 TestMain 218/0 含 2 项新测；用户环境未实机验证。
   - **卸载修复 S10**：`-RemoveFr` 移除 9 个 FR 活动文件并保留备份与 `fr-resource-cache`（仅 `-PurgeUserConfig` 清缓存）；`-RemoveModFolder` 仅删 `mods/galaxy-kernel` 与 enabled id；`-RemoveEngine` 完整清理并在星核改写签名 + 备份存在时恢复最新 `Miko_Rouge.bat`（`restore-miko-bat` / `UNINSTALL-MIKO-BAT`，事务+回滚）；无备份/签名不符/仅 RemoveModFolder 不改 bat；UI `restoreJar` 与引擎勾选联动与文案更新；`Test-GalaxyEnv` 431/0、`FastVerify` 434/0×2 通过。
-- 未证边界：真机/用户环境、完整游戏/存档/战斗/性能 A/B、真实安装/卸载/自更新端到端与真实组件网络全流程未全证；VO Resolve 仅 3 个真实网络样例（GitHub API 限额、游戏版本与网络条件变化可能不同）；Moci 用户环境未实机；WinForms 组件工坊/卸载弹窗人工点击全流程未验；Release 未发布、最新正式版仍为 v0.70.1。
+  - **星核链路面板小球**：移除 `ConsoleUplinkPanel` 内嵌的左缘端口（会压住「组件 / 性能调优」文字行）；改由数据线叠加层在连接器窗口左缘外侧 16px 绘制端口，并在叠加层把连接器窗口矩形从裁剪区排除，源端口/数据线不再盖住面板文字；展开态端口在窗外（`UPLINK_PORT_OUTSIDE=true`）、`UPLINK_CABLE_CLIPS_WINDOW=true`，收起态仍为窗口圆球。
+  - **组件工坊下载提速**：`ComponentManager.DownloadFast` 委托新 `core/ComponentDownloader.cs`；5 个候选源并行短采样测速（2.2 秒读窗口、3 秒超时、256 KiB 取样），选中源缓存 10 分钟；≥2 MiB 文件 8 路 Range 分段并行下载、每段最多 4 次断点续传；分段/镜像失败回退单连接/直连。实测本机 Hypernova 1.9.11（11,895,960 B）65.6 秒下载完成，SHA256 `5b08c1165ece9bdb9bfc18a9c152a2a00e0fa5fa5047b306df745f28141bf06b` 与 GitHub API digest 一致，zip 75 条目可读；并行测速约 2 秒（旧串行 5 源每源最长 6 秒）。
+- 未证边界：真机/用户环境、完整游戏/存档/战斗/性能 A/B、真实安装/卸载/自更新端到端与真实组件网络全流程未全证；组件下载测速随网络/时段变化，仅实测 Hypernova 单文件全量，三组件 UI 勾选安装全流程与镜像长期可用性未全证；VO Resolve 仅 3 个真实网络样例（GitHub API 限额、游戏版本与网络条件变化可能不同）；Moci 用户环境未实机；WinForms 组件工坊/卸载弹窗人工点击全流程未验；Release 未发布、最新正式版仍为 v0.70.1。
 
 ## 2. 0.70.1 发布版最终构建与单测（2026-12-24）
 

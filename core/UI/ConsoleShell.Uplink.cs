@@ -105,7 +105,7 @@ namespace GalaxyKernelCore.UI
             if (cableOverlay != null) { cableOverlay.SetActive(true); cableOverlay.StartOverlay(); return; }
             try
             {
-                cableOverlay = new CableOverlay(this, CableSourcePointScreen, CableTargetPointScreen);
+                cableOverlay = new CableOverlay(this, CableSourcePointScreen, CableTargetPointScreen, UplinkOccluderRect);
                 cableOverlay.SetActive(true); cableOverlay.StartOverlay(); cableDirty = false;
             }
             catch (Exception error) { log.Warn("数据线渲染层初始化失败: " + error.Message); }
@@ -123,6 +123,44 @@ namespace GalaxyKernelCore.UI
         {
             if (uplinkWindow == null) return PointToScreen(new Point(260, 200));
             return uplinkWindow.PortScreenPoint();
+        }
+
+        private Rectangle UplinkOccluderRect()
+        {
+            if (uplinkWindow == null || uplinkWindow.IsDisposed || !uplinkWindow.Visible) return Rectangle.Empty;
+            return uplinkWindow.Bounds;
+        }
+
+        private void ScheduleUplinkDump(string path)
+        {
+            Timer dumpTimer = new Timer(); dumpTimer.Interval = 800;
+            dumpTimer.Tick += delegate
+            {
+                dumpTimer.Stop(); dumpTimer.Dispose();
+                try { WriteUplinkDump(path); }
+                finally { Close(); }
+            };
+            dumpTimer.Start();
+        }
+
+        private void WriteUplinkDump(string path)
+        {
+            Rectangle bounds = uplinkWindow != null ? uplinkWindow.Bounds : Rectangle.Empty;
+            Point port = uplinkWindow != null ? uplinkWindow.PortScreenPoint() : Point.Empty;
+            Point source = CableSourcePointScreen();
+            bool portOutside = !bounds.IsEmpty && port.X <= bounds.Left - 16;
+            bool covered = !bounds.IsEmpty && bounds.Contains(source);
+            string[] lines = new string[]
+            {
+                "UPLINK_WINDOW left=" + bounds.Left + " top=" + bounds.Top + " width=" + bounds.Width + " height=" + bounds.Height,
+                "UPLINK_PORT x=" + port.X + " y=" + port.Y,
+                "UPLINK_SOURCE x=" + source.X + " y=" + source.Y,
+                "UPLINK_PORT_OUTSIDE=" + (portOutside ? "true" : "false"),
+                "UPLINK_SOURCE_COVERED=" + (covered ? "true" : "false"),
+                "UPLINK_CABLE_CLIPS_WINDOW=" + (cableOverlay != null && cableOverlay.ClipsOccluder ? "true" : "false"),
+                "UPLINK_COLLAPSED=" + (uplinkWindow != null && uplinkWindow.Panel.Collapsed ? "true" : "false")
+            };
+            File.WriteAllLines(path, lines);
         }
 
         private void AnimatePageIn(Panel page)
