@@ -23,6 +23,7 @@ namespace GalaxyKernelCore
         public string ModNotice;
         public string GameRoot;
         public List<FeatureStateItem> Features = new List<FeatureStateItem>();
+        public List<FeatureStateItem> Modules = new List<FeatureStateItem>();
         public List<FeatureStateItem> Components = new List<FeatureStateItem>();
         public List<string> Rollbacks = new List<string>();
         public List<string> Disabled = new List<string>();
@@ -32,6 +33,7 @@ namespace GalaxyKernelCore
         public string MemoryState = "未知";
         public string CpuSummary = string.Empty;
         public string CpuShort = string.Empty;
+        public string ModuleSummary = string.Empty;
         public string ComponentSummary = string.Empty;
         public string SystemSummary = string.Empty;
         public string SystemShort = string.Empty;
@@ -76,11 +78,11 @@ namespace GalaxyKernelCore
             AddState(report, "人员/派系管理并行", managerParallel, agentOk, rbManager, "aggressiveManagerParallel=" + BoolText(RawBool(raw, "aggressiveManagerParallel", true)));
             bool entityParallel = RawBool(raw, "aggressiveEntityParallel", true) && perf.AggressiveCampaignParallel;
             AddState(report, "实体预跑并行", entityParallel, agentOk, rbEntity, "aggressiveEntityParallel=" + BoolText(RawBool(raw, "aggressiveEntityParallel", true)));
-            bool scriptParallel = RawBool(raw, "aggressiveScriptParallel", false) && perf.AggressiveCampaignParallel;
-            AddState(report, "脚本并行（实验）", scriptParallel, agentOk, rbScript, "aggressiveScriptParallel=" + BoolText(RawBool(raw, "aggressiveScriptParallel", false)));
+            bool scriptParallel = RawBool(raw, "aggressiveScriptParallel", true) && perf.AggressiveCampaignParallel;
+            AddState(report, "脚本并行（实验）", scriptParallel, agentOk, rbScript, "aggressiveScriptParallel=" + BoolText(RawBool(raw, "aggressiveScriptParallel", true)));
             AddState(report, "市场商品并行", perf.MarketCommodityParallel, agentOk, rbMarket, "marketCommodityParallel=" + BoolText(perf.MarketCommodityParallel));
             AddState(report, "跨市场批次并行", perf.BatchCommodityParallel, agentOk, rbMarket, "batchCommodityParallel=" + BoolText(perf.BatchCommodityParallel));
-            bool mergeMarket = RawBool(raw, "mergeMarketPhases", false);
+            bool mergeMarket = RawBool(raw, "mergeMarketPhases", true);
             AddState(report, "合并市场阶段", mergeMarket, agentOk, false, "mergeMarketPhases=" + BoolText(mergeMarket));
             AddState(report, "星系 60 槽调度", perf.StarSystemSchedule, agentOk, false, "starSystemSchedule=" + BoolText(perf.StarSystemSchedule));
             AddState(report, "市场事件缓存", perf.MarketEventCache, agentOk, false, "marketEventCache=" + BoolText(perf.MarketEventCache));
@@ -91,8 +93,7 @@ namespace GalaxyKernelCore
             AddState(report, "碰撞 BVH", bvh, agentOk, false, "collisionGridBvh + wave4BvhCertified");
             bool genir = RawBool(raw, "genirBatch", true);
             AddState(report, "渲染命令合批", genir, agentOk, rbRender, "genirBatch=" + BoolText(genir));
-            bool spriteBatch = false;
-            AddState(report, "精灵/火焰合批（CT 0.9.5 已退役）", spriteBatch, agentOk, false, "render-sprite-batch + render-engine-flame-batch 已于 Combat Turbo 0.9.5 退役，恒关闭");
+            Add(report, "精灵/火焰合批（CT 0.9.5 已退役）", "已退役", "render-sprite-batch + render-engine-flame-batch 已于 Combat Turbo 0.9.5 退役，由渲染命令合批替代，不参与未启用统计", false);
             bool fleetCache = RawBool(raw, "fleetMembership", true) && RawBool(raw, "fleetCounts", true) && RawBool(raw, "fleetStrength", true) && RawBool(raw, "fleetHullMod", true);
             AddState(report, "舰队缓存", fleetCache, agentOk, rbFleet, "membership/counts/strength/hullmod 缓存");
             bool fastMath = RawBool(raw, "fastMathHypot", true) && RawBool(raw, "fastMathNormalizeAngle", true);
@@ -105,12 +106,17 @@ namespace GalaxyKernelCore
             AddState(report, "辅助缓存/渲染", aux, agentOk, false, "contrailScratch + factionRelationCache + baseLocationFastAdvance + fleetViewBatch");
             bool impulse = RawBool(raw, "collisionImpulseClamp", true);
             AddState(report, "碰撞冲量钳制", impulse, agentOk, false, "collisionImpulseClamp=" + BoolText(impulse));
-            bool turboFast = RawBool(raw, "patch.listener-range-fastpath.enabled", true) && RawBool(raw, "patch.campaign-market-fastpath", true) && RawBool(raw, "patch.campaign-memory-empty-guard", true);
-            AddState(report, "战役快路径补丁", turboFast, agentOk, false, "listener-range / campaign-market / campaign-memory-empty");
+            bool listenerFast = RawBool(raw, "patch.listener-range-fastpath.enabled", true);
+            bool nativeMarketFast = RawBool(raw, "feature.marketSkipGate", true);
+            bool legacyHotspotOff = raw.ContainsKey("hotspotProbe") && !RawBool(raw, "hotspotProbe", true);
+            bool nativeMemoryFast = RawBool(raw, "feature.memoryAdvanceFastPath", true) && !legacyHotspotOff;
+            bool turboFast = listenerFast && nativeMarketFast && nativeMemoryFast;
+            AddState(report, "战役快路径补丁", turboFast, agentOk, false, "listener-range=" + BoolText(listenerFast) + " / marketSkipGate=" + BoolText(nativeMarketFast) + " / memoryAdvanceFastPath=" + BoolText(nativeMemoryFast));
             bool launcherOk; string launcherDetail = CheckLauncher(paths, out launcherOk);
             AddState(report, "JVM 参数净化", true, launcherOk, false, launcherDetail);
             CompatStatus compat = CompatHealth.Inspect(gameRoot);
             AddState(report, "兼容修复", true, compat.Healthy, false, compat.Summary);
+            BuildModules(report, agentOk, genir, rbRender, wave4, rbWave4, fastXml);
             BuildComponents(report, paths);
             BuildMemory(report, paths);
             BuildCpu(report, perf);
@@ -161,6 +167,25 @@ namespace GalaxyKernelCore
             else report.LastCrashAvailability = "当前 Agent / Live JAR 可用，无回退记录；仍建议查看日志";
         }
 
+        private static void BuildModules(RuntimeReport report, bool agentOk, bool genir, bool rbRender, bool wave4, bool rbWave4, bool fastXml)
+        {
+            string optState = agentOk ? "正常" : "异常";
+            AddModule(report, "星核自研优化", optState, "并行 / 批次 / 缓存 / 快路径随本体启用", agentOk);
+            string renderState = !genir ? "未启用" : (agentOk ? (rbRender ? "回退" : "正常") : "异常");
+            AddModule(report, "星核渲染", renderState, "渲染命令合批 genirBatch=" + BoolText(genir) + (rbRender ? " / 回退" : string.Empty), renderState == "正常");
+            string assetState = !fastXml ? "未启用" : (agentOk ? "正常" : "异常");
+            AddModule(report, "星核资产", assetState, "XML 读写快路径 fastXml=" + BoolText(fastXml), assetState == "正常");
+            string combatState = !wave4 ? "未启用" : (agentOk ? (rbWave4 ? "回退" : "正常") : "异常");
+            AddModule(report, "星核战斗", combatState, "Wave4 AI 并行=" + BoolText(wave4) + (rbWave4 ? " / 回退" : string.Empty), combatState == "正常");
+            List<string> issue = new List<string>();
+            foreach (FeatureStateItem item in report.Modules) if (item.State != "正常") issue.Add(item.Name + "（" + item.State + "）");
+            report.ModuleSummary = issue.Count == 0 ? "自研 4 项 · 全部正常" : "自研 4 项 · 需关注 " + issue.Count;
+        }
+        private static void AddModule(RuntimeReport report, string name, string state, string detail, bool enabled)
+        {
+            FeatureStateItem item = new FeatureStateItem(); item.Name = name; item.State = state; item.Detail = detail; item.Enabled = enabled; report.Modules.Add(item);
+        }
+
         private static void BuildComponents(RuntimeReport report, PathOptions paths)
         {
             string root = paths.GameRoot;
@@ -174,7 +199,8 @@ namespace GalaxyKernelCore
             AddComponent(report, "FR", frState, frDetail);
             bool hyperInstalled = File.Exists(Path.Combine(root, "mods", "hypernova_infinite_engine", "mod_info.json"));
             bool hyperAgent = File.Exists(Path.Combine(root, "mods", "hypernova_infinite_engine", "jars", "hypernova.agent.jar"));
-            AddComponent(report, "Hypernova", hyperInstalled && hyperAgent ? "已安装" : (hyperInstalled ? "未更新" : "未安装"), hyperInstalled && hyperAgent ? "Mod 与 Agent 就绪" : (hyperInstalled ? "缺少 hypernova.agent.jar" : "Hypernova 未安装"));
+            AddComponent(report, "Hypernova", hyperInstalled && hyperAgent ? "已安装" : (hyperInstalled ? "未更新" : "未安装"),
+                hyperInstalled && hyperAgent ? "Mod 与 Agent 就绪" : (hyperInstalled ? "缺少 hypernova.agent.jar" : "Hypernova 未安装"));
             JavaRuntimeResolution java = JavaRuntime.Resolve(paths.GameRoot, paths.PackageRoot, null, true);
             string javaDetail = java.Ok ? ("Java " + java.Major + "：" + java.Exe + "（" + java.Source + "）") : "未找到 Java 17+；可在设置中手动指定 javaPath，或安装任意 Java 17+";
             AddComponent(report, "Java 运行时", java.Ok ? "已安装" : "未安装", javaDetail);
@@ -182,9 +208,10 @@ namespace GalaxyKernelCore
             bool vramDir = Directory.Exists(Path.Combine(root, "mods", "VramOptimizer"));
             AddComponent(report, "VramOptimizer", vram ? "已安装" : (vramDir ? "未更新" : "未安装"), vram ? "DDSCreator 就绪" : "VramOptimizer 未安装");
             List<string> missing = new List<string>();
-            foreach (FeatureStateItem item in report.Components) if (item.State != "已安装") missing.Add(item.Name + "(" + item.State + ")");
-            report.ComponentSummary = missing.Count == 0 ? "可选组件齐全且已启用" : "可选组件未安装（不强制，可在组件工坊按需从官方最新版下载）: " + string.Join("、", missing.ToArray());
+            foreach (FeatureStateItem item in report.Components) if (item.State != "已安装") missing.Add(item.Name);
+            report.ComponentSummary = missing.Count == 0 ? "组件齐全且已启用" : "缺少 " + missing.Count + " 项: " + string.Join("、", missing.ToArray());
         }
+
         private static void AddComponent(RuntimeReport report, string name, string state, string detail)
         {
             FeatureStateItem item = new FeatureStateItem(); item.Name = name; item.State = state; item.Detail = detail; item.Enabled = state == "已安装"; report.Components.Add(item);
@@ -227,9 +254,12 @@ namespace GalaxyKernelCore
             if (compat != null) foreach (string warning in compat.Warnings) if (!string.IsNullOrEmpty(warning)) report.Todos.Add("兼容检查提示：" + warning);
             if (report.SystemState == "注意") report.Todos.Add("系统兼容提示：" + report.SystemShort);
             if (!report.ModEnabled) report.Todos.Add("启用优化 Mod：" + ModName + " (" + ModId + ")");
-            List<string> missing = new List<string>();
-            foreach (FeatureStateItem item in report.Components) if (item.State != "已安装") missing.Add(item.Name + "（" + item.State + "）");
-            if (missing.Count > 0) report.Todos.Add("可选组件（不强制安装；组件工坊手动选择后从 GitHub 官方发布渠道下载，VramOptimizer 按当前游戏版本选兼容版）：" + string.Join("、", missing.ToArray()));
+            List<string> moduleIssue = new List<string>();
+            foreach (FeatureStateItem item in report.Modules) if (item.State != "正常") moduleIssue.Add(item.Name + "（" + item.State + "）");
+            if (moduleIssue.Count > 0) report.Todos.Add("自研模块状态：" + string.Join("、", moduleIssue.ToArray()));
+            List<string> missingComponents = new List<string>();
+            foreach (FeatureStateItem item in report.Components) if (item.State != "已安装") missingComponents.Add(item.Name + "（" + item.State + "）");
+            if (missingComponents.Count > 0) report.Todos.Add("可选组件（不强制安装；组件工坊手动选择后从 GitHub 官方发布渠道下载，VramOptimizer 按当前游戏版本选兼容版）：" + string.Join("、", missingComponents.ToArray()));
             if (!agent || !liveState) report.Todos.Add("修复 Live JAR / Agent（运行一键安装 / 更新）");
             if (!launcherOk) report.Todos.Add("更新 Launcher / 检查 Java 运行时");
             if (!perf.AggressiveCampaignParallel) report.Todos.Add("开启激进并行（aggressiveCampaignParallel）");
@@ -258,6 +288,7 @@ namespace GalaxyKernelCore
             text.AppendLine("游戏目录: " + paths.GameRoot);
             try { text.AppendLine("硬件/系统: " + SystemInfoService.Detect().Summary); } catch { }
             AppendTail(text, Path.Combine(paths.GameRoot, "starsector-core", "aggressive-errors.log"), 220);
+            AppendTail(text, Path.Combine(paths.GameRoot, "starsector-core", "aggressive-errors.history.log"), 60);
             AppendTail(text, Path.Combine(paths.GameRoot, "starsector-core", "starsector.log"), 160);
             AppendTail(text, Path.Combine(paths.GameRoot, "galaxy-launcher.log"), 120);
             AppendTail(text, Path.Combine(paths.GameRoot, "galaxy-kernel-launcher-update.log"), 40);
@@ -333,17 +364,27 @@ namespace GalaxyKernelCore
                 try
                 {
                     string[] lines = File.ReadAllLines(file);
-                    for (int i = 0; i < lines.Length; i++)
+                    int start = LastRunStart(lines);
+                    if (start == 0) continue;
+                    for (int i = start; i < lines.Length && entries.Count < 20; i++)
                     {
-                        if (lines[i].IndexOf("FALLBACK", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                        entries.Add(lines[i].Trim());
-                        if (entries.Count >= 20) break;
+                        if (lines[i].IndexOf("FALLBACK", StringComparison.OrdinalIgnoreCase) >= 0) entries.Add(lines[i].Trim());
                     }
                 }
                 catch { }
-                if (entries.Count > 0) break;
+                break;
             }
             return entries;
+        }
+
+        private static int LastRunStart(string[] lines)
+        {
+            int start = 0;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].TrimStart().StartsWith("# RUN ", StringComparison.Ordinal)) start = i + 1;
+            }
+            return start;
         }
 
         private static void AppendTail(StringBuilder text, string path, int maxLines)

@@ -33,7 +33,7 @@ public final class LayeredRendererIndex<T extends Enum<T>, E> {
         this.layerEnumClass = layerEnumClass;
     }
 
-    public void backfillFromLayers(final Map<T, List<E>> layers) {
+    public synchronized void backfillFromLayers(final Map<T, List<E>> layers) {
         if (layers == null || layers.isEmpty()) {
             return;
         }
@@ -49,7 +49,7 @@ public final class LayeredRendererIndex<T extends Enum<T>, E> {
         }
     }
 
-    public void add(final E item, final EnumSet<T> activeLayers, final Map<T, List<E>> layers) {
+    public synchronized void add(final E item, final EnumSet<T> activeLayers, final Map<T, List<E>> layers) {
         if (activeLayers == null || activeLayers.isEmpty()) {
             return;
         }
@@ -71,7 +71,7 @@ public final class LayeredRendererIndex<T extends Enum<T>, E> {
         }
     }
 
-    public void remove(final E item, final Map<T, List<E>> layers) {
+    public synchronized void remove(final E item, final Map<T, List<E>> layers) {
         final EnumSet<T> present = layersByItem.remove(item);
         if (present == null || present.isEmpty()) {
             return;
@@ -95,7 +95,7 @@ public final class LayeredRendererIndex<T extends Enum<T>, E> {
         }
     }
 
-    public void clearLayer(final T layer, final Map<T, List<E>> layers) {
+    public synchronized void clearLayer(final T layer, final Map<T, List<E>> layers) {
         final boolean isOwner = batchOwner == Thread.currentThread();
         if (isOwner && dirtyLayers != null) {
             dirtyLayers.remove(layer);
@@ -110,7 +110,7 @@ public final class LayeredRendererIndex<T extends Enum<T>, E> {
         }
     }
 
-    public void clearAll(final Map<T, List<E>> layers) {
+    public synchronized void clearAll(final Map<T, List<E>> layers) {
         layersByItem.clear();
         if (batchOwner == Thread.currentThread()) {
             if (dirtyLayers != null) {
@@ -127,7 +127,7 @@ public final class LayeredRendererIndex<T extends Enum<T>, E> {
         }
     }
 
-    public void flushLayerIfDirty(final T layer, final Map<T, List<E>> layers) {
+    public synchronized void flushLayerIfDirty(final T layer, final Map<T, List<E>> layers) {
         if (batchOwner != Thread.currentThread() || dirtyLayers == null || dirtyLayers.isEmpty()) {
             return;
         }
@@ -143,7 +143,7 @@ public final class LayeredRendererIndex<T extends Enum<T>, E> {
         }
     }
 
-    public void beginBatchRemove() {
+    public synchronized void beginBatchRemove() {
         final Thread current = Thread.currentThread();
         final Thread owner = batchOwner;
         if (owner == null) {
@@ -157,7 +157,7 @@ public final class LayeredRendererIndex<T extends Enum<T>, E> {
         batchDepth++;
     }
 
-    public void endBatchRemove(final Map<T, List<E>> layers) {
+    public synchronized void endBatchRemove(final Map<T, List<E>> layers) {
         final Thread owner = batchOwner;
         if (owner == null || batchDepth <= 0) {
             return;
@@ -175,7 +175,7 @@ public final class LayeredRendererIndex<T extends Enum<T>, E> {
         }
     }
 
-    public void compactDirtyLayers(final Map<T, List<E>> layers) {
+    public synchronized void compactDirtyLayers(final Map<T, List<E>> layers) {
         if (batchOwner != Thread.currentThread()) {
             return;
         }
@@ -217,7 +217,7 @@ public final class LayeredRendererIndex<T extends Enum<T>, E> {
         }
     }
 
-    int indexedItemCount() {
+    synchronized int indexedItemCount() {
         return layersByItem.size();
     }
 

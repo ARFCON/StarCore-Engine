@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 # GalaxyEnv.Common.psm1 - read-only contract helpers, text preservation, JSON, mod discovery.
 Set-StrictMode -Off
 
@@ -31,6 +31,29 @@ function ConvertTo-EnvJsonArray([string[]]$Items) {
 function Get-EnvFileSha256([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) { return "" }
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
+}
+
+function Get-EnvJarSourceFingerprint([string]$PackageRoot, $Manifest) {
+    $parts = New-Object System.Collections.ArrayList
+    $engineVersion = if ($Manifest) { [string]$Manifest.engineVersion } else { "" }
+    $convScript = "scripts/Convert-GalaxyKernel.ps1"
+    $convJar = "dist/galaxy-converter.jar"
+    $modPkg = "mod/galaxy-kernel"
+    if ($Manifest) {
+        if ($Manifest.jar -and $Manifest.jar.converterScript) { $convScript = [string]$Manifest.jar.converterScript }
+        if ($Manifest.jar -and $Manifest.jar.converterJar) { $convJar = [string]$Manifest.jar.converterJar }
+        if ($Manifest.mod -and $Manifest.mod.packageDir) { $modPkg = [string]$Manifest.mod.packageDir }
+    }
+    $rels = @($convScript, $convJar, (($modPkg.TrimEnd('/')) + '/agent/galaxy-kernel-agent.jar'), (($modPkg.TrimEnd('/')) + '/config/galaxy-kernel.properties'))
+    foreach ($rel in $rels) {
+        $norm = $rel.Replace('/', '\')
+        $p = Join-Path $PackageRoot $norm
+        $h = "MISSING"
+        if (Test-Path -LiteralPath $p -PathType Leaf) { $h = Get-EnvFileSha256 $p }
+        [void]$parts.Add($rel + '=' + $h)
+    }
+    [void]$parts.Add('engineVersion=' + $engineVersion)
+    return (Get-EnvTextSha256 ($parts -join "`n"))
 }
 
 function Write-EnvTextAtomic([string]$Path, [string]$Text, [bool]$Bom = $false) {
@@ -130,7 +153,7 @@ function Get-EnvManifest([string]$PackageRoot, [string]$GameRoot, [string]$Confi
         }
     }
     $fallback = [pscustomobject]@{
-        schema = 1; engineVersion = "0.70.1"
+        schema = 1; engineVersion = "0.80.1"
         mod = [pscustomobject]@{ id = "galaxy_kernel"; dir = "mods/galaxy-kernel"; packageDir = "mod/galaxy-kernel"; versionFile = "engine-version.txt"; modInfo = "mod_info.json" }
         paths = [pscustomobject]@{ tmpDir = ".galaxy-kernel-tmp"; lock = ".galaxy-kernel-tmp/env.lock"; stateDir = "starcore-data/env"; lastApply = "starcore-data/env/last-apply.json"; logsDir = "starcore-data/logs"; disabledMods = "starcore-data/disabled-mods.json"; migrationsState = "starcore-data/migrations-state.json"; compatBackups = "starcore-data/backups" }
         backup = [pscustomobject]@{ suffix = ".bak-galaxykernel-"; keepPerFile = 2 }
@@ -209,15 +232,32 @@ function Set-EnvEnabledModsRaw([string]$Path, [string[]]$Ids, [string]$OldRaw) {
 }
 
 function Merge-EnvProperties([string]$DefaultText, [string]$UserText) {
-    # User config preservation: keep user text byte-for-byte (values/unknown keys/order/comments/EOL); append only default keys missing from user.
+    # User config preservation: keep user text (values/unknown keys/order/comments/EOL); append defaults missing from user.
+    # Safety keys with new defaults override old shipped defaults (e.g. aggressive FLEET/MARKET parallel false after crash fixes).
     if (-not $UserText) { return $DefaultText }
     if (-not $DefaultText) { return $UserText }
-    $userKeys = New-Object System.Collections.Generic.HashSet[string]
-    foreach ($line in @($UserText -split "\r?\n")) {
+    $forceKeys = @('aggressiveCampaignParallel', 'aggressiveMarketParallel', 'aggressiveManagerParallel', 'aggressiveEntityParallel', 'aggressiveScriptParallel', 'mergeMarketPhases')
+    $defaultValues = @{}
+    foreach ($line in @($DefaultText -split "\r?\n")) {
         $t = $line.Trim()
         if (-not $t -or $t.StartsWith('#') -or $t.StartsWith('!')) { continue }
         $idx = $t.IndexOf('='); if ($idx -lt 1) { continue }
-        [void]$userKeys.Add($t.Substring(0, $idx).Trim())
+        $defaultValues[$t.Substring(0, $idx).Trim()] = $t.Substring($idx + 1).Trim()
+    }
+    $userLines = @($UserText -split "\r?\n")
+    $userKeys = New-Object System.Collections.Generic.HashSet[string]
+    $changed = $false
+    for ($i = 0; $i -lt $userLines.Count; $i++) {
+        $line = $userLines[$i]
+        $t = $line.Trim()
+        if (-not $t -or $t.StartsWith('#') -or $t.StartsWith('!')) { continue }
+        $idx = $line.IndexOf('='); if ($idx -lt 1) { continue }
+        $k = $line.Substring(0, $idx).Trim()
+        [void]$userKeys.Add($k)
+        if (($forceKeys -contains $k) -and $defaultValues.ContainsKey($k)) {
+            $forced = $line.Substring(0, $idx + 1) + $defaultValues[$k]
+            if ($forced -ne $line) { $userLines[$i] = $forced; $changed = $true }
+        }
     }
     $eol = "`n"
     if ($UserText.IndexOf("`r`n") -ge 0) { $eol = "`r`n" }
@@ -231,10 +271,12 @@ function Merge-EnvProperties([string]$DefaultText, [string]$UserText) {
         if (-not $seenDefault.Add($k)) { continue }
         $addLines += $line
     }
-    if ($addLines.Count -eq 0) { return $UserText }
-    $result = $UserText
-    if (-not $result.EndsWith("`n")) { $result += $eol }
-    $result += (($addLines -join $eol) + $eol)
+    if (-not $changed -and $addLines.Count -eq 0) { return $UserText }
+    $result = ($userLines -join $eol)
+    if ($addLines.Count -gt 0) {
+        if (-not $result.EndsWith("`n")) { $result += $eol }
+        $result += (($addLines -join $eol) + $eol)
+    }
     return $result
 }
 

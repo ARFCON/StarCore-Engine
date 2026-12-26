@@ -24,6 +24,9 @@ namespace GalaxyKernelCore.UI
         private string notice;
         private DateTime noticeUntil;
         private bool hovered;
+        private bool layoutOverlap;
+        private bool lastLayoutValid;
+        private string lastLayoutDetail = "unpainted";
         private readonly Font headerFont = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Bold);
         private readonly Font sectionFont = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Bold);
 
@@ -61,6 +64,8 @@ namespace GalaxyKernelCore.UI
         }
 
         public float ScaleFactor { get { return Math.Max(0.5F, Width / BaseWidth); } }
+        public bool LayoutValid { get { return lastLayoutValid; } }
+        public string LayoutDetail { get { return lastLayoutDetail; } }
 
         protected override void OnResize(EventArgs e) { base.OnResize(e); LayoutControls(); }
 
@@ -110,23 +115,44 @@ namespace GalaxyKernelCore.UI
             DrawStatusDot(g, w - 58F * k, 19F * k, k);
             if (Collapsed) return;
             DrawModCard(g, k, w);
-            float y = 120F * k;
-            DrawSectionTitle(g, "功能状态（全部优化）", y, w, k, FeatureSummary());
+            float componentTitleY, componentStartY, resTitleY, resStartY, todosTop; int featureRows;
+            ComputeLayout(k, out componentTitleY, out componentStartY, out resTitleY, out resStartY, out todosTop, out featureRows);
+            layoutOverlap = false;
+            DrawSectionTitle(g, "功能状态（全部优化）", 120F * k, w, k, FeatureSummary());
             DrawFeatures(g, 134F * k, w, k);
-            y = 320F * k;
-            DrawSectionTitle(g, "组件 / 烘焙", y, w, k, report == null ? string.Empty : report.ComponentSummary);
-            DrawComponents(g, 334F * k, w, k);
-            y = 372F * k;
-            DrawSectionTitle(g, "资源 / 调优", y, w, k, string.Empty);
-            DrawResource(g, "运行内存", report == null ? string.Empty : report.MemoryShort, report == null ? "" : report.MemoryState, 386F * k, w, k);
-            DrawResource(g, "CPU 调优", report == null ? string.Empty : report.CpuShort, report == null ? "" : FeatureState("CPU 自动调优"), 404F * k, w, k);
-            DrawResource(g, "系统兼容", report == null ? string.Empty : report.SystemShort, report == null ? "" : report.SystemState, 422F * k, w, k);
+            DrawSectionTitle(g, "组件 / 烘焙", componentTitleY, w, k, report == null ? string.Empty : report.ComponentSummary);
+            DrawComponents(g, componentStartY, w, k);
+            DrawSectionTitle(g, "资源 / 调优", resTitleY, w, k, string.Empty);
+            DrawResource(g, "运行内存", report == null ? string.Empty : report.MemoryShort, report == null ? "" : report.MemoryState, resStartY, w, k);
+            DrawResource(g, "CPU 调优", report == null ? string.Empty : report.CpuShort, report == null ? "" : FeatureState("CPU 自动调优"), resStartY + 17F * k, w, k);
+            DrawResource(g, "系统兼容", report == null ? string.Empty : report.SystemShort, report == null ? "" : report.SystemState, resStartY + 34F * k, w, k);
             int launchY = h - (int)Math.Round(10F * k) - (int)Math.Round(36F * k);
             int actionsY = launchY - (int)Math.Round(8F * k) - (int)Math.Round(30F * k);
             int reportY = actionsY - (int)Math.Round(8F * k) - (int)Math.Round(52F * k);
-            DrawTodos(g, 446F * k, w, k, reportY - (int)Math.Round(8F * k));
+            int componentCount = report == null || report.Components == null ? 0 : Math.Min(4, report.Components.Count);
+            float featureBottom = (134F + featureRows * 13F) * k;
+            bool flowOk = componentTitleY >= featureBottom && componentStartY >= componentTitleY + 13F * k
+                && resTitleY >= componentStartY + ((componentCount + 1) / 2) * 17F * k
+                && todosTop <= reportY - 8F * k;
+            lastLayoutValid = flowOk && !layoutOverlap;
+            lastLayoutDetail = "featureRows=" + featureRows + " featureBottom=" + (int)(featureBottom / k) + " componentTitleY=" + (int)(componentTitleY / k) + " componentCount=" + componentCount + " todosTop=" + (int)(todosTop / k) + " flowOk=" + (flowOk ? "true" : "false") + " textOverlap=" + (layoutOverlap ? "true" : "false");
+            DrawTodos(g, todosTop, w, k, reportY - (int)Math.Round(8F * k));
             DrawReport(g, reportY, w, k);
             DrawResizeGrip(g, w, h, k);
+        }
+
+        private void ComputeLayout(float k, out float componentTitleY, out float componentStartY, out float resTitleY, out float resStartY, out float todosTop, out int featureRows)
+        {
+            int featureCount = report == null || report.Features == null ? 0 : report.Features.Count;
+            featureRows = (featureCount + 1) / 2;
+            float featureBottom = (134F + featureRows * 13F) * k;
+            componentTitleY = featureBottom + 5F * k;
+            componentStartY = componentTitleY + 14F * k;
+            int componentCount = report == null || report.Components == null ? 0 : Math.Min(4, report.Components.Count);
+            int componentRows = (componentCount + 1) / 2;
+            resTitleY = componentStartY + componentRows * 17F * k + 5F * k;
+            resStartY = resTitleY + 14F * k;
+            todosTop = resStartY + 3F * 17F * k + 5F * k;
         }
 
         private string FeatureState(string name)
@@ -144,6 +170,7 @@ namespace GalaxyKernelCore.UI
             {
                 if (item.State == "正常") normal++;
                 else if (item.State == "未启用") disabled++;
+                else if (item.State == "已退役") continue;
                 else error++;
             }
             return "正常 " + normal + " · 未启用 " + disabled + " · 异常/回退 " + error;
@@ -196,14 +223,22 @@ namespace GalaxyKernelCore.UI
         private void DrawSectionTitle(Graphics g, string title, float y, int w, float k, string right)
         {
             using (SolidBrush bar = new SolidBrush(ConsoleTheme.Accent)) g.FillRectangle(bar, 16F * k, y + 3F * k, 3F * k, 10F * k);
-            TextRenderer.DrawText(g, title, sectionFont, R(24F * k, y - 2F * k, 120F * k, 18F * k), ConsoleTheme.Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-            if (!string.IsNullOrEmpty(right)) TextRenderer.DrawText(g, right, ConsoleTheme.MonoSmall, R(130F * k, y - 2F * k, w - 146F * k, 18F * k), ConsoleTheme.Muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            Size measured = TextRenderer.MeasureText(g, title, sectionFont, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPrefix);
+            Rectangle titleRect = R(24F * k, y - 2F * k, measured.Width + 2, 18F * k);
+            TextRenderer.DrawText(g, title, sectionFont, titleRect, ConsoleTheme.Muted, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            if (string.IsNullOrEmpty(right)) return;
+            int rightX = titleRect.Right + (int)Math.Round(8F * k);
+            int rightW = w - rightX - (int)Math.Round(16F * k);
+            if (rightW < (int)Math.Round(36F * k)) { layoutOverlap = true; return; }
+            Rectangle rightRect = new Rectangle(rightX, titleRect.Top, rightW, titleRect.Height);
+            if (titleRect.IntersectsWith(rightRect)) layoutOverlap = true;
+            TextRenderer.DrawText(g, right, ConsoleTheme.MonoSmall, rightRect, ConsoleTheme.Muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
         private void DrawFeatures(Graphics g, float startY, int w, float k)
         {
             if (report == null) return;
-            float rowH = 14F * k; float gap = 8F * k; float margin = 16F * k; float colW = (w - margin * 2F - gap) / 2F;
+            float rowH = 13F * k; float gap = 8F * k; float margin = 16F * k; float colW = (w - margin * 2F - gap) / 2F;
             for (int i = 0; i < report.Features.Count; i++)
             {
                 FeatureStateItem item = report.Features[i];
@@ -219,7 +254,7 @@ namespace GalaxyKernelCore.UI
         private void DrawComponents(Graphics g, float startY, int w, float k)
         {
             if (report == null) return;
-            float cellW = (w - 32F * k - 8F * k) / 2F; float rowH = 18F * k;
+            float cellW = (w - 32F * k - 8F * k) / 2F; float rowH = 17F * k;
             for (int i = 0; i < report.Components.Count && i < 4; i++)
             {
                 FeatureStateItem item = report.Components[i];
@@ -233,7 +268,7 @@ namespace GalaxyKernelCore.UI
 
         private void DrawResource(Graphics g, string name, string detail, string state, float y, int w, float k)
         {
-            float rowH = 18F * k; Color c = StateColor(state);
+            float rowH = 17F * k; Color c = StateColor(state);
             using (SolidBrush dot = new SolidBrush(c)) g.FillEllipse(dot, 18F * k, y + 6F * k, 5F * k, 5F * k);
             TextRenderer.DrawText(g, name, ConsoleTheme.MonoSmall, R(28F * k, y, 74F * k, rowH), ConsoleTheme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             TextRenderer.DrawText(g, state, ConsoleTheme.MonoSmall, R(104F * k, y, 66F * k, rowH), c, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
@@ -287,7 +322,7 @@ namespace GalaxyKernelCore.UI
 
         private static Color StateColor(string state)
         {
-            if (state == "正常" || state == "已安装") return ConsoleTheme.Success;
+            if (state == "正常") return ConsoleTheme.Success;
             if (state == "回退") return ConsoleTheme.Warning;
             if (state == "异常") return ConsoleTheme.Danger;
             if (state == "未安装" || state == "未更新" || state == "未启用" || state == "建议调整" || state == "部分启用") return ConsoleTheme.Warning;

@@ -45,7 +45,7 @@ namespace GalaxyKernelCore.UI
                     uplinkWindow.Show();
                 }
                 catch (Exception error) { log.Warn("连接器窗口显示失败: " + error.Message); }
-                StartCable(); motionPolicy.Start(); ApplyMotionPreference(); frameClock.Start(uiRefreshRate); AutoApplyCpuOnStartup(); try { LegacyMikoBatFixer.Apply(paths, delegate(string message) { log.Info(message); }); } catch { } try { VicCompatFixer.Apply(paths, delegate(string message) { log.Info(message); }); } catch (Exception vicError) { log.Warn("VIC 兼容修复检查失败: " + vicError.Message); } RefreshUplinkReport(); uplinkTimer.Start(); CheckLastCrashOnStartup(); };
+                StartCable(); motionPolicy.Start(); ApplyMotionPreference(); frameClock.Start(uiRefreshRate); AutoApplyCpuOnStartup(); try { LegacyMikoBatFixer.Apply(paths, delegate(string message) { log.Info(message); }); } catch { } try { VicCompatFixer.Apply(paths, delegate(string message) { log.Info(message); }); } catch (Exception vicError) { log.Warn("VIC 兼容修复检查失败: " + vicError.Message); } ApplySpriteCompatFixes(); RefreshUplinkReport(); uplinkTimer.Start(); CheckLastCrashOnStartup(); };
             Activated += delegate { if (cableOverlay != null) cableOverlay.SetActive(true); cableDirty = true; };
             Move += delegate { cableDirty = true; };
             Resize += delegate { cableDirty = true; };
@@ -150,7 +150,7 @@ namespace GalaxyKernelCore.UI
             Point source = CableSourcePointScreen();
             bool portOutside = !bounds.IsEmpty && port.X <= bounds.Left - 16;
             bool covered = !bounds.IsEmpty && bounds.Contains(source);
-            string[] lines = new string[]
+            System.Collections.Generic.List<string> lines = new System.Collections.Generic.List<string>(new string[]
             {
                 "UPLINK_WINDOW left=" + bounds.Left + " top=" + bounds.Top + " width=" + bounds.Width + " height=" + bounds.Height,
                 "UPLINK_PORT x=" + port.X + " y=" + port.Y,
@@ -158,9 +158,19 @@ namespace GalaxyKernelCore.UI
                 "UPLINK_PORT_OUTSIDE=" + (portOutside ? "true" : "false"),
                 "UPLINK_SOURCE_COVERED=" + (covered ? "true" : "false"),
                 "UPLINK_CABLE_CLIPS_WINDOW=" + (cableOverlay != null && cableOverlay.ClipsOccluder ? "true" : "false"),
-                "UPLINK_COLLAPSED=" + (uplinkWindow != null && uplinkWindow.Panel.Collapsed ? "true" : "false")
-            };
-            File.WriteAllLines(path, lines);
+                "UPLINK_COLLAPSED=" + (uplinkWindow != null && uplinkWindow.Panel.Collapsed ? "true" : "false"),
+                "UPLINK_LAYOUT_VALID=" + (uplinkWindow != null && uplinkWindow.Panel.LayoutValid ? "true" : "false"),
+                "UPLINK_LAYOUT_DETAIL=" + (uplinkWindow != null ? uplinkWindow.Panel.LayoutDetail : "none")
+            });
+            try {
+                RuntimeReport moduleReport = RuntimeReportService.Build(paths);
+                lines.Add("UPLINK_MODULES=" + (moduleReport.Modules == null ? 0 : moduleReport.Modules.Count));
+                lines.Add("UPLINK_COMPONENTS=" + (moduleReport.Components == null ? 0 : moduleReport.Components.Count));
+                lines.Add("REPORT features=" + moduleReport.Features.Count + " components=" + moduleReport.Components.Count + " modules=" + moduleReport.Modules.Count + " todos=" + moduleReport.Todos.Count);
+                foreach (FeatureStateItem ci in moduleReport.Components) lines.Add("COMPONENT " + ci.Name + " = " + ci.State);
+                foreach (FeatureStateItem mi in moduleReport.Modules) lines.Add("MODULE " + mi.Name + " = " + mi.State);
+            } catch { }
+            File.WriteAllLines(path, lines.ToArray());
         }
 
         private void AnimatePageIn(Panel page)
@@ -242,12 +252,13 @@ namespace GalaxyKernelCore.UI
                 try
                 {
                     RuntimeReport rep = RuntimeReportService.Build(paths);
-                    text.AppendLine("REPORT features=" + rep.Features.Count + " components=" + rep.Components.Count + " todos=" + rep.Todos.Count);
+                    text.AppendLine("REPORT features=" + rep.Features.Count + " components=" + rep.Components.Count + " modules=" + rep.Modules.Count + " todos=" + rep.Todos.Count);
                     text.AppendLine("MEM " + rep.MemorySummary);
                     text.AppendLine("LASTCRASH " + rep.LastCrashSummary + " | " + rep.LastCrashAvailability);
                     text.AppendLine("SYS " + rep.SystemSummary);
                     foreach (FeatureStateItem fi in rep.Features) text.AppendLine("FEATURE " + fi.Name + " = " + fi.State);
                     foreach (FeatureStateItem ci in rep.Components) text.AppendLine("COMPONENT " + ci.Name + " = " + ci.State);
+                    foreach (FeatureStateItem mi in rep.Modules) text.AppendLine("MODULE " + mi.Name + " = " + mi.State);
                     foreach (string todo in rep.Todos) text.AppendLine("TODO " + todo);
                 }
                 catch (Exception ex) { text.AppendLine("REPORT_ERR " + ex.Message); }

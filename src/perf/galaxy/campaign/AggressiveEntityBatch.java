@@ -2,6 +2,8 @@ package perf.galaxy.campaign;
 
 import com.fs.starfarer.campaign.BaseLocation;
 import com.fs.starfarer.campaign.CampaignEntity;
+import com.fs.starfarer.campaign.CampaignTerrain;
+import com.fs.starfarer.campaign.CustomCampaignEntity;
 import com.fs.starfarer.campaign.fleet.CampaignFleet;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -12,6 +14,7 @@ import perf.galaxy.batch.BatchDiagnostics;
 import perf.galaxy.batch.BatchPhase;
 import perf.galaxy.batch.FrameBatch;
 import perf.galaxy.batch.FrameStage;
+import perf.galaxy.batch.ParallelLocks;
 import perf.galaxy.compat.CompatRuntime;
 import perf.galaxy.config.GalaxySettings;
 
@@ -52,13 +55,28 @@ public final class AggressiveEntityBatch {
         return FrameBatch.skipPreAdvanced(BatchPhase.ENTITY, entity);
     }
 
+    /**
+     * Terrain plugins (vanilla and mods such as MagicLib asteroid belts/fields) mutate the shared
+     * BaseLocation object repository, LayeredRenderer and Memory while advancing; keep them on the
+     * main thread so parallel fleet AI / entity jobs never race those structures.
+     */
+    static boolean isParallelCandidateType(final Class<?> entityClass) {
+        if (entityClass == null) return false;
+        if (CampaignTerrain.class.isAssignableFrom(entityClass)) return false;
+        if (CampaignFleet.class.isAssignableFrom(entityClass)) return false;
+        // Custom campaign entities run mod plugins (e.g. Ship Mastery's concealed probe) that may
+        // lazily load GPU textures; keep them on the main thread so GL context is always valid.
+        if (CustomCampaignEntity.class.isAssignableFrom(entityClass)) return false;
+        return true;
+    }
+
     public static void preAdvanceEntities(final BaseLocation location, final float dt) {
         if (Boolean.TRUE.equals(CROSS.get())) return;
         FrameBatch.clearGate(BatchPhase.ENTITY);
         if (location == null || !enabled() || BatchDiagnostics.isTripped(BatchPhase.ENTITY)) return;
         EntityScratch scratch = SCRATCH.get();
         List<CampaignEntity> jobs = collect(Collections.singletonList(location), scratch);
-        if (!jobs.isEmpty()) FrameBatch.addWithMainRetry(FrameStage.CURRENT_LOCATION, BatchPhase.ENTITY, jobs, index -> jobs.get(index).advance(dt));
+        if (!jobs.isEmpty()) FrameBatch.addWithMainRetry(FrameStage.CURRENT_LOCATION, BatchPhase.ENTITY, jobs, index -> advanceEntity(jobs.get(index), dt));
     }
 
     public static void preAdvanceDueLocations(final List<BaseLocation> locations, final float dt) {
@@ -66,8 +84,14 @@ public final class AggressiveEntityBatch {
         FrameBatch.clearGate(BatchPhase.ENTITY);
         EntityScratch scratch = SCRATCH.get();
         List<CampaignEntity> jobs = collect(locations, scratch);
-        if (!jobs.isEmpty()) FrameBatch.addWithMainRetry(FrameStage.DUE_LOCATIONS, BatchPhase.ENTITY, jobs, index -> jobs.get(index).advance(dt));
+        if (!jobs.isEmpty()) FrameBatch.addWithMainRetry(FrameStage.DUE_LOCATIONS, BatchPhase.ENTITY, jobs, index -> advanceEntity(jobs.get(index), dt));
         CROSS.set(Boolean.TRUE);
+    }
+
+    private static void advanceEntity(final CampaignEntity entity, final float dt) {
+        if (entity == null) return;
+        Object owner = entity.getContainingLocation();
+        ParallelLocks.run(owner == null ? entity : owner, () -> entity.advance(dt));
     }
 
     public static void finishEntities() {
@@ -87,9 +111,10 @@ public final class AggressiveEntityBatch {
                 List<?> entities = location == null || location.getObjects() == null ? null : location.getObjects().getList(CampaignEntity.class);
                 if (entities == null) continue;
                 for (Object item : entities) {
-                    if (item instanceof CampaignEntity && !(item instanceof CampaignFleet)) {
+                    if (item instanceof CampaignEntity) {
                         CampaignEntity entity = (CampaignEntity) item;
-                        if (CompatRuntime.isParallelItemAllowed("campaign.entity", entity, entity.getClass().getName())
+                        if (isParallelCandidateType(entity.getClass())
+                                && CompatRuntime.isParallelItemAllowed("campaign.entity", entity, entity.getClass().getName())
                                 && scratch.seen.add(entity)) scratch.jobs.add(entity);
                     }
                 }

@@ -44,7 +44,10 @@ public final class GalaxySettings {
     private static Properties load() {
         Properties properties = new Properties();
         String external = System.getProperty("starsector.galaxy.config");
-        if (external != null) {
+        if (external == null || external.trim().isEmpty()) {
+            external = System.getProperty("starsector.galaxy.modConfig");
+        }
+        if (external != null && !external.trim().isEmpty()) {
             loadFile(properties, external);
         }
         if (properties.isEmpty()) {

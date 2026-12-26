@@ -20,6 +20,8 @@ public final class FrameProbe {
     private static final Window COMBAT = new Window();
     private static final Window OTHER = new Window();
     private static volatile long lastLogNanos = System.nanoTime();
+    private static volatile int lastLow1Fps;
+    private static volatile String activeScene = "campaign";
     private static long lastRenderNanos;
     private static String lastRenderState;
     private static long lastGcCount;
@@ -37,6 +39,7 @@ public final class FrameProbe {
     /** Called at the start of the real per-frame render path; delta between calls is the frame time. */
     public static void onRender(final long now, final Object state) {
         String name = state == null ? "null" : state.getClass().getName();
+        activeScene = sceneOf(name);
         if (!name.equals(lastRenderState)) { lastRenderState = name; lastRenderNanos = now; return; }
         long previous = lastRenderNanos; lastRenderNanos = now;
         long delta = now - previous;
@@ -45,6 +48,7 @@ public final class FrameProbe {
 
     public static void frame(final long nanos, final Object state) {
         if (nanos <= 0) return;
+        if (state != null) activeScene = sceneOf(state.getClass().getName());
         Window window = windowFor(state);
         synchronized (window) {
             window.samples[window.next] = nanos;
@@ -72,6 +76,19 @@ public final class FrameProbe {
         return OTHER;
     }
 
+    /** Latest 1%-low FPS for the active scene, clamped for the compact HUD label. */
+    public static int low1Fps() {
+        int value = lastLow1Fps;
+        return value < 0 ? 0 : Math.min(999, value);
+    }
+
+    private static String sceneOf(final String className) {
+        if (className == null) return "other";
+        if (className.contains("Campaign")) return "campaign";
+        if (className.contains("Combat") || className.contains("Battle")) return "combat";
+        return "other";
+    }
+
     private static void writeFrame(final String scene, final Window window) {
         long[] copy;
         int count;
@@ -90,6 +107,7 @@ public final class FrameProbe {
         long worstSum = 0;
         for (int i = count - worst; i < count; i++) worstSum += copy[i];
         double low1Fps = 1_000_000_000.0 / (worstSum / (double) worst);
+        if (scene.equals(activeScene)) { lastLow1Fps = (int) Math.max(0, Math.min(999, Math.round(low1Fps))); }
         String line = Instant.now() + " scene=" + scene + " frames=" + count
                 + " avgFps=" + round(avgFps) + " low1Fps=" + round(low1Fps)
                 + " avgMs=" + round(avgMs) + " p50Ms=" + round(copy[count / 2] / 1e6)

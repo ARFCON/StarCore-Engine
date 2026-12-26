@@ -18,6 +18,8 @@ namespace GalaxyKernelShared
     {
         public static string Dir()
         {
+            string overrideDir = Environment.GetEnvironmentVariable("GALAXYKERNEL_CRASH_CACHE_DIR");
+            if (!string.IsNullOrEmpty(overrideDir)) { try { Directory.CreateDirectory(overrideDir); } catch { } return overrideDir; }
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GalaxyKernel");
             try { Directory.CreateDirectory(dir); } catch { } return dir;
         }

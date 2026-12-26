@@ -320,6 +320,20 @@ internal static class GalaxyKernelLauncher
     {
         if (!File.Exists(Path.Combine(options.GameRoot, "starsector-core", "starfarer_obf.jar"))) throw new DirectoryNotFoundException("game root not found: " + options.GameRoot + "；未找到有效的 Starsector 游戏根（需要 starsector-core\\starfarer_obf.jar），请用星核控制台选择游戏根目录后重试。");
         EnsureEnvironment(options);
+        try
+        {
+            SpriteMappingCompatResult sgb = SgbCompatFixer.Apply(options.GameRoot, null);
+            if (sgb.Changed) Log("SGB_COMPAT fixed=" + sgb.AddedKeys.Count + " " + sgb.Message);
+            else if (sgb.MissingAssets.Count > 0 || !string.IsNullOrEmpty(sgb.Error)) Log("SGB_COMPAT_WARN " + sgb.Message);
+        }
+        catch (Exception sgbError) { Log("SGB_COMPAT_WARN " + sgbError.Message); }
+        try
+        {
+            SpriteMappingCompatResult plsp = PolarisCompatFixer.Apply(options.GameRoot, null);
+            if (plsp.Changed) Log("POLARIS_COMPAT fixed=" + plsp.AddedKeys.Count + " " + plsp.Message);
+            else if (plsp.MissingAssets.Count > 0 || !string.IsNullOrEmpty(plsp.Error)) Log("POLARIS_COMPAT_WARN " + plsp.Message);
+        }
+        catch (Exception plspError) { Log("POLARIS_COMPAT_WARN " + plspError.Message); }
         LogCompatWarning(options.GameRoot);
         if (!Directory.Exists(options.Cwd)) throw new DirectoryNotFoundException(options.Cwd + "；未找到 starsector-core 工作目录。请确认游戏根目录完整。");
         JavaRuntimeResolution java = ResolveJava(options);
@@ -334,19 +348,113 @@ internal static class GalaxyKernelLauncher
         Log("LAUNCH_SPEC profile=" + GameLaunchSpec.ProfileId + " javaMajor=" + java.Major + " heapMb=" + plan.MemoryMinMb + "-" + plan.MemoryMaxMb + " agents=" + string.Join(",", plan.Agents.ToArray()) + " safeMode=" + (safeMode ? "true" : "false"));
         if (safeMode) Log("SAFE_MODE applied=" + GameLaunchSpec.SafeModeProperties.Length + " props=" + string.Join(",", GameLaunchSpec.SafeModeProperties));
         string jcmd = Path.Combine(Path.GetDirectoryName(java.Exe), "jcmd.exe");
-        ProcessInformation process = StartSuspended(java.Exe, GameLaunchSpec.JoinArgs(plan), options.Cwd);
-        ApplyPriority(process.process, options.Priority);
-        if (File.Exists(jcmd))
+        string agentJar = FindAgentJar(options);
+        RenderBackendStateFile backendFile = RenderBackendStateFile.Read(options.GameRoot);
+        bool vulkanLaunch = backendFile != null && backendFile.ShouldLaunchVulkan;
+        bool zinkStaged = false;
+        string oldGallium = Environment.GetEnvironmentVariable("GALLIUM_DRIVER");
+        string oldMesa = Environment.GetEnvironmentVariable("MESA_LOADER_DRIVER_OVERRIDE");
+        if (vulkanLaunch)
         {
-            try { ThreadPin.PinMainThread(process.processId, selection, jcmd); }
-            catch (Exception pinFailure) { Log("pin main thread failed: " + pinFailure.Message + "; continuing"); }
+            if (agentJar == null)
+            {
+                Log("ZINK_LAUNCH fallback=agent-jar-missing");
+                RenderBackendStateFile.Update(options.GameRoot, "gl", "fallback", "zink-agent-jar-missing");
+                vulkanLaunch = false;
+            }
+            else if (!RunZinkCli(java, agentJar, "stage", options))
+            {
+                Log("ZINK_LAUNCH fallback=stage-failed");
+                RunZinkCli(java, agentJar, "restore", options);
+                RenderBackendStateFile.Update(options.GameRoot, "gl", "fallback", "zink-stage-failed");
+                vulkanLaunch = false;
+            }
+            else
+            {
+                zinkStaged = true;
+                Environment.SetEnvironmentVariable("GALLIUM_DRIVER", "zink");
+                Environment.SetEnvironmentVariable("MESA_LOADER_DRIVER_OVERRIDE", "zink");
+                int cpIndex = plan.Args.IndexOf("-classpath");
+                if (cpIndex < 0) cpIndex = plan.Args.Count;
+                plan.Args.Insert(cpIndex, "-Dstarsector.galaxy.renderBackend=vulkan");
+                Log("ZINK_LAUNCH backend=vulkan staged=true agentJar=" + agentJar);
+            }
         }
-        else Log("pin main thread skipped: jcmd not found (selected Java has no jcmd; JRE is supported)");
-        uint exitCode = WaitFor(process.process, 0xFFFFFFFF);
-        CloseHandle(process.process);
-        Log("game exit=" + exitCode);
-        if (exitCode != 0 && !options.Probe) ShowCrashAlert(options, exitCode);
-        return unchecked((int)exitCode);
+        else if (agentJar != null && File.Exists(ZinkManifestPath(options.GameRoot)))
+        {
+            Log("ZINK_CLEANUP previous-staged");
+            RunZinkCli(java, agentJar, "restore", options);
+        }
+        uint exitCode = 0;
+        bool gameExited = false;
+        try
+        {
+            ProcessInformation process = StartSuspended(java.Exe, GameLaunchSpec.JoinArgs(plan), options.Cwd);
+            ApplyPriority(process.process, options.Priority);
+            if (File.Exists(jcmd))
+            {
+                try { ThreadPin.PinMainThread(process.processId, selection, jcmd); }
+                catch (Exception pinFailure) { Log("pin main thread failed: " + pinFailure.Message + "; continuing"); }
+            }
+            else Log("pin main thread skipped: jcmd not found (selected Java has no jcmd; JRE is supported)");
+            exitCode = WaitFor(process.process, 0xFFFFFFFF);
+            CloseHandle(process.process);
+            gameExited = true;
+            Log("game exit=" + exitCode);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GALLIUM_DRIVER", oldGallium);
+            Environment.SetEnvironmentVariable("MESA_LOADER_DRIVER_OVERRIDE", oldMesa);
+            if (zinkStaged && agentJar != null) RunZinkCli(java, agentJar, "restore", options);
+            if (vulkanLaunch && (!gameExited || exitCode != 0))
+            {
+                string reason = "zink-" + (gameExited ? "exit-" + exitCode : "launch-failed");
+                Log("ZINK_LAUNCH fallback=" + reason);
+                RenderBackendStateFile.Update(options.GameRoot, "gl", "fallback", reason);
+            }
+        }
+        return (int)exitCode;
+    }
+
+    private static string ZinkManifestPath(string gameRoot)
+    {
+        return Path.Combine(gameRoot, "starcore-data", "vulkan", "zink-staging.properties");
+    }
+
+    private static string FindAgentJar(Options options)
+    {
+        string installed = Path.Combine(options.GameRoot, "mods", "galaxy-kernel", "agent", "galaxy-kernel-agent.jar");
+        if (File.Exists(installed)) return installed;
+        if (!string.IsNullOrEmpty(options.PackageRoot))
+        {
+            string packaged = Path.Combine(options.PackageRoot, "mod", "galaxy-kernel", "agent", "galaxy-kernel-agent.jar");
+            if (File.Exists(packaged)) return packaged;
+        }
+        return null;
+    }
+
+    private static bool RunZinkCli(JavaRuntimeResolution java, string agentJar, string command, Options options)
+    {
+        try
+        {
+            string argLine = "-cp \"" + agentJar + "\" perf.galaxy.render.ZinkDriverCli " + command + " --game-root \"" + options.GameRoot + "\"";
+            ProcessStartInfo info = new ProcessStartInfo(java.Exe, argLine);
+            info.WorkingDirectory = options.Cwd; info.UseShellExecute = false; info.CreateNoWindow = true;
+            info.RedirectStandardOutput = true; info.RedirectStandardError = true;
+            using (Process process = new Process())
+            {
+                process.StartInfo = info;
+                process.Start();
+                string stdout = process.StandardOutput.ReadToEnd();
+                string stderr = process.StandardError.ReadToEnd();
+                if (!process.WaitForExit(60000)) { try { process.Kill(); } catch { } Log("ZINK_CLI timeout command=" + command); return false; }
+                string summary = (stdout + " " + stderr).Replace('\r', ' ').Replace('\n', ' ').Trim();
+                Log("ZINK_CLI command=" + command + " exit=" + process.ExitCode + (summary.Length == 0 ? "" : " out=" + summary));
+                return process.ExitCode == 0;
+            }
+        }
+        catch (Exception failure) { Log("ZINK_CLI error command=" + command + " " + failure.Message); return false; }
     }
 
     private static void EnsureEnvironment(Options options)

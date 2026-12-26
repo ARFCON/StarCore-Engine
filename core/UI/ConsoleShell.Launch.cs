@@ -20,6 +20,7 @@ namespace GalaxyKernelCore.UI
             {
                 LegacyMikoBatFixer.Apply(paths, delegate(string message) { log.Info(message); });
                 VicCompatFixer.Apply(paths, delegate(string message) { log.Info(message); });
+                ApplySpriteCompatFixes();
                 string configured = GameConfig.ReadJavaPath(paths);
                 JavaRuntimeResolution java = JavaRuntime.Resolve(paths.GameRoot, paths.PackageRoot, string.IsNullOrEmpty(configured) ? null : configured, false);
                 foreach (string warning in java.Warnings) log.Warn(warning);

@@ -3,11 +3,13 @@ package perf.galaxy.index;
 import com.fs.starfarer.api.campaign.SectorEntityToken;
 import com.fs.starfarer.campaign.BaseLocation;
 import java.util.ArrayList;
+import java.util.ConcurrentModificationException;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.function.Supplier;
 import perf.galaxy.diag.ShadowLog;
 
 /**
@@ -92,9 +94,31 @@ public final class TagIndex {
         }
     }
 
+    static final int SCAN_ATTEMPTS = 6;
+
     private static List<SectorEntityToken> scan(BaseLocation location, String tag) {
+        return scanWithRetry(() -> location.getAllEntities(), tag);
+    }
+
+    /** Bounded retry for parallel callers: getAllEntities() can be a live list mutated by another job. */
+    static List<SectorEntityToken> scanWithRetry(final Supplier<List<SectorEntityToken>> source, final String tag) {
+        for (int attempt = 0; attempt < SCAN_ATTEMPTS; attempt++) {
+            try {
+                return scanSnapshot(source == null ? null : source.get(), tag);
+            } catch (ConcurrentModificationException | IndexOutOfBoundsException ignored) {
+                Thread.yield();
+            }
+        }
+        return new ArrayList<SectorEntityToken>();
+    }
+
+    static List<SectorEntityToken> scanSnapshot(final List<SectorEntityToken> source, final String tag) {
         List<SectorEntityToken> out = new ArrayList<SectorEntityToken>();
-        for (SectorEntityToken entity : location.getAllEntities()) {
+        if (source == null || source.isEmpty()) {
+            return out;
+        }
+        List<SectorEntityToken> snapshot = new ArrayList<SectorEntityToken>(source);
+        for (SectorEntityToken entity : snapshot) {
             if (entity != null && entity.hasTag(tag)) {
                 out.add(entity);
             }

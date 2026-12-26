@@ -58,7 +58,9 @@ function Get-EnvCompatCleanupPlan([hashtable]$Context, [object]$Migrations, [str
             $keep = [int]$rule.keepLatest; if ($keep -le 0) { $keep = 1 }; $days = [double]$rule.maxAgeDays; if ($days -le 0) { $days = 30 }
             $modsDir = Join-Path $gameRoot "mods"
             if (Test-Path -LiteralPath $modsDir -PathType Container) {
-                $dirs = @(Get-ChildItem -LiteralPath $modsDir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "^(hypernova_infinite_engine|VramOptimizer)\.bak-galaxykernel-" } | Sort-Object @{ Expression = { $_.LastWriteTime }; Descending = $true }, @{ Expression = { $_.Name }; Descending = $true })
+                $patterns = @($rule.patterns); if ($patterns.Count -eq 0) { $patterns = @("mods/*.bak-galaxykernel-*") }
+                $nameRegex = @(); foreach ($pat in $patterns) { $leaf = [string]$pat; if ($leaf -like "mods/*") { $leaf = $leaf.Substring(5) }; if ($leaf) { $nameRegex += ("^" + ($leaf -replace "\*", ".*") + "$") } }
+                $dirs = @(Get-ChildItem -LiteralPath $modsDir -Directory -ErrorAction SilentlyContinue | Where-Object { $n = $_.Name; $hit = $false; foreach ($rx in $nameRegex) { if ($n -match $rx) { $hit = $true; break } }; $hit } | Sort-Object @{ Expression = { $_.LastWriteTime }; Descending = $true }, @{ Expression = { $_.Name }; Descending = $true })
                 for ($i = $keep; $i -lt $dirs.Count; $i++) { $d = $dirs[$i]; if (((Get-Date) - $d.LastWriteTime).TotalDays -le $days) { continue }; $rel = $d.FullName.Substring($gameRoot.TrimEnd([char]92, [char]47).Length + 1).Replace("\", "/"); Add-MoveAction $rid $cat $d.FullName $rel "dir" ($rid + "-" + $d.Name) }
             }
         }

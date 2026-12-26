@@ -20,6 +20,8 @@ public final class GalaxySettingsTest {
         check(GalaxySettings.getBoolean("batchCommodityParallel", false), "batchCommodityParallel must come from config");
         check(GalaxySettings.getBoolean("starSystemSchedule", false), "starSystemSchedule must come from config");
         check(GalaxySettings.getBoolean("marketEventCache", false), "marketEventCache must come from config");
+        check(GalaxySettings.getBoolean("opaquePresent", false), "opaquePresent must default true in config");
+        check(GalaxySettings.getBoolean("genirBatch", false), "genirBatch must default true in config");
     }
 
     private static void check(boolean condition, String message) {

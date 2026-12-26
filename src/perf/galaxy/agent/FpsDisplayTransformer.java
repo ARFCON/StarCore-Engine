@@ -15,7 +15,7 @@ public final class FpsDisplayTransformer implements ClassFileTransformer {
         }
         try {
             byte[] patched = FpsDisplayPatcher.patch(classfileBuffer);
-            GalaxyAgent.log(patched == null ? "fps display patch shape not matched" : "fps display patched: all-core idle");
+            GalaxyAgent.log(patched == null ? "fps display label shape not matched" : "fps display patched AllCore Idle");
             return patched;
         } catch (Throwable failure) {
             GalaxyAgent.log("fps display patch failed: " + failure);

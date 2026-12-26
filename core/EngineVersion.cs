@@ -14,7 +14,7 @@ namespace GalaxyKernelCore
         public string Installed { get; set; }
         public bool ModPresent { get; set; }
         public bool NeedsInstallOrUpdate { get; set; }
-        public bool ComponentsMatch { get; set; }
+        public bool CoreFilesMatch { get; set; }
         public string Reason { get; set; }
         public string InstallState { get; set; }
         public string GitHubLatest { get; set; }
@@ -114,7 +114,7 @@ namespace GalaxyKernelCore
             info.Installed = Installed(paths);
             info.ModPresent = ModPresent(paths);
             List<string> reasons = new List<string>();
-            info.ComponentsMatch = CheckComponents(paths, reasons);
+            info.CoreFilesMatch = CheckCoreFiles(paths, reasons);
             info.Reason = reasons.Count == 0 ? null : string.Join("、", reasons.ToArray());
             info.NeedsInstallOrUpdate = ComputeNeeds(info);
             info.InstallState = ComputeInstallState(info);
@@ -127,7 +127,7 @@ namespace GalaxyKernelCore
             if (!IsKnownVersion(info.Installed)) return true;
             if (!IsKnownVersion(info.Packaged)) return true;
             if (!string.Equals(info.Packaged, info.Installed, StringComparison.OrdinalIgnoreCase)) return true;
-            return !info.ComponentsMatch;
+            return !info.CoreFilesMatch;
         }
 
         private static string ComputeInstallState(EngineVersionInspection info)
@@ -136,7 +136,7 @@ namespace GalaxyKernelCore
             if (!IsKnownVersion(info.Installed)) return "已安装旧版（无版本标记）";
             if (!string.Equals(info.Packaged, info.Installed, StringComparison.OrdinalIgnoreCase))
                 return "已安装 " + info.Installed + "（旧版）";
-            if (!info.ComponentsMatch) return "已安装 " + info.Installed + "（旧组件/未完全覆盖）";
+            if (!info.CoreFilesMatch) return "已安装 " + info.Installed + "（本体文件未完全覆盖）";
             return "已安装 " + info.Installed;
         }
 
@@ -147,8 +147,8 @@ namespace GalaxyKernelCore
                 return "引擎: 最新 " + info.Packaged + " / 已安装旧版（无版本标记）→ 请点击「一键安装 / 修复」更新";
             if (!string.Equals(info.Packaged, info.Installed, StringComparison.OrdinalIgnoreCase))
                 return "引擎: 最新 " + info.Packaged + " / 已安装 " + info.Installed + " → 旧版，请点击「一键安装 / 修复」更新";
-            if (!info.ComponentsMatch)
-                return "引擎: 最新 " + info.Packaged + " / 已安装 " + info.Installed + "（旧组件/未完全覆盖：" + info.Reason + "）→ 请点击「一键安装 / 修复」更新";
+            if (!info.CoreFilesMatch)
+                return "引擎: 最新 " + info.Packaged + " / 已安装 " + info.Installed + "（本体文件未完全覆盖：" + info.Reason + "）→ 请点击「一键安装 / 修复」更新";
             return "引擎: " + info.Installed + " / 已安装 " + info.Installed + "（已是最新）";
         }
 
@@ -175,7 +175,7 @@ namespace GalaxyKernelCore
             return newer;
         }
 
-        private static bool CheckComponents(PathOptions paths, List<string> reasons)
+        private static bool CheckCoreFiles(PathOptions paths, List<string> reasons)
         {
             bool ok = true;
             if (!ModPresent(paths)) { reasons.Add("mod 未安装"); ok = false; }

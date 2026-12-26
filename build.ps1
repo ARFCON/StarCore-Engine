@@ -260,7 +260,9 @@ if (-not $SkipTests) {
     if ($testSources.Count -eq 0) { throw 'no test sources' }
     & $javac --release 17 -encoding UTF-8 -Xlint:all -Werror -cp ("$Classes;$CtClasses;$CombinedAgentClasses;$vendorAgent;$Asm;$AsmTree;$CoreCp") -d $TestClasses @testSources
     if ($LASTEXITCODE -ne 0) { throw 'test compile failed' }
-    & $java ("-Dstarsector.core=" + $TestCore) -cp ("$TestClasses;$Classes;$modAgentJar;$Asm;$AsmTree;$CoreCp") perf.galaxy.test.TestMain
+    # Match game launch (-noverify): vanilla classes contain illegal method names (e.g. BaseCampaignEntity "while.super");
+    # new entity-parallel policy tests load that hierarchy.
+    & $java "-noverify" ("-Dstarsector.core=" + $TestCore) -cp ("$TestClasses;$Classes;$modAgentJar;$Asm;$AsmTree;$CoreCp") perf.galaxy.test.TestMain
     if ($LASTEXITCODE -ne 0) { throw 'tests failed' }
     Write-Output ("TEST_COMPILE_OK sources=" + $testSources.Count)
     $agentLog = Join-Path $Build 'agent-smoke-logs'

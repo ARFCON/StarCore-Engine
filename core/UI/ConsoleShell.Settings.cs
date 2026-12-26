@@ -4,9 +4,9 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
-using GalaxyKernelCore.Baking;
 using GalaxyKernelCore.Game;
 using GalaxyKernelCore.Infrastructure;
+using GalaxyKernelCore.Baking;
 using GalaxyKernelShared;
 
 namespace GalaxyKernelCore.UI
@@ -91,7 +91,7 @@ namespace GalaxyKernelCore.UI
             FlowLayoutPanel secondaryRow = new FlowLayoutPanel(); secondaryRow.Location = new Point(24, y); secondaryRow.Size = new Size(980, 40); secondaryRow.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; secondaryRow.WrapContents = false; secondaryRow.BackColor = Color.Transparent; page.Controls.Add(secondaryRow);
             ConsoleButton open = AddAction(page, "打开 VramOptimizer 工具", 0, 0, OpenBakeTool); open.Size = new Size(260, 34); MoveToFlow(page, secondaryRow, open); y += 44;
             BuildBakeProgressControls(page, ref y);
-            AddHint(page, 24, y, "说明", "FR / Hypernova / VramOptimizer 均为可选组件，默认不勾选、不强制安装；星核不内置组件包，只在你手动勾选后通过 GitHub 官方发布渠道下载：FR / Hypernova 取最新版，VramOptimizer 按当前游戏版本选择兼容版并显示目标游戏版本。VramOptimizer 的 DDS 转换由其交互式 DDSCreator.exe 执行；不会自动启动游戏。");
+            AddHint(page, 24, y, "说明", "FR / Hypernova / VramOptimizer 均为可选组件，默认不勾选、不强制安装；星核不内置组件包，只在你手动勾选后通过 GitHub 官方渠道下载：FR / Hypernova 取最新版，VramOptimizer 按当前游戏版本选择兼容版并显示目标游戏版本；也可在组件工坊对话框里从本地 zip 导入。VramOptimizer 的 DDS 转换由其交互式 DDSCreator.exe 执行；不会自动启动游戏。");
             page.Resize += delegate { if (UiDpi.Scaling) return; int width = Math.Max(620, page.ClientSize.Width - 56); statusCard.Width = width; bakeLabel.Width = Math.Max(300, width - 36); primaryRow.Width = width; secondaryRow.Width = width; if (bakeProgressButtons != null) bakeProgressButtons.Width = width; if (bakeProgressBar != null) bakeProgressBar.Width = Math.Max(300, width - 24); };
         }
 

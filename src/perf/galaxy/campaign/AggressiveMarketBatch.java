@@ -13,6 +13,7 @@ import perf.galaxy.batch.BatchDiagnostics;
 import perf.galaxy.batch.BatchPhase;
 import perf.galaxy.batch.FrameBatch;
 import perf.galaxy.batch.FrameStage;
+import perf.galaxy.batch.ParallelLocks;
 import perf.galaxy.agent.FeatureSwitches;
 import perf.galaxy.compat.CompatRuntime;
 import perf.galaxy.config.GalaxySettings;
@@ -60,7 +61,7 @@ public final class AggressiveMarketBatch {
     }
 
     private static boolean mergePhases() {
-        boolean value = GalaxySettings.getBoolean("mergeMarketPhases", false);
+        boolean value = GalaxySettings.getBoolean("mergeMarketPhases", true);
         String override = System.getProperty("starsector.galaxy.mergeMarketPhases");
         return override == null ? value : Boolean.parseBoolean(override.trim());
     }
@@ -112,7 +113,13 @@ public final class AggressiveMarketBatch {
     }
 
     private static void registerFullMarkets(List<Market> jobs, float days) {
-        FrameBatch.add(FrameStage.ECONOMY, BatchPhase.MARKET, jobs, index -> jobs.get(index).advance(days));
+        FrameBatch.add(FrameStage.ECONOMY, BatchPhase.MARKET, jobs, index -> advanceMarket(jobs.get(index), days));
+    }
+
+    private static void advanceMarket(final Market market, final float days) {
+        if (market == null) return;
+        Object owner = market.getContainingLocation();
+        ParallelLocks.run(owner == null ? market : owner, () -> market.advance(days));
     }
 
     public static void preAdvanceEntities(BaseLocation location, float days) {
@@ -201,7 +208,7 @@ public final class AggressiveMarketBatch {
         Throwable failure = null;
         try {
             failure = PerfRuntime.forEachCatching("aggressive-market", jobs.size(), 1, chunk, index -> {
-                jobs.get(index).advance(days);
+                advanceMarket(jobs.get(index), days);
                 done[index] = true;
             });
         } catch (Throwable thrown) { failure = thrown; }
@@ -211,7 +218,7 @@ public final class AggressiveMarketBatch {
             for (int i = 0; i < jobs.size(); i++) {
                 if (done[i]) continue;
                 try {
-                    jobs.get(i).advance(days);
+                    advanceMarket(jobs.get(i), days);
                     done[i] = true;
                 } catch (Throwable retryFailure) {
                     BatchDiagnostics.trip("aggressive-market-main", BatchPhase.MARKET, retryFailure);

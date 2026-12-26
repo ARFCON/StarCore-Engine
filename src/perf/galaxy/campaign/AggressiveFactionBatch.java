@@ -9,6 +9,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import perf.galaxy.batch.BatchPhase;
+import perf.galaxy.batch.BatchDiagnostics;
 import perf.galaxy.compat.CompatRuntime;
 import perf.galaxy.batch.FrameBatch;
 import perf.galaxy.batch.FrameStage;
@@ -29,7 +30,7 @@ public final class AggressiveFactionBatch {
     private AggressiveFactionBatch() { }
 
     public static boolean enabled() {
-        if (!AggressiveFleetBatch.enabled()) {
+        if (!AggressiveFleetBatch.enabled() || BatchDiagnostics.isTripped(BatchPhase.FACTION)) {
             cachedEnabled = false;
             cachedAt = System.currentTimeMillis();
             return false;

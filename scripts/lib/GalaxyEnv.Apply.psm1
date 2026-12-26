@@ -22,6 +22,23 @@ function Invoke-EnvExternalConverter([hashtable]$Data, [string]$ActionName) {
     return $out.Trim()
 }
 
+function New-EnvJarStateObject([hashtable]$Context, [string]$ObfPath, [string]$Stamp) {
+    $manifest = $Context.ManifestInfo.Manifest
+    $obfDir = Split-Path -Parent $ObfPath
+    $convBackup = Join-Path $obfDir "starfarer_obf.jar.galaxy-kernel.bak"
+    $obj = [ordered]@{
+        schema = 1
+        engineVersion = [string]$manifest.engineVersion
+        jarSha256 = (Get-EnvFileSha256 $ObfPath)
+        sourceFingerprint = (Get-EnvJarSourceFingerprint -PackageRoot ([string]$Context.PackageRoot) -Manifest $manifest)
+        stamp = $Stamp
+        updatedAt = (Get-Date).ToString("o")
+        backupFile = "starfarer_obf.jar.galaxy-kernel.bak"
+    }
+    if (Test-Path -LiteralPath $convBackup -PathType Leaf) { $obj.originalSha256 = (Get-EnvFileSha256 $convBackup) }
+    return $obj
+}
+
 function Test-EnvPreserveExisting([string]$Rel) {
     $r = $Rel.Replace('/', '\')
     if ($r -match '(^|\\)config\\') { return $true }
@@ -255,7 +272,17 @@ function Invoke-EnvAction([hashtable]$Context, [hashtable]$Plan, [hashtable]$Sta
             [void](Invoke-EnvExternalConverter -Data $Action.Data -ActionName "patch")
             $obfPath = Join-Path $gameRoot "starsector-core\starfarer_obf.jar"
             $stPath = Join-Path $gameRoot ([string]$Context.ManifestInfo.Manifest.jar.stateFile).Replace("/", "\")
-            $stObj = [ordered]@{ schema = 1; engineVersion = [string]$Context.ManifestInfo.Manifest.engineVersion; jarSha256 = (Get-EnvFileSha256 $obfPath); stamp = $stamp; updatedAt = (Get-Date).ToString("o") }
+            $stObj = New-EnvJarStateObject -Context $Context -ObfPath $obfPath -Stamp $stamp
+            Write-EnvJsonAtomic -Path $stPath -Value $stObj
+            $State.ExpectedHashes[$stPath] = Get-EnvFileSha256 $stPath
+        }
+        "repatch-jar" {
+            $State.Journal.Add(@{ type = "external"; name = "repatch-jar"; gameRoot = [string]$Action.Data.GameRoot }) | Out-Null
+            [void](Invoke-EnvExternalConverter -Data $Action.Data -ActionName "restore")
+            [void](Invoke-EnvExternalConverter -Data $Action.Data -ActionName "patch")
+            $obfPath = Join-Path $gameRoot "starsector-core\starfarer_obf.jar"
+            $stPath = Join-Path $gameRoot ([string]$Context.ManifestInfo.Manifest.jar.stateFile).Replace("/", "\")
+            $stObj = New-EnvJarStateObject -Context $Context -ObfPath $obfPath -Stamp $stamp
             Write-EnvJsonAtomic -Path $stPath -Value $stObj
             $State.ExpectedHashes[$stPath] = Get-EnvFileSha256 $stPath
         }
@@ -297,7 +324,7 @@ function Invoke-EnvAction([hashtable]$Context, [hashtable]$Plan, [hashtable]$Sta
             $entrySha = Get-EnvJarEntrySha256 -JarPath $jarPath -EntryName "frfix/CsvFix.class"
             if (-not $entrySha -or ($entrySha -ne $assetSha)) { throw ("FRFIX_INJECT_VERIFY_FAILED asset=" + $assetSha + " entry=" + $entrySha) }
             $newJarSha = Get-EnvFileSha256 $jarPath
-            $stObj = [ordered]@{ schema = 1; engineVersion = [string]$Context.ManifestInfo.Manifest.engineVersion; jarSha256 = $newJarSha; stamp = $stamp; updatedAt = (Get-Date).ToString("o") }
+            $stObj = New-EnvJarStateObject -Context $Context -ObfPath $jarPath -Stamp $stamp
             Write-EnvJsonAtomic -Path $statePath -Value $stObj
             $State.ExpectedHashes[$jarPath] = $newJarSha
             $State.ExpectedHashes[$statePath] = Get-EnvFileSha256 $statePath
@@ -395,7 +422,7 @@ function Invoke-EnvRollback([hashtable]$Context, [hashtable]$Plan, [hashtable]$S
                 "moddir" { if (Test-Path -LiteralPath ([string]$j.target)) { Remove-Item -LiteralPath ([string]$j.target) -Recurse -Force }; if ($j.oldPath -and (Test-Path -LiteralPath ([string]$j.oldPath))) { Move-Item -LiteralPath ([string]$j.oldPath) -Destination ([string]$j.target) -Force }; $rolled++ }
                 "move" { if (Test-Path -LiteralPath ([string]$j.to)) { $parent = Split-Path -Parent ([string]$j.from); if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }; if (Test-Path -LiteralPath ([string]$j.from)) { Remove-Item -LiteralPath ([string]$j.from) -Recurse -Force }; Move-Item -LiteralPath ([string]$j.to) -Destination ([string]$j.from) -Force }; $rolled++ }
                 "external" {
-                    if ($j.name -eq "patch-jar") {
+                    if ($j.name -eq "patch-jar" -or $j.name -eq "repatch-jar") {
                         try { $data = @{ Script = (Join-Path ([string]$Context.PackageRoot) ([string]$Context.ManifestInfo.Manifest.jar.converterScript).Replace("/", "\")); GameRoot = [string]$j.gameRoot }; [void](Invoke-EnvExternalConverter -Data $data -ActionName "restore") } catch { $errors += ("ROLLBACK_CONVERTER_RESTORE_FAILED: " + $_.Exception.Message) }
                         try { $stPath = Join-Path ([string]$Context.GameRoot) ([string]$Context.ManifestInfo.Manifest.jar.stateFile).Replace("/", "\"); if (Test-Path -LiteralPath $stPath) { Remove-Item -LiteralPath $stPath -Force } } catch { }
                     }

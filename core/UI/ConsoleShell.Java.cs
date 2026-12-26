@@ -4,7 +4,6 @@ using System.Drawing;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
-using GalaxyKernelCore.Baking;
 using GalaxyKernelCore.Game;
 using GalaxyKernelShared;
 

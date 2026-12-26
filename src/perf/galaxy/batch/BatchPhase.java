@@ -10,7 +10,8 @@ public enum BatchPhase {
     MARKET("aggressive-market"),
     FACTION("aggressive-faction"),
     FLEET("aggressive-fleet"),
-    ENTITY("aggressive-entity");
+    ENTITY("aggressive-entity"),
+    SCRIPT("aggressive-script");
 
     private final String metricName;
 

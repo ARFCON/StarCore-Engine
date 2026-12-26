@@ -24,30 +24,70 @@ namespace GalaxyKernelCore
     {
         public string Tag;
         public string Url;
+        public string Digest;
+        public long Size;
+        public string AssetName;
     }
 
-    internal static class ComponentManager
+    internal static partial class ComponentManager
     {
+        private const int LatestCacheMinutes = 5;
+
         public static Action<string, int> Progress;
+        public static Func<bool> CancelRequested = null;
+
+        private static readonly object LatestSync = new object();
+        private static readonly Dictionary<string, ReleaseInfo> LatestCache = new Dictionary<string, ReleaseInfo>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, DateTime> LatestCacheUntil = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 
         private static void Report(string text, int percent) { if (Progress != null) Progress(text, percent); }
 
         public static ReleaseInfo Latest(string repo, string assetMatch)
         {
+            string key = repo + "|" + assetMatch;
+            lock (LatestSync)
+            {
+                ReleaseInfo cached; DateTime until;
+                if (LatestCache.TryGetValue(key, out cached) && LatestCacheUntil.TryGetValue(key, out until) && DateTime.UtcNow < until)
+                {
+                    Report("使用 5 分钟内缓存的 GitHub 发布信息: " + repo, 3);
+                    return CopyRelease(cached);
+                }
+            }
             string json = GetText("https://api.github.com/repos/" + repo + "/releases/latest");
             Match tag = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
             if (!tag.Success) throw new InvalidOperationException("latest tag missing for " + repo);
             ReleaseInfo info = new ReleaseInfo(); info.Tag = tag.Groups[1].Value;
             foreach (Match match in Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\""))
             {
-                string prefix = json.Substring(Math.Max(0, match.Index - 2500), Math.Min(2500, match.Index));
+                int start = Math.Max(0, match.Index - 4000);
+                string prefix = json.Substring(start, Math.Min(4000, match.Index - start));
                 MatchCollection names = Regex.Matches(prefix, "\"name\"\\s*:\\s*\"([^\"]+)\"");
                 if (names.Count == 0) continue;
                 string name = names[names.Count - 1].Groups[1].Value;
-                if (name.IndexOf(assetMatch, StringComparison.OrdinalIgnoreCase) >= 0) { info.Url = match.Groups[1].Value; break; }
+                if (name.IndexOf(assetMatch, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                info.Url = match.Groups[1].Value;
+                info.AssetName = name;
+                Match digest = Regex.Match(prefix, "\"digest\"\\s*:\\s*\"sha256:([0-9a-fA-F]{64})\"");
+                if (digest.Success) info.Digest = digest.Groups[1].Value;
+                Match size = Regex.Match(prefix, "\"size\"\\s*:\\s*(\\d+)");
+                if (size.Success) long.TryParse(size.Groups[1].Value, out info.Size);
+                break;
             }
             if (info.Url == null) throw new InvalidOperationException("asset not found for " + repo + " / " + assetMatch);
-            return info;
+            lock (LatestSync)
+            {
+                LatestCache[key] = CopyRelease(info);
+                LatestCacheUntil[key] = DateTime.UtcNow.AddMinutes(LatestCacheMinutes);
+                return info;
+            }
+        }
+
+        private static ReleaseInfo CopyRelease(ReleaseInfo source)
+        {
+            ReleaseInfo copy = new ReleaseInfo();
+            copy.Tag = source.Tag; copy.Url = source.Url; copy.Digest = source.Digest; copy.Size = source.Size; copy.AssetName = source.AssetName;
+            return copy;
         }
 
         private static string GetText(string url)
@@ -96,7 +136,7 @@ namespace GalaxyKernelCore
         public static void InstallVram(PathOptions paths, ReleaseInfo release)
         {
             string zip = Path.Combine(paths.GameRoot, "vramoptimizer-latest.zip");
-            DownloadFast(release.Url, zip);
+            DownloadFast(release, zip);
             InstallVramZip(paths, zip, release.Tag);
         }
 
@@ -118,13 +158,25 @@ namespace GalaxyKernelCore
 
         public static DownloadResult DownloadFast(string url, string destination)
         {
-            return ComponentDownloader.DownloadFast(url, destination, Report);
+            DownloadRequest request = new DownloadRequest();
+            request.Url = url;
+            return ComponentDownloader.DownloadFast(request, destination, Report, CancelRequested);
+        }
+
+        public static DownloadResult DownloadFast(ReleaseInfo release, string destination)
+        {
+            DownloadRequest request = new DownloadRequest();
+            request.Url = release.Url;
+            request.Sha256 = release.Digest;
+            request.Size = release.Size;
+            request.AssetName = release.AssetName;
+            return ComponentDownloader.DownloadFast(request, destination, Report, CancelRequested);
         }
 
         public static void InstallFr(PathOptions paths, ReleaseInfo release)
         {
             string zip = Path.Combine(paths.GameRoot, "fr-latest.zip");
-            DownloadFast(release.Url, zip);
+            DownloadFast(release, zip);
             InstallFrZip(paths, zip);
         }
 
@@ -145,7 +197,7 @@ namespace GalaxyKernelCore
         public static void InstallHypernova(PathOptions paths, ReleaseInfo release)
         {
             string zip = Path.Combine(paths.GameRoot, "hypernova-latest.zip");
-            DownloadFast(release.Url, zip);
+            DownloadFast(release, zip);
             InstallHypernovaZip(paths, zip);
         }
 

@@ -207,27 +207,6 @@ namespace GalaxyKernelCore
             WritePropertyUpdates(paths, updates);
         }
 
-        public static string InstalledOptimizations(PathOptions paths)
-        {
-            List<string> found = new List<string>();
-            string[] agentFiles = new string[]
-            {
-                Path.Combine(paths.GameRoot, "mods", "galaxy-kernel", "agent", "galaxy-kernel-agent.jar"),
-                Path.Combine(paths.GameRoot, "mods", "hypernova_infinite_engine", "jars", "hypernova.agent.jar"),
-                Path.Combine(paths.GameRoot, "starsector-core", "fr-resource-cache-agent.jar"),
-                Path.Combine(paths.GameRoot, "starsector-core", "fr.jar")
-            };
-            foreach (string agent in agentFiles) { if (File.Exists(agent)) found.Add(Path.GetFileName(agent)); }
-            string[] mods = { "galaxy-kernel", "hypernova_infinite_engine", "SpeedUp", "AITweaks", "BoxUtil", "GraphicsLib", "Particle Engine" };
-            foreach (string mod in mods)
-            {
-                if (Directory.Exists(Path.Combine(paths.GameRoot, "mods", mod))) found.Add(mod);
-            }
-            if (File.Exists(Path.Combine(paths.GameRoot, "starsector-core", "fr.jar"))) found.Add("FR core");
-            if (File.Exists(Path.Combine(paths.GameRoot, "starsector-core", "fr-resource-cache-agent.jar"))) found.Add("FR resource cache");
-            return string.Join(", ", found.ToArray());
-        }
-
         private static string SettingsPath(PathOptions paths)
         {
             return Path.Combine(paths.GameRoot, "starsector-core", "data", "config", "settings.json");

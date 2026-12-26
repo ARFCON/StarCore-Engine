@@ -22,7 +22,7 @@ namespace GalaxyKernelCore.Infrastructure
             }
             catch (IOException)
             {
-                throw new InvalidOperationException("另一个星核操作正在进行（安装/卸载/烘焙），请等待其完成");
+                throw new InvalidOperationException("另一个星核操作正在进行（安装/卸载/更新），请等待其完成");
             }
         }
 

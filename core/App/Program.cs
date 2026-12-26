@@ -7,6 +7,7 @@ using System.IO;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using GalaxyKernelCore.UI;
+using GalaxyKernelShared;
 
 namespace GalaxyKernelCore
 {
@@ -21,6 +22,8 @@ namespace GalaxyKernelCore
         private static void Main(string[] args)
         {
             if (Array.IndexOf(args, "--vic-fix") >= 0) { Environment.ExitCode = RunVicFix(args); return; }
+            if (Array.IndexOf(args, "--sgb-fix") >= 0) { Environment.ExitCode = RunSgbFix(args); return; }
+            if (Array.IndexOf(args, "--polaris-fix") >= 0) { Environment.ExitCode = RunPolarisFix(args); return; }
             bool createdNew;
             using (Mutex single = new Mutex(true, SingleInstanceName, out createdNew))
             {
@@ -60,6 +63,59 @@ namespace GalaxyKernelCore
                     File.WriteAllText(full, new JavaScriptSerializer().Serialize(payload), new System.Text.UTF8Encoding(false));
                 }
                 return 0;
+            }
+            catch (Exception error)
+            {
+                try
+                {
+                    if (!string.IsNullOrEmpty(report))
+                    {
+                        Dictionary<string, object> payload = new Dictionary<string, object>();
+                        payload["error"] = error.Message;
+                        File.WriteAllText(Path.GetFullPath(report), new JavaScriptSerializer().Serialize(payload), new System.Text.UTF8Encoding(false));
+                    }
+                }
+                catch { }
+                return 1;
+            }
+        }
+
+        private static int RunSgbFix(string[] args)
+        {
+            return RunSpriteFix(args, SgbCompatFixer.Apply);
+        }
+
+        private static int RunPolarisFix(string[] args)
+        {
+            return RunSpriteFix(args, PolarisCompatFixer.Apply);
+        }
+
+        private static int RunSpriteFix(string[] args, Func<string, Action<string>, SpriteMappingCompatResult> apply)
+        {
+            string report = Option(args, "--report");
+            try
+            {
+                PathOptions paths = PathOptions.Detect(args);
+                SpriteMappingCompatResult result = apply(paths.GameRoot, null);
+                if (!string.IsNullOrEmpty(report))
+                {
+                    string full = Path.GetFullPath(report);
+                    string dir = Path.GetDirectoryName(full);
+                    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                    Dictionary<string, object> payload = new Dictionary<string, object>();
+                    payload["changed"] = result.Changed;
+                    payload["addedKeys"] = result.AddedKeys;
+                    payload["existingKeys"] = result.ExistingKeys;
+                    payload["missingAssets"] = result.MissingAssets;
+                    payload["modDir"] = result.ModDir ?? "";
+                    payload["settingsPath"] = result.SettingsPath ?? "";
+                    payload["backupPath"] = result.BackupPath ?? "";
+                    payload["message"] = result.Message ?? "";
+                    payload["error"] = result.Error ?? "";
+                    payload["gameRoot"] = paths.GameRoot ?? "";
+                    File.WriteAllText(full, new JavaScriptSerializer().Serialize(payload), new System.Text.UTF8Encoding(false));
+                }
+                return string.IsNullOrEmpty(result.Error) ? 0 : 1;
             }
             catch (Exception error)
             {

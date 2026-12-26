@@ -20,7 +20,8 @@ namespace GalaxyKernelCore.UI
         public ConsoleUplinkWindow(Form owner, float dpiScale)
         {
             scale = Math.Max(0.75F, Math.Min(3F, dpiScale));
-            AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true;
+            AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false;
+            Owner = owner; TopMost = false;
             StartPosition = FormStartPosition.Manual; BackColor = ConsoleTheme.Background; Padding = Padding.Empty;
             Text = "StarCore Uplink"; DoubleBuffered = true;
             Panel = new ConsoleUplinkPanel(); Panel.Dock = DockStyle.Fill; Controls.Add(Panel);
@@ -32,7 +33,18 @@ namespace GalaxyKernelCore.UI
 
         protected override bool ShowWithoutActivation { get { return true; } }
 
-        protected override void OnShown(EventArgs e) { base.OnShown(e); Panel.LayoutControls(); }
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            if (Panel.Collapsed) ApplyCollapsedGeometry();
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (Panel.Collapsed) ApplyCollapsedGeometry();
+            else Panel.LayoutControls();
+        }
 
         private Point GripCenter()
         {
@@ -90,11 +102,7 @@ namespace GalaxyKernelCore.UI
             if (collapse)
             {
                 expandedWidth = Width; expandedHeight = Height;
-                MinimumSize = Size.Empty; MaximumSize = Size.Empty;
-                Panel.SetCollapsed(true);
-                int ball = Math.Max(24, (int)Math.Round(ConsoleUplinkPanel.CollapsedSize * scale));
-                Size = new Size(ball, ball);
-                ApplyBallRegion(true);
+                ApplyCollapsedGeometry();
             }
             else
             {
@@ -105,6 +113,16 @@ namespace GalaxyKernelCore.UI
                 Size = new Size(Math.Max((int)(360 * scale), expandedWidth), Math.Max((int)(ConsoleUplinkPanel.MinBaseHeight * scale), expandedHeight));
             }
             SaveState(); RaiseGeometry();
+        }
+
+        private void ApplyCollapsedGeometry()
+        {
+            int ball = Math.Max(24, (int)Math.Round(ConsoleUplinkPanel.CollapsedSize * scale));
+            MinimumSize = Size.Empty; MaximumSize = Size.Empty;
+            Panel.SetCollapsed(true);
+            Size = new Size(ball, ball);
+            ApplyBallRegion(true);
+            Panel.LayoutControls();
         }
 
         private void ApplyBallRegion(bool ball)

@@ -3,7 +3,9 @@ package perf.galaxy.agent;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import perf.galaxy.api.FeatureIds;
+import perf.galaxy.batch.BatchDiagnostics;
 import perf.galaxy.compat.CompatRuntime;
+import perf.galaxy.config.GalaxySettings;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -18,6 +20,8 @@ public final class GalaxyAgent {
     }
 
     public static void premain(String args, Instrumentation inst) {
+        BatchDiagnostics.beginRun();
+        preloadZinkIfRequested();
         // Compatibility policy must be frozen before any transformer registration decision.
         try {
             CompatRuntime.setLogSink(GalaxyAgent::log);
@@ -55,17 +59,83 @@ public final class GalaxyAgent {
         } catch (Throwable ignored) { }
     }
 
+    /** Loads Mesa Zink into the process before LWJGL2 initializes its OpenGL natives (B-mode launcher only). */
+    private static void preloadZinkIfRequested() {
+        if (!"vulkan".equalsIgnoreCase(System.getProperty("starsector.galaxy.renderBackend", ""))) return;
+        try {
+            Path base = Paths.get(System.getProperty("user.dir", ".")).toAbsolutePath().normalize();
+            Path gallium = base.resolve("libgallium_wgl.dll");
+            Path opengl = base.resolve("opengl32.dll");
+            if (!Files.isRegularFile(gallium) || !Files.isRegularFile(opengl)) {
+                Path core = base.resolve("starsector-core");
+                if (Files.isRegularFile(core.resolve("libgallium_wgl.dll")) && Files.isRegularFile(core.resolve("opengl32.dll"))) {
+                    base = core;
+                    gallium = base.resolve("libgallium_wgl.dll");
+                    opengl = base.resolve("opengl32.dll");
+                } else {
+                    log("ZINK_PRELOAD skipped missing-dll dir=" + base);
+                    return;
+                }
+            }
+            System.load(gallium.toAbsolutePath().toString());
+            System.load(opengl.toAbsolutePath().toString());
+            log("ZINK_PRELOAD ok=libgallium_wgl.dll,opengl32.dll dir=" + base);
+        } catch (Throwable failure) {
+            log("ZINK_PRELOAD failed " + failure);
+        }
+    }
     private static void install(Instrumentation inst, String args) {
         try {
-            boolean genirBatch = Boolean.parseBoolean(System.getProperty("starsector.galaxy.genirBatch", "true"));
-            boolean frameBatch = Boolean.parseBoolean(System.getProperty("starsector.galaxy.frameBatch", "true"));
-            boolean aggressiveCampaign = Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveCampaignParallel", "true"));
-            boolean aggressiveManager = Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveManagerParallel", "true"));
-            boolean aggressiveMarket = Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveMarketParallel", "true"));
-            boolean aggressiveEntity = Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveEntityParallel", "true"));
-            boolean aggressiveScript = Boolean.parseBoolean(System.getProperty("starsector.galaxy.aggressiveScriptParallel", "false"));
+            boolean genirBatch = GalaxySettings.getBoolean("genirBatch", true);
+            boolean frameBatch = GalaxySettings.getBoolean("frameBatch", true);
+            boolean aggressiveCampaign = GalaxySettings.getBoolean("aggressiveCampaignParallel", true);
+            boolean aggressiveManager = GalaxySettings.getBoolean("aggressiveManagerParallel", true);
+            boolean aggressiveMarket = GalaxySettings.getBoolean("aggressiveMarketParallel", true);
+            boolean aggressiveEntity = GalaxySettings.getBoolean("aggressiveEntityParallel", true);
+            boolean aggressiveScript = GalaxySettings.getBoolean("aggressiveScriptParallel", true);
             boolean hotspotDiagnostics = FeatureSwitches.diagnosticsHotspot();
+            boolean anyAggressive = aggressiveCampaign || aggressiveManager || aggressiveMarket || aggressiveEntity || aggressiveScript;
+            if (anyAggressive) add(inst, new ParallelGuardTransformer(), false);
             add(inst, new FpsDisplayTransformer(), false);
+            boolean frPresent = false;
+            try { frPresent = perf.galaxy.render.FrPresence.isPresent(); } catch (Throwable ignored) { }
+            boolean vulkanLaunch = "vulkan".equalsIgnoreCase(System.getProperty("starsector.galaxy.renderBackend", ""));
+            boolean renderFabricEnabled = Boolean.parseBoolean(System.getProperty("starsector.galaxy.renderFabric.enabled",
+                    (frPresent || vulkanLaunch) ? "false" : "true"));
+            if (renderFabricEnabled) {
+                try {
+                    perf.galaxy.render.fabric.RenderFabric fabric = perf.galaxy.render.fabric.RenderFabric.get();
+                    fabric.reset();
+                    fabric.setRawSink(perf.galaxy.render.fabric.LwjglRawGlSink.INSTANCE);
+                    String fabricMode = System.getProperty("starsector.galaxy.renderFabric.mode", "observer");
+                    if ("batch".equalsIgnoreCase(fabricMode)) {
+                        try {
+                            fabric.setMaxPendingDraws(Integer.parseInt(System.getProperty("starsector.galaxy.renderFabric.maxPendingDraws", "256")));
+                        } catch (Throwable ignored) { }
+                        fabric.enableBatching();
+                    } else {
+                        fabric.enableObserver();
+                    }
+                    if (fabric.isEnabled()) {
+                        boolean fabricRegistered = add(inst, new perf.galaxy.render.fabric.GlCallSiteTransformer(), false);
+                        log("RENDER_FABRIC switch=true mode=" + fabric.mode() + " transformer=" + (fabricRegistered ? "REGISTERED" : "SKIPPED"));
+                    } else {
+                        log("RENDER_FABRIC disabled reason=" + fabric.disabledReason());
+                    }
+                } catch (Throwable failure) {
+                    log("RENDER_FABRIC failed " + failure);
+                }
+            } else {
+                log("RENDER_FABRIC switch=false frPresent=" + frPresent + " renderBackend=" + (vulkanLaunch ? "vulkan" : "gl"));
+            }
+            boolean zinkLaunch = vulkanLaunch || "zink".equalsIgnoreCase(System.getenv("GALLIUM_DRIVER"));
+            if (zinkLaunch && GalaxySettings.getBoolean("opaquePresent", true)) {
+                try { Class.forName("perf.galaxy.render.OpaqueSwapGuard", false, GalaxyAgent.class.getClassLoader()); } catch (Throwable ignored) { }
+                boolean opaqueRegistered = add(inst, new OpaquePresentTransformer(), false);
+                log("OPAQUE_PRESENT switch=true transformer=" + (opaqueRegistered ? "REGISTERED" : "SKIPPED"));
+            } else {
+                log("OPAQUE_PRESENT switch=false");
+            }
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.mociRenderGuard", "true"))) {
                 boolean mociGuardRegistered = add(inst, new MociRenderGuardTransformer(), false);
                 log("MOCI_RENDER_GUARD switch=true transformer=" + (mociGuardRegistered ? "REGISTERED" : "SKIPPED"));
@@ -107,6 +177,9 @@ public final class GalaxyAgent {
             }
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.musicSpecGuard", "true"))) {
                 add(inst, new MusicSpecGuardTransformer(), false);
+            }
+            if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.soundStoreGuard", "true"))) {
+                add(inst, new SoundStoreGuardTransformer(), false);
             }
             if (Boolean.parseBoolean(System.getProperty("starsector.galaxy.compactStatMap", "true"))) {
                 add(inst, new CompactStatMapClassTransformer(), false);

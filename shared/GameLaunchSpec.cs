@@ -75,7 +75,10 @@ namespace GalaxyKernelShared
         // violates the TimSort contract on Java 17+; without it GLLauncher.createUI logs
         // IllegalArgumentException: Comparison method violates its general contract!
         public const string LegacyMergeSortProperty = "-Djava.util.Arrays.useLegacyMergeSort=true";
-        // Classpath mirrors vanilla Starsector; FR jar is prepended when present (same as prior behavior).
+        public const string FrPresentProperty = "-Dstarsector.galaxy.frPresent=true";
+        // Classpath mirrors vanilla Starsector; FR is prepended when present, matching prior releases.
+        // VramOptimizer 1.0.48 detects FR via java.class.path.contains("fr.jar"); without it VOpt
+        // tries its own legacy DDS path and crashes during mod init on modern FR/Java 17.
         private static readonly string[] BaseJars = new string[]
         {
             "janino.jar", "commons-compiler.jar", "commons-compiler-jdk.jar", "starfarer.api.jar", "starfarer_obf.jar",
@@ -88,7 +91,6 @@ namespace GalaxyKernelShared
         {
             new string[] { "mods/galaxy-kernel/agent/galaxy-kernel-agent.jar", "-javaagent:../mods/galaxy-kernel/agent/galaxy-kernel-agent.jar=../mods/galaxy-kernel/config/combat_turbo.properties", "galaxy-kernel-agent.jar" },
             new string[] { "mods/hypernova_infinite_engine/jars/hypernova.agent.jar", "-javaagent:../mods/hypernova_infinite_engine/jars/hypernova.agent.jar", "hypernova.agent.jar" },
-            new string[] { "starsector-core/fr-resource-cache-agent.jar", "-javaagent:fr-resource-cache-agent.jar=gameRoot=.,installRoot=..,cacheDir=..\\fr-resource-cache,flushDelaySeconds=30,memoryCacheMiB=128,maxFileSize=1048576", "fr-resource-cache-agent.jar" },
             new string[] { "starsector-core/fr.jar", "-javaagent:fr.jar", "fr.jar" }
         };
 
@@ -142,11 +144,17 @@ namespace GalaxyKernelShared
             args.Add("-Dcom.fs.starfarer.settings.paths.screenshots=..\\screenshots");
             args.Add("-Dcom.fs.starfarer.settings.paths.mods=..\\mods");
             args.Add("-Dcom.fs.starfarer.settings.paths.logs=.");
+            string liveConfig = Path.GetFullPath(Path.Combine(gameRoot, "mods", "galaxy-kernel", "config", "galaxy-kernel.properties"));
+            if (File.Exists(liveConfig)) args.Add("-Dstarsector.galaxy.config=" + liveConfig);
             if (safeMode) { foreach (string prop in SafeModeProperties) args.Add("-D" + prop); }
             foreach (string[] def in AgentDefs)
             {
                 string jar = Path.Combine(gameRoot, def[0].Replace('/', Path.DirectorySeparatorChar));
-                if (File.Exists(jar)) { plan.Agents.Add(def[2]); args.Add(def[1]); }
+                if (File.Exists(jar))
+                {
+                    plan.Agents.Add(def[2]); args.Add(def[1]);
+                    if (string.Equals(def[2], "fr.jar", StringComparison.Ordinal)) args.Add(FrPresentProperty);
+                }
             }
             foreach (string opt in AddOpens) args.Add(opt);
             args.Add("--enable-native-access=ALL-UNNAMED");

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "StarCore Engine",
-  "minEngineVersion": "0.70.1",
+  "minEngineVersion": "0.80.1",
   "conflictModsFile": "config/overlap-mod-rules.json",
   "retention": {
     "keepPerFile": 2,
@@ -13,7 +13,6 @@
     "screenshots",
     "mods/*/",
     "starsector-core/",
-    "fr-resource-cache",
     "mods/DDSCache"
   ],
   "managedRoots": [
@@ -181,7 +180,7 @@
       "path": "starcore-data/backups/*-bake",
       "keepLatest": 2,
       "maxAgeDays": 30,
-      "reason": "bake 备份保留最近 2 份且超过 30 天移入 compat 备份",
+      "reason": "旧版备份目录保留最近 2 份且超过 30 天移入 compat 备份",
       "evidence": "compat-cleanup-design.md §3.3 UNN-BAKE-BACKUP-RETENTION"
     },
     {
@@ -190,12 +189,11 @@
       "scope": "game",
       "type": "prune-mod-backup-dirs",
       "patterns": [
-        "mods/hypernova_infinite_engine.bak-galaxykernel-*",
-        "mods/VramOptimizer.bak-galaxykernel-*"
+        "mods/*.bak-galaxykernel-*"
       ],
       "keepLatest": 1,
       "maxAgeDays": 30,
-      "reason": "旧组件目录备份保留最近 1 份且超过 30 天移入 compat 备份",
+      "reason": "旧版目录备份保留最近 1 份且超过 30 天移入 compat 备份",
       "evidence": "compat-cleanup-design.md §3.3 UNN-MOD-BACKUP-DIRS"
     },
     {
@@ -256,8 +254,7 @@
       "type": "report-only",
       "patterns": [
         "%TEMP%/galaxy-kernel-update-*",
-        "%TEMP%/gk-selfupdate-backup-*",
-        "%TEMP%/GalaxyKernelDownloads/*.part"
+        "%TEMP%/gk-selfupdate-backup-*"
       ],
       "minAgeDays": 7,
       "note": "temp scope default report-only; never executes in env entry",

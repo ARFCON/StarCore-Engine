@@ -14,8 +14,8 @@ namespace GalaxyKernelCore.UI
 
         private Panel BuildFeatures()
         {
-            Panel page = NewPage("功能与优化 // FEATURES", "集中查看全部激进与优化功能状态；关键开关可在此调整并写回配置（重启游戏生效）。");
-            GlassPanel statusCard = new GlassPanel(); statusCard.TitleText = "FEATURE STATUS // 功能状态"; statusCard.Location = new Point(24, 104); statusCard.Size = new Size(980, 196); statusCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; statusCard.CornerRadius = 14; page.Controls.Add(statusCard);
+            Panel page = NewPage("星核自研优化 // ENGINE", "自研优化 / 渲染 / 资产 / 战斗随星核本体提供；FR / Hypernova / VramOptimizer 为可选组件，可在「组件工坊」手动安装。集中查看全部功能状态，关键开关可在此调整并写回配置（重启游戏生效）。");
+            GlassPanel statusCard = new GlassPanel(); statusCard.TitleText = "ENGINE STATUS // 自研模块与功能状态"; statusCard.Location = new Point(24, 104); statusCard.Size = new Size(980, 196); statusCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; statusCard.CornerRadius = 14; page.Controls.Add(statusCard);
             featureStatusView = new ConsoleTextScrollView(); featureStatusView.Location = new Point(8, 30); featureStatusView.Size = new Size(964, 160); featureStatusView.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; statusCard.Controls.Add(featureStatusView);
             GlassPanel toggleCard = new GlassPanel(); toggleCard.TitleText = "TOGGLES // 开关（写回单一配置源）"; toggleCard.Location = new Point(24, 314); toggleCard.Size = new Size(980, 326); toggleCard.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; toggleCard.CornerRadius = 14; page.Controls.Add(toggleCard);
             featAggressive = AddFeatureCheck(toggleCard, "激进并行（aggressiveCampaignParallel）— 异常自动回退主线程，默认开启", 42);
@@ -26,7 +26,7 @@ namespace GalaxyKernelCore.UI
             featSafeMode = AddFeatureCheck(toggleCard, "安全模式（关闭诊断探针/渲染合批/帧批次/激进并行/脚本并行/市场合批；启动时由星核启动器直接追加 -D…=false，不读取或改写旧启动参数文件）", 192);
             ButtonRowTo(toggleCard, 232, new string[] { "应用功能开关", "自动识别 CPU 并应用", "复制错误日志", "刷新状态" }, new int[] { 150, 210, 140, 110 }, new Action[] { ApplyFeatureToggles, ApplyCpuAutoTune, CopyErrorLogs, RefreshFeaturesPage });
             featureCpuLabel = new Label(); featureCpuLabel.Font = ConsoleTheme.MonoSmall; featureCpuLabel.ForeColor = ConsoleTheme.Text; featureCpuLabel.BackColor = Color.Transparent; featureCpuLabel.Location = new Point(20, 280); featureCpuLabel.Size = new Size(940, 22); featureCpuLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; toggleCard.Controls.Add(featureCpuLabel);
-            AddHint(page, 24, 656, "说明", "状态来自配置、组件文件、Live JAR state 与 aggressive-errors.log 的静态检查；未启用/回退/异常会列在左侧星核链路。诊断类探针默认关闭（parallelMetrics/fleetCacheMetrics=false；hotspotProbe 仅安全模式强制关）；aggressiveScriptParallel/mergeMarketPhases/allowRetiredExperimental 默认关；帧级批次与渲染批处理由 JVM -D 开关控制。");
+            AddHint(page, 24, 656, "说明", "状态来自配置、组件文件、Live JAR state 与 aggressive-errors.log 的静态检查；未启用/回退/异常会列在左侧星核链路。自研优化 / 渲染 / 资产 / 战斗随星核本体提供；FR / Hypernova / VramOptimizer 为可选组件，仅在「组件工坊」手动勾选或本地 zip 导入时安装。诊断类探针默认关闭（parallelMetrics/fleetCacheMetrics=false；hotspotProbe 仅安全模式强制关）；aggressiveScriptParallel/mergeMarketPhases 默认开启（异常按阶段回退）；allowRetiredExperimental 默认关；帧级批次与渲染批处理由 JVM -D 开关控制。");
             page.Resize += delegate { int width = Math.Max(620, page.ClientSize.Width - 56); statusCard.Width = width; toggleCard.Width = width; featureStatusView.Width = Math.Max(300, width - 16); featureCpuLabel.Width = Math.Max(300, width - 40); };
             return page;
         }
@@ -53,6 +53,10 @@ namespace GalaxyKernelCore.UI
             {
                 RuntimeReport report = RuntimeReportService.Build(paths);
                 StringBuilder text = new StringBuilder();
+                foreach (FeatureStateItem item in report.Modules) text.Append("[").Append(item.State).Append("] ").Append(item.Name).Append(" — ").Append(item.Detail).AppendLine();
+                text.AppendLine();
+                foreach (FeatureStateItem item in report.Components) text.Append("[").Append(item.State).Append("] 组件 ").Append(item.Name).Append(" — ").Append(item.Detail).AppendLine();
+                if (report.Components.Count > 0) text.AppendLine();
                 text.AppendLine("系统兼容: " + report.SystemSummary);
                 text.AppendLine();
                 foreach (FeatureStateItem item in report.Features)

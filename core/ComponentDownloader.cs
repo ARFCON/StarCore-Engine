@@ -4,381 +4,396 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 using GalaxyKernelCore.Baking;
 
 namespace GalaxyKernelCore
 {
+    internal sealed class DownloadRequest
+    {
+        public string Url;
+        public string Sha256;
+        public long Size;
+        public string AssetName;
+        public string[] Candidates = null;
+    }
+
     internal sealed class DownloadResult
     {
         public readonly string Source;
         public readonly bool Ok;
         public readonly string Note;
-        public DownloadResult(string source, bool ok, string note) { Source = source; Ok = ok; Note = note; }
+        public readonly string CachePath;
+
+        public DownloadResult(string source, bool ok, string note) : this(source, ok, note, null) { }
+
+        public DownloadResult(string source, bool ok, string note, string cachePath)
+        {
+            Source = source;
+            Ok = ok;
+            Note = note;
+            CachePath = cachePath;
+        }
     }
 
     /// <summary>
     /// Optional-component downloader. Mirrors are probed in parallel with short bounded samples,
-    /// the winning source is cached briefly, and large files use bounded parallel Range segments
-    /// with a transparent single-stream fallback when Range is unsupported or a segment fails.
+    /// slow sources are filtered, large files use up to 16 Range segments with per-segment retry/source
+    /// switching, and any segmented failure falls back to the verified single-connection path.
     /// </summary>
-    internal static class ComponentDownloader
+    internal static partial class ComponentDownloader
     {
+        internal sealed class ProbeResult
+        {
+            public string Url;
+            public double Speed;
+            public bool Healthy;
+        }
+
         private const int ProbeBytes = 262144;
         private const int ProbeTimeoutMs = 3000;
         private const int ProbeReadWindowMs = 2200;
         private const int ProbeMinBytes = 4096;
         private const int ProbeWaitMs = 5000;
-        private const int SegmentThresholdBytes = 2 * 1024 * 1024;
-        private const int SegmentCount = 8;
-        private const int SegmentTimeoutMs = 20000;
-        private const int SegmentAttempts = 4;
         private const int PreflightTimeoutMs = 8000;
-        private const int CacheMinutes = 10;
+        private const int SingleTimeoutMs = 30000;
+        private const int SingleReadTimeoutMs = 60000;
+        private const int SegmentThresholdBytes = 2097152;
+        private const int SegmentAttempts = 4;
+        private const int SegmentTimeoutMs = 30000;
 
-        private static readonly object CacheSync = new object();
-        private static string cachedPrefix;
-        private static DateTime cachedUntilUtc = DateTime.MinValue;
+        public static string CacheDirectory { get { return DownloadCache.Root; } }
 
-        private sealed class ProbeResult
-        {
-            public string Url;
-            public double Speed;
-        }
+        public static void ClearCache() { DownloadCache.ClearAll(); }
 
         public static DownloadResult DownloadFast(string url, string destination, Action<string, int> report)
         {
-            if (string.IsNullOrEmpty(url)) throw new ArgumentException("url");
-            string[] candidates = ComponentCatalog.BuildDownloadCandidates(url);
-            if (candidates.Length == 0) candidates = new string[] { url };
-            if (candidates.Length == 1)
+            DownloadRequest request = new DownloadRequest();
+            request.Url = url;
+            return DownloadFast(request, destination, report, null);
+        }
+
+        public static DownloadResult DownloadFast(DownloadRequest request, string destination,
+                Action<string, int> report, Func<bool> isCancelled)
+        {
+            if (request == null) throw new ArgumentNullException("request");
+            if (string.IsNullOrEmpty(request.Url)) throw new ArgumentException("url");
+            if (string.IsNullOrEmpty(destination)) throw new ArgumentException("destination");
+            if (report == null) report = delegate(string text, int percent) { };
+            Stopwatch overall = Stopwatch.StartNew();
+            string expectedSha = DownloadCache.NormalizeSha(request.Sha256);
+            string label = string.IsNullOrEmpty(request.AssetName) ? FileNameFromUrl(request.Url) : request.AssetName;
+            long expectedSize = request.Size > 0 ? request.Size : 0L;
+            string key = DownloadCache.KeyFor(request.Url, expectedSha);
+            CheckCancel(isCancelled);
+            Directory.CreateDirectory(DownloadCache.DirectoryFor(key));
+            DownloadCache.Prune(DownloadCache.DefaultMaxBytes, key);
+            DownloadResult cached = TryCachedDownload(key, expectedSha, expectedSize, destination, label, report);
+            if (cached != null) return cached;
+            string[] candidates = ResolveCandidates(request);
+            report("开始下载: " + label + (expectedSize > 0 ? ("（" + FormatBytes(expectedSize) + "）") : ""), 5);
+            List<ProbeResult> probed = ProbeAll(candidates, isCancelled);
+            int healthy = MarkHealthy(probed);
+            report("并行测速: " + FormatProbeSummary(probed) + "；采用 " + Math.Max(1, healthy) + " 个可用源", 8);
+            List<string> sourceOrder = BuildSourceOrder(probed, request.Url);
+            long remoteTotal = FindRemoteTotal(probed, request.Url, isCancelled);
+            CheckCancel(isCancelled);
+            bool canSegment = remoteTotal > 0 && (expectedSize <= 0 || remoteTotal == expectedSize);
+            if (remoteTotal > 0 && expectedSize > 0 && remoteTotal != expectedSize)
             {
-                DownloadSingle(url, destination, report);
-                return new DownloadResult(url, true, null);
+                report("源文件大小与元数据不一致（" + FormatBytes(remoteTotal) + "/" + FormatBytes(expectedSize)
+                        + "），回退单连接校验下载", 8);
             }
-            string cached = GetCachedCandidate(url, candidates);
-            if (cached != null)
+            if (!canSegment && remoteTotal <= 0) report("源不支持分段或测速全部失败，回退单连接", 8);
+            long expectedTotal = canSegment ? remoteTotal : expectedSize;
+            if (expectedTotal <= 0) expectedTotal = remoteTotal > 0 ? remoteTotal : 0L;
+            if (canSegment && expectedTotal >= SegmentThresholdBytes)
             {
-                report("使用缓存下载源: " + TlsBootstrap.HostOf(cached) + "（10 分钟内有效）", 8);
-                try
-                {
-                    DownloadCandidate(cached, destination, report);
-                    return new DownloadResult(cached, true, null);
-                }
-                catch (Exception cachedFailure)
-                {
-                    ClearCache();
-                    report("缓存下载源失败，重新并行测速: " + cachedFailure.Message, 8);
-                }
+                DownloadResult result = TrySegmented(request, key, expectedTotal, expectedSize, sourceOrder, healthy,
+                        report, isCancelled, label, destination, overall);
+                if (result != null) return result;
             }
-            List<ProbeResult> probed = ProbeAll(candidates);
-            ProbeResult best = null;
-            foreach (ProbeResult item in probed)
+            return DownloadSingleWithFallback(request, key, sourceOrder, label, expectedSha, expectedTotal,
+                    destination, report, isCancelled, overall);
+        }
+
+        private static DownloadResult TryCachedDownload(string key, string expectedSha, long expectedSize,
+                string destination, string label, Action<string, int> report)
+        {
+            string zipPath;
+            string note;
+            if (!DownloadCache.TryGetVerified(key, expectedSha, expectedSize, out zipPath, out note)) return null;
+            report("命中本地缓存，跳过下载: " + label + "（" + FormatBytes(new FileInfo(zipPath).Length) + "）", 85);
+            CopyToDestination(zipPath, destination);
+            report("本地缓存已就绪: " + label + "（未重新下载，SHA256 已校验）", 90);
+            return new DownloadResult("cache", true, note, zipPath);
+        }
+
+        private static string[] ResolveCandidates(DownloadRequest request)
+        {
+            string[] candidates = (request.Candidates != null && request.Candidates.Length > 0)
+                    ? Dedupe(request.Candidates) : BuildCandidates(request.Url);
+            if (candidates.Length == 0) candidates = new string[] { request.Url };
+            return candidates;
+        }
+
+        private static long FindRemoteTotal(List<ProbeResult> probed, string directUrl, Func<bool> isCancelled)
+        {
+            for (int i = 0; i < probed.Count; i++)
             {
-                if (item.Speed > 0 && (best == null || item.Speed > best.Speed)) best = item;
+                CheckCancel(isCancelled);
+                if (probed[i].Speed <= 0.0) continue;
+                long total = GetRangeTotal(probed[i].Url);
+                if (total > 0) return total;
             }
-            if (best == null)
-            {
-                foreach (ProbeResult item in probed)
-                {
-                    if (string.Equals(item.Url, url, StringComparison.OrdinalIgnoreCase)) { best = item; break; }
-                }
-            }
-            if (best == null) best = probed[0];
-            report("并行测速: " + FormatProbeSummary(probed), 5);
-            report("使用下载源: " + TlsBootstrap.HostOf(best.Url) + "（测速 " + best.Speed.ToString("F2") + " MB/s）", 8);
+            return GetRangeTotal(directUrl);
+        }
+
+        private static DownloadResult TrySegmented(DownloadRequest request, string key, long total, long expectedSize,
+                List<string> sourceOrder, int healthyCount, Action<string, int> report, Func<bool> isCancelled,
+                string label, string destination, Stopwatch overall)
+        {
             try
             {
-                DownloadCandidate(best.Url, destination, report);
-                SaveCache(url, best.Url);
-                return new DownloadResult(best.Url, true, null);
+                string source = DownloadSegmented(request, key, total, sourceOrder, healthyCount, report,
+                        isCancelled, label, destination, overall);
+                long elapsed = Math.Max(1L, overall.ElapsedMilliseconds);
+                double speed = total > 0 ? (double)total / 1048576.0 / ((double)elapsed / 1000.0) : 0.0;
+                report("下载完成: " + label + " · " + FormatBytes(total) + " · 用时 "
+                        + ((double)elapsed / 1000.0).ToString("F1") + "s · 平均 " + speed.ToString("F2")
+                        + " MB/s · " + source, 92);
+                return new DownloadResult(source, true, null, DownloadCache.PackagePath(key));
             }
+            catch (OperationCanceledException) { throw; }
             catch (Exception failure)
             {
-                if (!string.Equals(best.Url, url, StringComparison.OrdinalIgnoreCase))
+                report("多源分段未完成，回退单连接: " + failure.Message, 10);
+                if (failure is InvalidDataException) DownloadCache.DeleteParts(key);
+                if (!(failure is InvalidDataException))
                 {
-                    report("镜像下载失败，回退直连: " + failure.Message, 8);
-                    try
+                    string zipPath;
+                    string note;
+                    long reuseSize = total > 0 ? total : expectedSize;
+                    if (DownloadCache.TryGetVerified(key, DownloadCache.NormalizeSha(request.Sha256), reuseSize,
+                            out zipPath, out note))
                     {
-                        DownloadCandidate(url, destination, report);
-                        SaveCache(url, url);
-                        return new DownloadResult(url, true, failure.Message);
-                    }
-                    catch (Exception directFailure)
-                    {
-                        throw new InvalidOperationException("下载失败（镜像与直连均失败）。镜像: " + failure.Message + "；直连: " + directFailure.Message, directFailure);
-                    }
-                }
-                throw new InvalidOperationException("下载失败: " + failure.Message, failure);
-            }
-        }
-
-        private static List<ProbeResult> ProbeAll(string[] candidates)
-        {
-            ProbeResult[] results = new ProbeResult[candidates.Length];
-            Task[] tasks = new Task[candidates.Length];
-            for (int i = 0; i < candidates.Length; i++)
-            {
-                int index = i;
-                tasks[i] = Task.Factory.StartNew(delegate { results[index] = Probe(candidates[index]); });
-            }
-            try { Task.WaitAll(tasks, ProbeWaitMs); } catch (Exception) { }
-            List<ProbeResult> list = new List<ProbeResult>();
-            for (int i = 0; i < results.Length; i++)
-            {
-                ProbeResult item = results[i];
-                if (item == null) { item = new ProbeResult(); item.Url = candidates[i]; item.Speed = 0; }
-                list.Add(item);
-            }
-            return list;
-        }
-
-        private static ProbeResult Probe(string url)
-        {
-            ProbeResult result = new ProbeResult(); result.Url = url; result.Speed = 0;
-            try
-            {
-                HttpWebRequest request = TlsBootstrap.CreateRequest(url, ProbeTimeoutMs, ProbeReadWindowMs);
-                request.AddRange(0, ProbeBytes - 1);
-                Stopwatch watch = Stopwatch.StartNew();
-                using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
-                using (Stream stream = response.GetResponseStream())
-                {
-                    byte[] buffer = new byte[32768];
-                    int total = 0, read;
-                    while (total < ProbeBytes && watch.ElapsedMilliseconds < ProbeReadWindowMs)
-                    {
-                        read = stream.Read(buffer, 0, buffer.Length);
-                        if (read <= 0) break;
-                        total += read;
-                    }
-                    watch.Stop();
-                    if (total >= ProbeMinBytes && watch.Elapsed.TotalSeconds > 0.001)
-                    {
-                        result.Speed = total / 1048576.0 / watch.Elapsed.TotalSeconds;
+                        report("已存在校验通过的缓存包，复用本地缓存: " + label, 85);
+                        CopyToDestination(zipPath, destination);
+                        report("下载完成（本地缓存）: " + label + " · " + FormatBytes(new FileInfo(zipPath).Length), 92);
+                        return new DownloadResult("cache", true, note, zipPath);
                     }
                 }
-            }
-            catch (Exception) { result.Speed = 0; }
-            return result;
-        }
-
-        private static string FormatProbeSummary(List<ProbeResult> probed)
-        {
-            StringBuilder summary = new StringBuilder();
-            foreach (ProbeResult item in probed)
-            {
-                if (summary.Length > 0) summary.Append("；");
-                summary.Append(TlsBootstrap.HostOf(item.Url)).Append(' ').Append(item.Speed.ToString("F2")).Append(" MB/s");
-            }
-            return summary.ToString();
-        }
-
-        private static void DownloadCandidate(string candidate, string destination, Action<string, int> report)
-        {
-            try
-            {
-                if (TryDownloadSegmented(candidate, destination, report)) return;
-            }
-            catch (Exception failure) { report("分段下载不可用，回退单连接: " + failure.Message, 8); }
-            DownloadSingle(candidate, destination, report);
-        }
-
-        private static void DownloadSingle(string url, string destination, Action<string, int> report)
-        {
-            TlsBootstrap.DownloadFile(url, destination, 30000, 60000, 2, delegate(long done, long total)
-            {
-                int percent = total > 0 ? (int)(done * 80 / total) + 10 : 30;
-                report("下载中 " + (done / 1048576.0).ToString("F1") + "/" + (total > 0 ? (total / 1048576.0).ToString("F1") : "?") + " MB", Math.Min(90, percent));
-            });
-        }
-
-        private static bool TryDownloadSegmented(string url, string destination, Action<string, int> report)
-        {
-            long total = GetRangeTotal(url);
-            if (total < SegmentThresholdBytes) return false;
-            int count = SegmentCount;
-            long chunk = (total + count - 1) / count;
-            string[] parts = new string[count];
-            long[] expected = new long[count];
-            Exception[] errors = new Exception[count];
-            long[] done = new long[1];
-            int lastPercent = -1;
-            object reportSync = new object();
-            Task[] tasks = new Task[count];
-            try
-            {
-                for (int i = 0; i < count; i++)
-                {
-                    long start = i * chunk;
-                    long end = Math.Min(total - 1, start + chunk - 1);
-                    if (start > end) continue;
-                    expected[i] = end - start + 1;
-                    parts[i] = destination + ".part" + i;
-                    TryDeleteFile(parts[i]);
-                    int index = i;
-                    long rangeStart = start, rangeEnd = end;
-                    tasks[index] = Task.Factory.StartNew(delegate
-                    {
-                        try
-                        {
-                            DownloadRange(url, parts[index], rangeStart, rangeEnd, done, delegate(long current)
-                            {
-                                int percent = total > 0 ? (int)(current * 80 / total) + 10 : 30;
-                                if (percent > 90) percent = 90;
-                                if (percent == lastPercent) return;
-                                lock (reportSync)
-                                {
-                                    if (percent == lastPercent) return;
-                                    lastPercent = percent;
-                                    report("下载中 " + (current / 1048576.0).ToString("F1") + "/" + (total / 1048576.0).ToString("F1") + " MB（" + count + " 连接）", percent);
-                                }
-                            });
-                        }
-                        catch (Exception failure) { errors[index] = failure; }
-                    });
-                }
-                Task.WaitAll(tasks);
-                for (int i = 0; i < count; i++) if (errors[i] != null) return false;
-                long assembled = 0;
-                for (int i = 0; i < count; i++)
-                {
-                    if (parts[i] == null || expected[i] <= 0) continue;
-                    if (!File.Exists(parts[i]) || new FileInfo(parts[i]).Length != expected[i]) return false;
-                    assembled += expected[i];
-                }
-                if (assembled != total) return false;
-                string assembledPath = destination + ".assembled";
-                TryDeleteFile(assembledPath);
-                using (FileStream output = new FileStream(assembledPath, FileMode.Create, FileAccess.Write, FileShare.None))
-                {
-                    byte[] buffer = new byte[65536];
-                    for (int i = 0; i < count; i++)
-                    {
-                        if (parts[i] == null || expected[i] <= 0) continue;
-                        using (FileStream input = new FileStream(parts[i], FileMode.Open, FileAccess.Read, FileShare.Read))
-                        {
-                            int read; while ((read = input.Read(buffer, 0, buffer.Length)) > 0) output.Write(buffer, 0, read);
-                        }
-                    }
-                    output.Flush();
-                }
-                if (new FileInfo(assembledPath).Length != total) return false;
-                if (File.Exists(destination)) File.Delete(destination);
-                File.Move(assembledPath, destination);
-                report("下载完成（" + count + " 连接）", 90);
-                return true;
-            }
-            catch (Exception) { return false; }
-            finally
-            {
-                for (int i = 0; i < count; i++) TryDeleteFile(parts[i]);
-                TryDeleteFile(destination + ".assembled");
+                return null;
             }
         }
 
-        private static long GetRangeTotal(string url)
+        private static DownloadResult DownloadSingleWithFallback(DownloadRequest request, string key,
+                List<string> sourceOrder, string label, string expectedSha, long expectedTotal, string destination,
+                Action<string, int> report, Func<bool> isCancelled, Stopwatch overall)
         {
-            try
-            {
-                HttpWebRequest request = TlsBootstrap.CreateRequest(url, PreflightTimeoutMs, PreflightTimeoutMs);
-                request.AddRange(0, 0);
-                using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
-                {
-                    if (response.StatusCode != HttpStatusCode.PartialContent) return -1;
-                    string contentRange = response.Headers["Content-Range"];
-                    if (string.IsNullOrEmpty(contentRange)) return -1;
-                    int slash = contentRange.LastIndexOf('/');
-                    if (slash < 0) return -1;
-                    long total;
-                    if (!long.TryParse(contentRange.Substring(slash + 1).Trim(), out total)) return -1;
-                    return total;
-                }
-            }
-            catch (Exception) { return -1; }
-        }
-
-        private static void DownloadRange(string url, string part, long start, long end, long[] done, Action<long> progress)
-        {
-            long expected = end - start + 1;
-            long written = 0;
+            string[] urls = Dedupe(Prepend(request.Url, sourceOrder));
             Exception last = null;
-            for (int attempt = 1; attempt <= SegmentAttempts; attempt++)
+            for (int i = 0; i < urls.Length; i++)
             {
+                CheckCancel(isCancelled);
+                string url = urls[i];
+                string host = TlsBootstrap.HostOf(url);
+                report("单连接下载: " + host, 10);
+                string temp = DownloadCache.TempPath(key, "single.tmp");
+                TryDelete(temp);
                 try
                 {
-                    long onDisk = File.Exists(part) ? new FileInfo(part).Length : 0;
-                    if (onDisk > written)
-                    {
-                        Interlocked.Add(ref done[0], onDisk - written);
-                        written = onDisk;
-                    }
-                    if (written == expected) return;
-                    long rangeStart = start + written;
-                    HttpWebRequest request = TlsBootstrap.CreateRequest(url, SegmentTimeoutMs, SegmentTimeoutMs);
-                    request.AddRange(rangeStart, end);
-                    using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
-                    using (Stream input = response.GetResponseStream())
-                    {
-                        if (response.StatusCode != HttpStatusCode.PartialContent) throw new IOException("服务器未返回 206 分段响应");
-                        long remaining = expected - written;
-                        if (response.ContentLength >= 0 && response.ContentLength != remaining) throw new IOException("分段长度不符: " + response.ContentLength + "/" + remaining);
-                        using (FileStream output = new FileStream(part, written == 0 ? FileMode.Create : FileMode.Append, FileAccess.Write, FileShare.None))
-                        {
-                            byte[] buffer = new byte[32768];
-                            int read;
-                            while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
-                            {
-                                output.Write(buffer, 0, read);
-                                written += read;
-                                long current = Interlocked.Add(ref done[0], read);
-                                if (progress != null) progress(current);
-                            }
-                            output.Flush();
-                        }
-                    }
-                    if (written == expected) return;
-                    last = new IOException("分段不完整: " + written + "/" + expected);
+                    return FinishSingleSource(url, host, temp, request, key, label, expectedSha, expectedTotal,
+                            destination, report, isCancelled, overall);
                 }
-                catch (Exception failure) { last = failure; }
-                if (attempt < SegmentAttempts) { try { Thread.Sleep(250 * attempt); } catch (Exception) { } }
+                catch (OperationCanceledException)
+                {
+                    TryDelete(temp);
+                    throw;
+                }
+                catch (Exception failure)
+                {
+                    TryDelete(temp);
+                    if (isCancelled != null && isCancelled()) throw new OperationCanceledException("用户已取消下载");
+                    last = failure;
+                    report("单连接失败（" + host + "）: " + failure.Message, 10);
+                }
             }
-            throw new IOException("分段下载失败: " + (last != null ? last.Message : "unknown"), last);
+            throw new InvalidOperationException("下载失败（单连接回退仍未成功）: "
+                    + (last != null ? last.Message : "unknown"), last);
         }
 
-        private static string GetCachedCandidate(string url, string[] candidates)
+        private static DownloadResult FinishSingleSource(string url, string host, string temp, DownloadRequest request,
+                string key, string label, string expectedSha, long expectedTotal, string destination,
+                Action<string, int> report, Func<bool> isCancelled, Stopwatch overall)
         {
-            lock (CacheSync)
-            {
-                if (cachedPrefix == null || DateTime.UtcNow > cachedUntilUtc) return null;
-                string candidate = cachedPrefix + url;
-                return Array.IndexOf(candidates, candidate) >= 0 ? candidate : null;
-            }
+            TlsBootstrap.DownloadFile(url, temp, SingleTimeoutMs, SingleReadTimeoutMs, 2,
+                    delegate(long done, long total)
+                    {
+                        CheckCancel(isCancelled);
+                        long estimate = total > 0 ? total : expectedTotal;
+                        int percent = estimate > 0 ? (int)(done * 80 / estimate) + 10 : 30;
+                        report("下载中 " + FormatBytes(done) + "/"
+                                + (estimate > 0 ? FormatBytes(estimate) : "?") + " MB · 单连接", Math.Min(90, percent));
+                    });
+            CheckCancel(isCancelled);
+            long length = new FileInfo(temp).Length;
+            FinalizePackage(key, temp, request.Url, expectedSha, expectedTotal > 0 ? expectedTotal : length,
+                    0, 0L, destination, label, report, isCancelled);
+            DownloadCache.DeleteParts(key);
+            long elapsed = Math.Max(1L, overall.ElapsedMilliseconds);
+            double speed = (double)length / 1048576.0 / ((double)elapsed / 1000.0);
+            report("下载完成: " + label + " · " + FormatBytes(length) + " · 用时 "
+                    + ((double)elapsed / 1000.0).ToString("F1") + "s · 平均 " + speed.ToString("F2")
+                    + " MB/s · 单连接 " + host, 92);
+            return new DownloadResult(host, true, null, DownloadCache.PackagePath(key));
         }
 
-        private static void SaveCache(string originalUrl, string candidate)
+        private static string FinalizePackage(string key, string tempPath, string url, string expectedSha,
+                long expectedSize, int segments, long chunk, string destination, string label,
+                Action<string, int> report, Func<bool> isCancelled)
         {
-            if (originalUrl.IndexOf("github.com", StringComparison.OrdinalIgnoreCase) < 0) return;
-            if (!candidate.EndsWith(originalUrl, StringComparison.OrdinalIgnoreCase)) return;
-            string prefix = candidate.Substring(0, candidate.Length - originalUrl.Length);
-            lock (CacheSync)
+            CheckCancel(isCancelled);
+            if (!File.Exists(tempPath)) throw new IOException("下载临时文件不存在: " + tempPath);
+            long length = new FileInfo(tempPath).Length;
+            if (expectedSize > 0 && length != expectedSize)
             {
-                cachedPrefix = prefix;
-                cachedUntilUtc = DateTime.UtcNow.AddMinutes(CacheMinutes);
+                TryDelete(tempPath);
+                throw new InvalidDataException("下载大小校验失败: " + length + "/" + expectedSize);
             }
+            string actualSha = DownloadCache.ComputeSha256(tempPath);
+            string expected = DownloadCache.NormalizeSha(expectedSha);
+            if (expected.Length > 0 && !string.Equals(actualSha, expected, StringComparison.OrdinalIgnoreCase))
+            {
+                TryDelete(tempPath);
+                throw new InvalidDataException("SHA256 校验失败（期望 " + expected + "，实际 " + actualSha
+                        + "，可能镜像返回了错误或被篡改内容）");
+            }
+            if (!DownloadCache.IsZipReadable(tempPath))
+            {
+                TryDelete(tempPath);
+                throw new InvalidDataException("压缩包结构校验失败（不是有效 zip 或已损坏）");
+            }
+            DownloadCache.StoreValidated(key, tempPath, url, expected.Length > 0 ? expected : actualSha,
+                    length, segments, chunk);
+            TryDelete(tempPath);
+            CopyToDestination(DownloadCache.PackagePath(key), destination);
+            report("安装包已校验（SHA256 " + (expected.Length > 0 ? expected.Substring(0, 12) : actualSha.Substring(0, 12))
+                    + "…）", 90);
+            return actualSha;
         }
 
-        private static void ClearCache()
+        private static void CopyToDestination(string cachePath, string destination)
         {
-            lock (CacheSync)
-            {
-                cachedPrefix = null;
-                cachedUntilUtc = DateTime.MinValue;
-            }
+            string fullDestination = Path.GetFullPath(destination);
+            string fullCache = Path.GetFullPath(cachePath);
+            if (string.Equals(fullDestination, fullCache, StringComparison.OrdinalIgnoreCase)) return;
+            string directory = Path.GetDirectoryName(fullDestination);
+            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+            File.Copy(fullCache, destination, true);
         }
 
-        private static void TryDeleteFile(string path)
+        internal static string[] BuildCandidates(string url)
+        {
+            List<string> list = new List<string>();
+            string[] defaults = ComponentCatalog.BuildDownloadCandidates(url);
+            if (defaults != null)
+            {
+                for (int i = 0; i < defaults.Length; i++)
+                {
+                    if (!string.Equals(defaults[i], url, StringComparison.OrdinalIgnoreCase)) list.Add(defaults[i]);
+                }
+            }
+            string[] custom = LoadCustomMirrorPrefixes();
+            for (int i = 0; i < custom.Length; i++)
+            {
+                string prefix = custom[i].TrimEnd('/');
+                if (prefix.Length == 0 || !prefix.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) continue;
+                if (url == null || url.IndexOf("github.com", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                list.Add(prefix + "/" + url);
+            }
+            if (!string.IsNullOrEmpty(url)) list.Add(url);
+            return Dedupe(list.ToArray());
+        }
+
+        private static string[] LoadCustomMirrorPrefixes()
+        {
+            List<string> raw = new List<string>();
+            string env = Environment.GetEnvironmentVariable("GALAXYKERNEL_DOWNLOAD_MIRRORS");
+            if (!string.IsNullOrEmpty(env))
+            {
+                raw.AddRange(env.Split(new char[] { ';', ',', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
+            }
+            try
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "GalaxyKernel");
+                string file = Path.Combine(dir, "download-mirrors.txt");
+                if (File.Exists(file)) raw.AddRange(File.ReadAllLines(file));
+            }
+            catch (Exception) { }
+            List<string> clean = new List<string>();
+            for (int i = 0; i < raw.Count; i++)
+            {
+                string text = (raw[i] ?? string.Empty).Trim();
+                if (text.Length != 0 && !text.StartsWith("#") && text.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    clean.Add(text);
+                }
+            }
+            return clean.ToArray();
+        }
+
+        private static string[] Prepend(string first, List<string> rest)
+        {
+            string[] values = new string[rest.Count + 1];
+            values[0] = first;
+            for (int i = 0; i < rest.Count; i++) values[i + 1] = rest[i];
+            return values;
+        }
+
+        private static string[] Dedupe(string[] values)
+        {
+            List<string> list = new List<string>();
+            if (values == null) return list.ToArray();
+            for (int i = 0; i < values.Length; i++)
+            {
+                string value = values[i];
+                if (string.IsNullOrEmpty(value)) continue;
+                bool exists = false;
+                for (int j = 0; j < list.Count; j++)
+                {
+                    if (string.Equals(list[j], value, StringComparison.OrdinalIgnoreCase)) { exists = true; break; }
+                }
+                if (!exists) list.Add(value);
+            }
+            return list.ToArray();
+        }
+
+        private static void CheckCancel(Func<bool> isCancelled)
+        {
+            if (isCancelled != null && isCancelled()) throw new OperationCanceledException("用户已取消下载");
+        }
+
+        private static string FileNameFromUrl(string url)
+        {
+            try
+            {
+                Uri uri = new Uri(url);
+                string name = Path.GetFileName(uri.AbsolutePath);
+                return string.IsNullOrEmpty(name) ? "component.zip" : name;
+            }
+            catch (Exception) { return "component.zip"; }
+        }
+
+        private static string FormatBytes(long bytes)
+        {
+            if (bytes >= 1048576) return ((double)bytes / 1048576.0).ToString("F1") + " MB";
+            if (bytes >= 1024) return ((double)bytes / 1024.0).ToString("F0") + " KB";
+            return bytes + " B";
+        }
+
+        private static void TryDelete(string path)
         {
             try { if (!string.IsNullOrEmpty(path) && File.Exists(path)) File.Delete(path); } catch (Exception) { }
         }

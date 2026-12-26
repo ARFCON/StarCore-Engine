@@ -25,8 +25,10 @@ public final class FleetCountsTransformer implements ClassFileTransformer {
     private static final String FLEET = "com/fs/starfarer/campaign/fleet/CampaignFleet";
     private static final String VIEW = "com/fs/starfarer/campaign/fleet/CampaignFleetView";
     private static final String MEMBER_VIEW = "com/fs/starfarer/campaign/fleet/CampaignFleetMemberView";
+    private static final String MEMBER = "com/fs/starfarer/campaign/fleet/FleetMember";
     private static final String SUPPORT = "perf/galaxy/fleet/FleetCountsCacheSupport";
     private static final String TRAVEL_SUPPORT = "perf/galaxy/fleet/FleetTravelSpeedCacheSupport";
+    private static final String SAVE_CREW_SUPPORT = "perf/galaxy/fleet/FleetSaveCrewSupport";
     private static final String STAT_BONUS = "com/fs/starfarer/api/combat/StatBonus";
 
     @Override
@@ -41,6 +43,9 @@ public final class FleetCountsTransformer implements ClassFileTransformer {
             }
             if (MEMBER_VIEW.equals(className)) {
                 return patchCampaignFleetMemberView(classfileBuffer);
+            }
+            if (MEMBER.equals(className)) {
+                return patchFleetMember(classfileBuffer);
             }
         } catch (final Throwable failure) {
             GalaxyAgent.log("fleet counts patch failed for " + className + ": " + failure);
@@ -76,6 +81,62 @@ public final class FleetCountsTransformer implements ClassFileTransformer {
         final ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         node.accept(writer);
         return writer.toByteArray();
+    }
+
+    public static byte[] patchFleetMember(final byte[] classfileBuffer) {
+        if (classfileBuffer == null) {
+            return null;
+        }
+        final ClassNode node = new ClassNode();
+        new ClassReader(classfileBuffer).accept(node, 0);
+        if (!MEMBER.equals(node.name)) {
+            return null;
+        }
+        final MethodNode writeReplace = method(node, "writeReplace", "()Ljava/lang/Object;");
+        if (writeReplace == null) {
+            return null;
+        }
+        int guards = 0;
+        for (AbstractInsnNode insn : writeReplace.instructions.toArray()) {
+            if (!(insn instanceof MethodInsnNode)) {
+                continue;
+            }
+            final MethodInsnNode call = (MethodInsnNode) insn;
+            if (call.getOpcode() == Opcodes.INVOKEVIRTUAL
+                    && FLEET.equals(call.owner)
+                    && "isAIMode".equals(call.name)
+                    && "()Z".equals(call.desc)) {
+                final JumpInsnNode branch = nextBranch(call);
+                if (branch == null || branch.getOpcode() != Opcodes.IFEQ) {
+                    continue;
+                }
+                final InsnList guard = new InsnList();
+                guard.add(new InsnNode(Opcodes.POP));
+                guard.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                guard.add(new MethodInsnNode(Opcodes.INVOKESTATIC, SAVE_CREW_SUPPORT,
+                        "shouldClearCrewOnSave",
+                        "(Lcom/fs/starfarer/api/fleet/FleetMemberAPI;)Z", false));
+                guard.add(new JumpInsnNode(Opcodes.IFEQ, branch.label));
+                writeReplace.instructions.insertBefore(branch, guard);
+                writeReplace.instructions.remove(branch);
+                guards++;
+            }
+        }
+        if (guards != 1) {
+            return null;
+        }
+        final ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        node.accept(writer);
+        return writer.toByteArray();
+    }
+
+    private static JumpInsnNode nextBranch(final AbstractInsnNode from) {
+        for (AbstractInsnNode insn = from.getNext(); insn != null; insn = insn.getNext()) {
+            if (insn instanceof JumpInsnNode) {
+                return (JumpInsnNode) insn;
+            }
+        }
+        return null;
     }
 
     public static byte[] patchCampaignFleetView(final byte[] classfileBuffer) {

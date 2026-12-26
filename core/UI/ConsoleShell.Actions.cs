@@ -42,10 +42,14 @@ namespace GalaxyKernelCore.UI
             ValidateInstallPrerequisites();
             ApplyCpuPlanBeforeInstall();
             RunInstaller();
+            ApplySpriteCompatFixes();
             VicCompatFixer.Apply(paths, delegate(string message) { log.Info(message); });
             JavaRuntimeResolution java = JavaRuntime.Resolve(paths.GameRoot, paths.PackageRoot, null, true);
             if (!java.Ok) log.Warn("未找到 Java 17+（" + java.Error + "）；安装已完成，启动前请在设置中指定 Java 路径或安装任意 Java 17+");
-            log.Info("FR / Hypernova / VramOptimizer 为可选组件，默认不安装、不强制；如需请在「组件工坊」手动勾选，通过 GitHub Releases 官方渠道下载（FR / Hypernova 取最新版，VramOptimizer 按当前游戏版本选择兼容版）。");
+            log.Info("FR / Hypernova / VramOptimizer 为可选组件，默认不安装、不强制；如需请在「组件工坊」手动勾选或从本地 zip 导入，通过 GitHub Releases 官方渠道下载（FR / Hypernova 取最新版，VramOptimizer 按当前游戏版本选择兼容版）；已存在的组件会保留并由启动器加载，安装/修复不会自动移除。");
+            if (EngineVersion.NeedsInstallOrUpdate(paths))
+                log.Warn("安装器已退出，但引擎状态仍显示未完全覆盖：" + EngineVersion.StatusLine(paths) + "；请重试安装或查看安装日志");
+            else log.Info("安装器完成，状态已刷新");
             RefreshUplinkReport();
         }
 
@@ -94,7 +98,6 @@ namespace GalaxyKernelCore.UI
                 if (!process.WaitForExit(240000)) { try { process.Kill(); } catch { } throw new TimeoutException("安装器超时（240s）"); }
                 process.WaitForExit();
                 if (process.ExitCode != 0) throw new InvalidOperationException("安装器退出码 " + process.ExitCode);
-                log.Info("安装器完成，状态已刷新");
             }
         }
 
@@ -163,7 +166,7 @@ namespace GalaxyKernelCore.UI
             {
                 JavaRuntimeResolution java = JavaRuntime.Resolve(paths.GameRoot, paths.PackageRoot, null, true);
                 string javaText = java.Ok ? ("已安装（Java " + java.Major + "，" + java.Source + "）") : "未找到 Java 17+";
-                string text = "FR: " + Show(ComponentManager.InstalledFr(paths)) + "\r\nHypernova: " + Show(ComponentManager.InstalledHypernova(paths)) + "\r\nJava 运行时: " + javaText + "\r\nVramOptimizer: " + Show(ComponentManager.InstalledVram(paths)) + "（DDS 转换入口：外部交互式 DDSCreator.exe）\r\n当前游戏版本: " + (currentGameVersion ?? "未检测到") + "\r\n提示：三个组件均为可选项，默认不安装、不强制；通过 GitHub Releases 官方渠道下载（FR / Hypernova 取最新版，VramOptimizer 按当前游戏版本选择兼容版）。";
+                string text = "FR: " + Show(ComponentManager.InstalledFr(paths)) + "\r\nHypernova: " + Show(ComponentManager.InstalledHypernova(paths)) + "\r\nJava 运行时: " + javaText + "\r\nVramOptimizer: " + Show(ComponentManager.InstalledVram(paths)) + "（DDS 转换入口：外部交互式 DDSCreator.exe）\r\n当前游戏版本: " + (currentGameVersion ?? "未检测到") + "\r\n提示：三个组件均为可选项，默认不安装、不强制；通过 GitHub Releases 官方渠道下载或从本地 zip 导入（VramOptimizer 按当前游戏版本选择兼容版）。";
                 SetLabel(bakeLabel, text);
             }
             catch (Exception error) { SetLabel(bakeLabel, "读取组件状态失败: " + error.Message); }

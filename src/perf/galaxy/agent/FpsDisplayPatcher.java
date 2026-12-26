@@ -8,13 +8,12 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
-import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
-/** Replaces the built-in FPS/Idle label value with all-core remaining performance. */
+/** Renames the built-in label to AllCore Idle and replaces its value with all-core remaining CPU. */
 public final class FpsDisplayPatcher {
     private static final String OWNER = "com/fs/graphics/util/A";
     private static final String OLD_LABEL = "FPS: %3d, Idle: %3d%%";
@@ -35,9 +34,10 @@ public final class FpsDisplayPatcher {
         if (values.size() != 2) {
             return null;
         }
-        if (!renameLabel(method)) {
+        if (!hasVanillaLabel(method)) {
             return null;
         }
+        renameLabel(method);
         AbstractInsnNode[] idle = values.get(1);
         method.instructions.insertBefore(idle[0], new MethodInsnNode(Opcodes.INVOKESTATIC,
                 HELPER, "remainingPercent", "()I", false));
@@ -48,14 +48,22 @@ public final class FpsDisplayPatcher {
         return writer.toByteArray();
     }
 
-    private static boolean renameLabel(MethodNode method) {
+    private static boolean hasVanillaLabel(MethodNode method) {
         for (AbstractInsnNode insn : method.instructions.toArray()) {
             if (insn instanceof LdcInsnNode && OLD_LABEL.equals(((LdcInsnNode) insn).cst)) {
-                method.instructions.set(insn, new LdcInsnNode(NEW_LABEL));
                 return true;
             }
         }
         return false;
+    }
+
+    private static void renameLabel(MethodNode method) {
+        for (AbstractInsnNode insn : method.instructions.toArray()) {
+            if (insn instanceof LdcInsnNode && OLD_LABEL.equals(((LdcInsnNode) insn).cst)) {
+                method.instructions.set(insn, new LdcInsnNode(NEW_LABEL));
+                return;
+            }
+        }
     }
 
     private static MethodNode findRenderMethod(ClassNode node) {

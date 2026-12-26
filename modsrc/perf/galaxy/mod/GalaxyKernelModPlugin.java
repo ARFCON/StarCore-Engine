@@ -2,6 +2,7 @@ package perf.galaxy.mod;
 
 import com.fs.starfarer.api.BaseModPlugin;
 import com.fs.starfarer.api.Global;
+import com.fs.starfarer.api.campaign.CampaignPlugin;
 import io.combatturbo.mod.TurboModPlugin;
 import java.awt.Color;
 import java.io.InputStream;
@@ -39,11 +40,38 @@ public final class GalaxyKernelModPlugin extends BaseModPlugin {
         log("Galaxy Kernel status: " + status, true);
         writeStatus(status);
         try {
+            if (Global.getSector() != null) {
+                CampaignPlugin prompt = loadBattleModePrompt();
+                if (prompt != null) {
+                    Global.getSector().registerPlugin(prompt);
+                    log("battle mode prompt register=ok", false);
+                } else {
+                    log("battle mode prompt register skipped: class unavailable", false);
+                }
+            } else {
+                log("battle mode prompt register skipped: no sector", false);
+            }
+        } catch (Throwable failure) {
+            log("battle mode prompt register failed: " + failure, false);
+        }
+        try {
             if (Global.getSector() != null && Global.getSector().getCampaignUI() != null) {
                 Global.getSector().getCampaignUI().addMessage(status, new Color(140, 220, 255));
             }
         } catch (Throwable failure) {
             log("Galaxy Kernel status message failed: " + failure, false);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static CampaignPlugin loadBattleModePrompt() {
+        try {
+            Class<?> type = Class.forName("perf.galaxy.mod.BattleModePromptPlugin", true, ClassLoader.getSystemClassLoader());
+            Object instance = type.newInstance();
+            return instance instanceof CampaignPlugin ? (CampaignPlugin) instance : null;
+        } catch (Throwable failure) {
+            log("battle mode prompt class unavailable: " + failure, false);
+            return null;
         }
     }
 

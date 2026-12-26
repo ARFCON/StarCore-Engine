@@ -18,16 +18,12 @@ namespace GalaxyKernelCore.UI
         {
             if (GameRunning()) { log.Error("请先退出游戏，再执行卸载/清理"); if (smokeTest) Environment.ExitCode = 1; else ConsoleDialog.Show(this, "一键卸载 / 选择性清理", "请先退出游戏和官方启动器，再执行卸载 / 清理。", DialogTone.Warning); return; }
             bool removeEngine = true, restoreJar = true;
-            bool removeFr = false, removeHypernova = false, removeVram = false;
-            using (ConsoleDialogForm dialog = new ConsoleDialogForm("一键卸载 / 选择性清理", 680, 456, DialogTone.Warning))
+            using (ConsoleDialogForm dialog = new ConsoleDialogForm("一键卸载 / 选择性清理", 680, 330, DialogTone.Warning))
             {
-                dialog.AddMessage("只删除勾选的组件；用户配置会先备份，不删除 saves 和 starcore-data 备份。\n星核不再管理或删除 Java 运行时；旧 jdk-25、jdk-28+13、mikohime 目录如需清理请手动删除。\n程序包目录（本程序所在文件夹）默认保留，卸载完成后可在日志查看路径并手动删除。", 2, 0, 628, 60);
-                CheckBox engine = dialog.AddCheck("星核引擎本体（启用项、Mod、游戏根内启动器/控制台副本；恢复旧 Miko 启动 bat）", 2, 68, 620, removeEngine);
-                CheckBox jar = dialog.AddCheck("同时恢复游戏 JAR 原始备份（推荐；不勾选将保留星核补丁）", 2, 98, 620, restoreJar);
-                CheckBox fr = dialog.AddCheck("卸载 FR / Fast Rendering（fr.exe、fr.bat、说明与配置模板）", 2, 128, 620, removeFr);
-                CheckBox hypernova = dialog.AddCheck("卸载 Hypernova Infinite Engine", 2, 158, 620, removeHypernova);
-                CheckBox vram = dialog.AddCheck("卸载 VramOptimizer", 2, 188, 620, removeVram);
-                Label status = new Label(); status.Font = ConsoleTheme.MonoSmall; status.ForeColor = ConsoleTheme.Warning; status.BackColor = Color.Transparent; status.Location = new Point(2, 226); status.Size = new Size(620, 22); dialog.Body.Controls.Add(status);
+                dialog.AddMessage("只删除勾选的星核本体项目；用户配置会先备份，不删除 saves 和 starcore-data 备份。\n已存在的 FR / Hypernova / VramOptimizer 不会被星核卸载自动迁移移除，也不提供单独的组件卸载选项。\n星核不再管理或删除 Java 运行时；程序包目录默认保留，卸载完成后可在日志查看路径并手动删除。", 2, 0, 628, 78);
+                CheckBox engine = dialog.AddCheck("星核引擎本体（启用项、Mod、游戏根内启动器/控制台副本；恢复旧 Miko 启动 bat）", 2, 86, 620, removeEngine);
+                CheckBox jar = dialog.AddCheck("同时恢复游戏 JAR 原始备份（推荐；不勾选将保留星核补丁）", 2, 116, 620, restoreJar);
+                Label status = new Label(); status.Font = ConsoleTheme.MonoSmall; status.ForeColor = ConsoleTheme.Warning; status.BackColor = Color.Transparent; status.Location = new Point(2, 156); status.Size = new Size(620, 22); dialog.Body.Controls.Add(status);
                 Action syncJar = delegate
                 {
                     if (!engine.Checked) { jar.Checked = false; jar.Enabled = false; }
@@ -42,8 +38,7 @@ namespace GalaxyKernelCore.UI
                 ok.Click += delegate
                 {
                     removeEngine = engine.Checked; restoreJar = jar.Checked;
-                    removeFr = fr.Checked; removeHypernova = hypernova.Checked; removeVram = vram.Checked;
-                    if (!removeEngine && !restoreJar && !removeFr && !removeHypernova && !removeVram) { status.Text = "请至少勾选一项再开始卸载"; return; }
+                    if (!removeEngine && !restoreJar) { status.Text = "请至少勾选一项再开始卸载"; return; }
                     dialog.DialogResult = DialogResult.OK; dialog.Close();
                 };
                 if (smokeTest)
@@ -70,27 +65,24 @@ namespace GalaxyKernelCore.UI
             }
             RunBackground("卸载 / 清理", delegate
             {
-                RunUninstaller(removeEngine, restoreJar, removeFr, removeHypernova, removeVram);
+                RunUninstaller(removeEngine, restoreJar);
                 RefreshStatus();
-                RefreshComponents();
+                RefreshUplinkReport();
             });
         }
 
-        private void RunUninstaller(bool removeEngine, bool restoreJar, bool removeFr, bool removeHypernova, bool removeVram)
+        private void RunUninstaller(bool removeEngine, bool restoreJar)
         {
-            using (OperationLock.Acquire(paths.GameRoot)) { RunUninstallerCore(removeEngine, restoreJar, removeFr, removeHypernova, removeVram); }
+            using (OperationLock.Acquire(paths.GameRoot)) { RunUninstallerCore(removeEngine, restoreJar); }
         }
 
-        private void RunUninstallerCore(bool removeEngine, bool restoreJar, bool removeFr, bool removeHypernova, bool removeVram)
+        private void RunUninstallerCore(bool removeEngine, bool restoreJar)
         {
             string script = Path.Combine(paths.PackageRoot, "scripts", "Uninstall-GalaxyKernel.ps1");
             if (!File.Exists(script)) throw new FileNotFoundException("卸载脚本缺失", script);
             string arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" -GameRoot \"" + paths.GameRoot + "\"";
             if (removeEngine) arguments += " -RemoveEngine";
             if (restoreJar) arguments += " -RestoreJar";
-            if (removeFr) arguments += " -RemoveFr";
-            if (removeHypernova) arguments += " -RemoveHypernova";
-            if (removeVram) arguments += " -RemoveVram";
             ProcessStartInfo info = new ProcessStartInfo(PowerShellLocator.Resolve(), arguments);
             info.WorkingDirectory = paths.PackageRoot; info.UseShellExecute = false; info.RedirectStandardOutput = true; info.RedirectStandardError = true; info.CreateNoWindow = true;
             using (Process process = new Process())

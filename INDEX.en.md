@@ -1,32 +1,22 @@
-<p align="right"><a href="INDEX.md">简体中文</a> | <a href="INDEX.en.md">English</a></p>
-
 # StarCore Engine - Single Source Index
 
-> Stale: 2026-12-25 reviewed
-> Current status: `main` development build **0.71.0 (placeholder)**; **the 0.71 development build is implemented and has passed local offline/scenario acceptance**; **no GitHub Release has been published**, and the latest stable release remains **v0.70.1**; real-machine, user-environment and real-network verification is not fully proven; no automatic Releases or deployments.
-> Final package sizes and SHA256 values are defined by the GitHub Release assets and the repository `SHA256SUMS.txt`; they are not hard-coded here.
+> Stale: 2026-12-26 reviewed | Latest stable **0.80.1**: published as GitHub Release v0.80.1 (tag `v0.80.1`); previous stable v0.70.1 is historical, 0.80.0 is an internal dev/hotfix rollup.
+> Package size/SHA256 are authoritative on the GitHub Release assets and `SHA256SUMS.txt`.
 
 ## Start here
 - User entry: [README.en.md](README.en.md) | [简体中文](README.md)
-- Documentation index: [docs/README.en.md](docs/README.en.md) | [中文文档](docs/README.md)
-- Download: [GitHub Release v0.70.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.70.1) (0.71 development build Release unpublished; no download link yet)
+- Docs: [docs/README.en.md](docs/README.en.md) | [简体中文](docs/README.md)
+- Download: [GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1)
 
-## 0.71 development build (implemented; local offline/scenario acceptance passed; Release unpublished)
-- Implemented content and verification boundaries: [README.en.md](README.en.md) (Java auto-discovery/switching, homepage integration, FleetCounts fallback, VO version matching, Moci RenderGuard, uninstall S10).
-- User docs: [Quick Start](docs/en/QUICKSTART.md) | [Install](docs/en/INSTALL.md) | [FAQ](docs/en/FAQ.md) | [Troubleshooting](docs/en/TROUBLESHOOTING.md)
-- Chinese: [快速开始](docs/QUICKSTART.md) | [安装](docs/INSTALL.md) | [FAQ](docs/FAQ.md) | [故障排查](docs/TROUBLESHOOTING.md)
-- The 0.71 development build is implemented and has passed local offline/scenario acceptance; Release unpublished, latest stable v0.70.1; real-machine, user-environment and real-network verification is not fully proven; unverified items and boundaries are in [LIMITATIONS](docs/en/LIMITATIONS.md), [TROUBLESHOOTING](docs/en/TROUBLESHOOTING.md) and the formal Release notes.
-- Latest local verification of the 0.71 development build: final full build (JDK17) exit 0, `MAIN sources=170`/`API=17`/`test sources=77`, `TESTS 218/0`, `AGENT`/`CORE`/`LAUNCHER` OK, `AGENT_*SMOKE_OK`, `PATCH_DUMP_OK`; C# fixtures 8/74/0; `Test-GalaxyEnv -SkipPwsh 431/0`; `FastVerify ps51 434/0 + pwsh7 434/0 = 868/0`; UI verify 19/19; VO Resolve 3/3 (real network, rate limit remaining 36); Moci guard offline TestMain 218/0 with 2 new tests; see [TESTING.md](docs/TESTING.md) §1.
+## 0.80.1 current stable
+- Changelog: [docs/CHANGELOG.md](docs/CHANGELOG.md) | Limitations: [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Testing: [docs/TESTING.md](docs/TESTING.md)
+- Flags/config: [docs/FLAGS.md](docs/FLAGS.md) | [docs/GAME-CONFIG.md](docs/GAME-CONFIG.md)
+- Compliance: [docs/en/COMPLIANCE.md](docs/en/COMPLIANCE.md) | Self-developed Vulkan B attribution: [docs/VULKAN-ATTRIBUTION.md](docs/VULKAN-ATTRIBUTION.md)
+- User docs: [QUICKSTART](docs/en/QUICKSTART.md) | [INSTALL](docs/en/INSTALL.md) | [FAQ](docs/en/FAQ.md) | [TROUBLESHOOTING](docs/en/TROUBLESHOOTING.md)
+- 0.80.1 summary: collapsible ball without TopMost + startup geometry fix; in-game Vulkan B recommendation dialog; parallel defaults/locks/session fallback; player-ship participation fix; `OpaqueSwapGuard` opacity fix; `opaquePresent`/`genirBatch` default true; FR kept (removing it was worse in A/B); self-developed Vulkan B attribution doc.
+- 0.80.1 local verification: build `TESTS 309/0`; C# fixtures 263/0; Env 497/0; ILA 15/15; UI 35/35; FastVerify 500/0 + 500/0; full game flow/GPU frame-time not fully verified.
 
-## 0.70.1 current stable release (published)
-- Changes: [CHANGELOG.md](docs/CHANGELOG.md) | [CHANGELOG-HUMAN.md](docs/CHANGELOG-HUMAN.md)
-- Verification and gaps: [TESTING.md](docs/TESTING.md) | [UNFINISHED-0.70.1.md](docs/UNFINISHED-0.70.1.md)
-- Limitations / flags / config: [LIMITATIONS.md](docs/LIMITATIONS.md) | [FLAGS.md](docs/FLAGS.md) | [GAME-CONFIG.md](docs/GAME-CONFIG.md)
-- Compatibility / components / compliance: [BAKING.md](docs/BAKING.md) | [MOD-PACKAGING.md](docs/MOD-PACKAGING.md) | [COMPLIANCE.md](docs/COMPLIANCE.md) | [0.70.1-LICENSE-INVENTORY.md](docs/0.70.1-LICENSE-INVENTORY.md)
-- API and implementation: [MOD-COMPAT-API.md](docs/MOD-COMPAT-API.md) | [IMPLEMENTATION-INDEX.md](docs/IMPLEMENTATION-INDEX.md) | [MEMORY-INDEX.md](docs/MEMORY-INDEX.md)
-- 0.70.1 released verification numbers: `TESTS passed=226 failed=0`, `TEST_COMPILE_OK sources=77`, Test-GalaxyEnv `374/0`, FastVerify `ps51 374/0 + pwsh7 374/0` (total `748/0`), installer/launcher/uninstall `15/15`; full real-machine play/load/combat and real component downloads remain unverified; see `TESTING.md` and `UNFINISHED-0.70.1.md`.
-
-## Support and license
-- Donations (optional, never affect functionality): [Alipay/WeChat QR codes](README.en.md#support-and-donations); images are in `docs/assets/`.
-- StarCore original code is MIT; not an official Fractal Softworks project; see [COMPLIANCE.en](docs/en/COMPLIANCE.md) and [README.en.md](README.en.md#license-and-notices) for license and third-party boundaries.
-
+## License & attribution
+- Own code MIT; self-developed Vulkan B attribution/borrowing terms: [docs/VULKAN-ATTRIBUTION.md](docs/VULKAN-ATTRIBUTION.md) (keep "StarCore Engine / ARFCON" and the source link if borrowing).
+- FR / Hypernova / VramOptimizer are optional third-party components, not bundled; Mesa Zink is a third-party MIT local payload, not bundled.
+- Not affiliated with Fractal Softworks; does not include game binaries or commercial assets.

@@ -12,12 +12,18 @@ namespace GalaxyKernelCore.Baking
         public string Tag;
         public string Url;
         public string GameVersion;
+        public string Digest;
+        public long Size;
+        public string AssetName;
     }
 
     internal sealed class VramReleaseCandidate
     {
         public string Tag;
         public string Url;
+        public string Digest;
+        public long Size;
+        public string AssetName;
     }
 
     /// <summary>
@@ -56,7 +62,11 @@ namespace GalaxyKernelCore.Baking
             VramReleaseChoice choice = new VramReleaseChoice();
             choice.Tag = selectedTag;
             choice.GameVersion = read(selectedTag);
-            choice.Url = FindCandidate(candidates, selectedTag).Url;
+            VramReleaseCandidate selectedCandidate = FindCandidate(candidates, selectedTag);
+            choice.Url = selectedCandidate.Url;
+            choice.Digest = selectedCandidate.Digest;
+            choice.Size = selectedCandidate.Size;
+            choice.AssetName = selectedCandidate.AssetName;
             return choice;
         }
 
@@ -70,30 +80,38 @@ namespace GalaxyKernelCore.Baking
             {
                 if (release == null || GetBool(release, "draft") || GetBool(release, "prerelease")) continue;
                 string tag = GetString(release, "tag_name");
-                string url = FindAssetUrl(release);
-                if (string.IsNullOrEmpty(tag) || string.IsNullOrEmpty(url)) continue;
                 VramReleaseCandidate candidate = new VramReleaseCandidate();
-                candidate.Tag = tag; candidate.Url = url;
+                candidate.Tag = tag;
+                FillAsset(release, candidate);
+                if (string.IsNullOrEmpty(tag) || string.IsNullOrEmpty(candidate.Url)) continue;
                 result.Add(candidate);
             }
             return result;
         }
 
-        private static string FindAssetUrl(Dictionary<string, object> release)
+        private static void FillAsset(Dictionary<string, object> release, VramReleaseCandidate candidate)
         {
             object raw;
-            if (release == null || !release.TryGetValue("assets", out raw)) return null;
+            if (release == null || !release.TryGetValue("assets", out raw)) return;
             IEnumerable assets = raw as IEnumerable;
-            if (assets == null) return null;
+            if (assets == null) return;
             foreach (object item in assets)
             {
                 Dictionary<string, object> asset = item as Dictionary<string, object>;
                 if (asset == null) continue;
                 string name = GetString(asset, "name");
                 if (name == null || name.IndexOf(AssetMatch, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                return GetString(asset, "browser_download_url");
+                candidate.Url = GetString(asset, "browser_download_url");
+                candidate.AssetName = name;
+                candidate.Digest = GetString(asset, "digest");
+                object rawSize;
+                if (asset.TryGetValue("size", out rawSize) && rawSize != null)
+                {
+                    try { candidate.Size = Convert.ToInt64(rawSize, CultureInfo.InvariantCulture); }
+                    catch (Exception) { candidate.Size = 0; }
+                }
+                break;
             }
-            return null;
         }
 
         private static VramReleaseCandidate FindCandidate(List<VramReleaseCandidate> candidates, string tag)

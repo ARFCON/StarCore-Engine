@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "engineVersion": "0.70.1",
+  "engineVersion": "0.80.1",
   "mod": {
     "id": "galaxy_kernel",
     "dir": "mods/galaxy-kernel",

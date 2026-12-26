@@ -11,6 +11,7 @@ import perf.galaxy.batch.BatchDiagnostics;
 import perf.galaxy.batch.BatchPhase;
 import perf.galaxy.batch.FrameBatch;
 import perf.galaxy.batch.FrameStage;
+import perf.galaxy.batch.ParallelLocks;
 import perf.galaxy.compat.CompatRuntime;
 import perf.galaxy.config.GalaxySettings;
 import perf.galaxy.parallel.PerfRuntime;
@@ -62,9 +63,9 @@ public final class AggressiveFleetBatch {
                 String text = properties.getProperty("aggressiveCampaignParallel");
                 value = text != null ? Boolean.parseBoolean(text.trim()) : GalaxySettings.getBoolean("aggressiveCampaignParallel", true);
             } else {
-                value = GalaxySettings.getBoolean("aggressiveCampaignParallel", false);
+                value = GalaxySettings.getBoolean("aggressiveCampaignParallel", true);
             }
-        } catch (Throwable failure) { value = true; }
+        } catch (Throwable failure) { value = false; }
         cachedEnabled = value;
         return value;
     }
@@ -108,7 +109,7 @@ public final class AggressiveFleetBatch {
                 jobs.add(fleet);
             }
         } catch (Throwable failure) { return; }
-        if (!jobs.isEmpty()) FrameBatch.addWithMainRetry(FrameStage.CURRENT_LOCATION, BatchPhase.FLEET, jobs, index -> jobs.get(index).advance(dt));
+        if (!jobs.isEmpty()) FrameBatch.addWithMainRetry(FrameStage.CURRENT_LOCATION, BatchPhase.FLEET, jobs, index -> advanceFleet(jobs.get(index), dt));
     }
 
     /** Pre-advances all non-player fleets of all due scheduled locations in one worker batch. */
@@ -121,8 +122,14 @@ public final class AggressiveFleetBatch {
         jobs.clear(); seen.clear();
         for (BaseLocation location : locations) collectFleets(location, jobs, seen);
         if (jobs.isEmpty()) return;
-        FrameBatch.addWithMainRetry(FrameStage.DUE_LOCATIONS, BatchPhase.FLEET, jobs, index -> jobs.get(index).advance(dt));
+        FrameBatch.addWithMainRetry(FrameStage.DUE_LOCATIONS, BatchPhase.FLEET, jobs, index -> advanceFleet(jobs.get(index), dt));
         CROSS_DUE.set(Boolean.TRUE);
+    }
+
+    private static void advanceFleet(final CampaignFleet fleet, final float dt) {
+        if (fleet == null) return;
+        Object owner = fleet.getContainingLocation();
+        ParallelLocks.run(owner == null ? fleet : owner, () -> fleet.advance(dt));
     }
 
     private static void collectFleets(BaseLocation location, List<CampaignFleet> jobs, Set<CampaignFleet> seen) {

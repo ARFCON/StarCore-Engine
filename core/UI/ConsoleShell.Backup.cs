@@ -32,7 +32,7 @@ namespace GalaxyKernelCore.UI
             AddAction(page, "恢复游戏 JAR 备份", 200, 238, RestoreJarBackup).Width = 180;
             backupStatusLabel = new Label(); backupStatusLabel.Font = ConsoleTheme.MonoSmall; backupStatusLabel.ForeColor = ConsoleTheme.Muted; backupStatusLabel.Location = new Point(24, 292); backupStatusLabel.Size = new Size(820, 60); backupStatusLabel.AutoSize = false; backupStatusLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; page.Controls.Add(backupStatusLabel);
             page.Resize += delegate { int width = Math.Max(280, page.ClientSize.Width - 160 - 56); backupFilesBox.Width = width; backupPrefsBox.Width = width; backupStatusLabel.Width = Math.Max(400, page.ClientSize.Width - 56); };
-            AddHint(page, 24, 366, "说明", "文件备份包括 Mod/组件工坊/偏好目录等 manifest 备份；偏好备份来自 Java Preferences；恢复 JAR 会调用转换器 restore，把 live JAR 恢复为原始备份。组件二进制文件回滚不在本页自动处理。");
+            AddHint(page, 24, 366, "说明", "文件备份包括 Mod/组件工坊/偏好目录等 manifest 备份；偏好备份来自 Java Preferences；恢复 JAR 会调用转换器 restore，把 live JAR 恢复为原始备份。组件二进制文件回滚不在本页自动处理（重装组件或使用组件自身备份）。");
             RefreshBackups();
             return page;
         }

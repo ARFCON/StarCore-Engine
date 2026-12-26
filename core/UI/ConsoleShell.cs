@@ -77,7 +77,7 @@ namespace GalaxyKernelCore.UI
             DoubleBuffered = true;
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             TlsBootstrap.EnsureInitialized();
-            ComponentManager.Progress = delegate(string text, int percent) { log.Info("组件: " + text + (percent > 0 ? " (" + percent + "%)" : string.Empty)); };
+            ComponentManager.Progress = delegate(string text, int percent) { log.Info("组件: " + text + (percent > 0 ? (" (" + percent + "%)") : string.Empty)); };
             Application.AddMessageFilter(this);
             FormClosed += delegate { Application.RemoveMessageFilter(this); };
             BuildShell();
@@ -94,7 +94,7 @@ namespace GalaxyKernelCore.UI
                 if (!string.IsNullOrEmpty(initialPage) && pages.ContainsKey(initialPage)) ShowPage(initialPage);
                 if (Array.IndexOf(args, "--scroll-bottom") >= 0 && pages.ContainsKey(activePage)) { GlassPanel gp = pages[activePage] as GlassPanel; if (gp != null) gp.ScrollToBottom(); }
                 if (this.autoInstall) RunInstall();
-                if (Array.IndexOf(args, "--smoke-pages") >= 0) { ShowPage("mods"); ShowPage("settings"); ShowPage("bake"); ShowPage("backup"); ShowPage("advanced"); ShowPage("dashboard"); }
+                if (Array.IndexOf(args, "--smoke-pages") >= 0) { ShowPage("mods"); ShowPage("settings"); ShowPage("bake"); ShowPage("features"); ShowPage("backup"); ShowPage("advanced"); ShowPage("dashboard"); }
                 string dumpUi = ArgValue(args, "--dump-ui");
                 if (!string.IsNullOrEmpty(dumpUi)) { DumpUiTree(dumpUi); Close(); return; }
                 string dumpUplink = ArgValue(args, "--dump-uplink");
@@ -103,6 +103,7 @@ namespace GalaxyKernelCore.UI
                 if (Array.IndexOf(args, "--smoke-uninstall") >= 0) ShowUninstallDialog(true);
                 else if (Array.IndexOf(args, "--open-uninstall") >= 0) ShowUninstallDialog();
                 if (Array.IndexOf(args, "--smoke-java") >= 0) ShowJavaManagerDialog(true);
+                if (Array.IndexOf(args, "--smoke-bake") >= 0) ShowBakeDialog(true);
                 if (Array.IndexOf(args, "--smoke-ui") >= 0)
                 {
                     log.Info("UI_SMOKE_OK");
@@ -335,7 +336,7 @@ namespace GalaxyKernelCore.UI
             AddNav(navHost, "settings", "游戏配置");
             AddNav(navHost, "keys", "按键映射");
             AddNavSection(navHost, "维护与高级");
-            AddNav(navHost, "features", "功能与优化");
+            AddNav(navHost, "features", "星核自研优化");
             AddNav(navHost, "backup", "备份与回滚");
             AddNav(navHost, "advanced", "高级");
 

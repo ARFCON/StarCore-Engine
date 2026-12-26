@@ -1,6 +1,6 @@
 # 星核引擎 Mod 适配接口（Galaxy Compat API）v1.0（C4 已实现；0.70.0 起发布；未实机）
 
-> Stale: 2026-12-25 已复核 ｜ 状态：**C4 已补全（B7 交付；0.70.0 起发布，0.70.1 当前仍为 v1.0）**：0.70.1 最终构建 EXIT=0、**TESTS 226/0（含 C4 55/55）**、`TEST_COMPILE_OK sources=77`、API jar 17 源/21 class/major 61；**未实机**，真实游戏 E2E/T9 实机热路径未测；0.70.1 最终离线验收 Test-GalaxyEnv 374/0、FastVerify 748/0（51.59s）；C1–C3 旧 359/359 与旧 Zulu25 构建为 0.70.0 历史快照（0.70.1 已改 Java 17+ 自备）；残余见 [UNFINISHED-0.70.1.md](UNFINISHED-0.70.1.md) §2/§3；完整验收见 [archive/DESIGN-0.70.0-COMPAT.md](archive/DESIGN-0.70.0-COMPAT.md) §6 与本文件 §11/§13；启动验证由用户最后自做，我方未实机启动。
+> Stale: 2026-12-26 已复核 ｜ 状态：**C4 已补全（B7 交付；0.70.0 起发布，0.70.1 与 0.71 开发版七轮仍为 v1.0）**；0.71 七轮恢复 FR / Hypernova / VramOptimizer 运行态（不随包分发/不下载/无组件工坊入口；六轮去组件化为历史），API 口径未变：0.70.1 最终构建 EXIT=0、**TESTS 226/0（含 C4 55/55）**、`TEST_COMPILE_OK sources=77`、API jar 17 源/21 class/major 61；**未实机**，真实游戏 E2E/T9 实机热路径未测；0.70.1 最终离线验收 Test-GalaxyEnv 374/0、FastVerify 748/0（51.59s）；C1–C3 旧 359/359 与旧 Zulu25 构建为 0.70.0 历史快照（0.70.1 已改 Java 17+ 自备）；残余见 [UNFINISHED-0.70.1.md](UNFINISHED-0.70.1.md) §2/§3；完整验收见 [archive/DESIGN-0.70.0-COMPAT.md](archive/DESIGN-0.70.0-COMPAT.md) §6 与本文件 §11/§13；启动验证由用户最后自做，我方未实机启动。
 > 单一源入口：[INDEX.md](../INDEX.md)
 > 读者：Starsector Mod 作者、整合包作者、星核引擎（galaxy-kernel）集成者
 > 公开约定：示例仅用占位符与仓库相对路径。`galaxy-compat.json` 是唯一 Mod 声明文件名（不使用其他别名）。
@@ -88,7 +88,7 @@
   "adapterJar": "jars/myoptimizer-compat.jar",
   "yields": ["render.genir-batch", "campaign.market.parallel"],
   "requires": [{ "id": "starsector_combat_turbo", "minVersion": "0.9.5" }],
-  "conflicts": [{ "id": "hypernova_infinite_engine", "action": "DISABLE_SELF", "reason": "两套渲染缓存互斥" }],
+  "conflicts": [{ "id": "com.example.othercache", "action": "DISABLE_SELF", "reason": "两套渲染缓存互斥" }],
   "parallel": { "denyClasses": ["com.example.myoptimizer.unsafe.*"], "mainThreadOnly": ["com.example.myoptimizer.BossAI"], "maxLanes": 2 },
   "batch": { "denyStages": ["ECONOMY"], "denyPhases": ["COMMODITY"] },
   "render": { "denyBatchClasses": ["com.example.myoptimizer.GlCustom"] },
@@ -205,7 +205,7 @@ public enum Verdict { ALLOW, DENY, DEFAULT }
 ## 9. 与星核环境配置、清理及自有注册表的关系
 
 - **不写 `enabled_mods.json`**：本接口输出 `CompatReport`（registered/active/disabled/failed/conflicts/yields/featureState）供星核环境/安装/首次启动事务使用；自动关闭重叠 Mod 的写操作由环境事务执行（备份→写→校验→回滚）。
-- **自有注册表**：重叠优化 Mod 的自动关闭由星核自有注册表决定（随包分发的声明式文件，覆盖 0.70.0 最新盘点：独立 Combat Turbo、SSOptimizer、StarsectorParallel、MixinFR/MixinLib、active-stats 等；FR/Hypernova/VramOptimizer/Mikohime 是星核托管组件，不在自动关闭名单；GraphicsLib/BoxUtil/Particle Engine/AITweaks/SpeedUp/Clean_Sector 只告警）。Mod 清单的 `conflicts` 只补充信息。
+- **自有注册表**：重叠优化 Mod 的自动关闭由星核自有注册表决定（随包分发的声明式文件，覆盖 0.70.0 最新盘点：独立 Combat Turbo、SSOptimizer、StarsectorParallel、MixinFR/MixinLib、active-stats 等；GraphicsLib/BoxUtil/Particle Engine/AITweaks/SpeedUp/Clean_Sector 只告警）。**0.71 七轮恢复 FR / Fast Rendering、Hypernova Infinite Engine、VramOptimizer 运行态（旧安装/备份文件由启动器按存在加载，安装器不再自动移除；仍不在自动关闭名单，不随包分发/不下载/无组件工坊入口；六轮彻底移除与自动迁移为历史）；Mikohime 自 0.70.0 已移除**。Mod 清单的 `conflicts` 只补充信息。
 - **被禁用 Mod 不加载适配器**：注册表禁用某 Mod 后，其 `galaxy-compat.json` 与适配器不再被读取/执行。
 - **与 converter/agent 的关系**：适配器只在 agent 兼容注册表与 converter 的 patch 决策加载点被读取/执行；v1.0 支持 `PatchPolicy` 让渡 converter 补丁/transformer（`disablePatches`/`yieldPatches`/`disableTransforms`），但不允许 adapter 执行任意写盘；修改转换器语义需新 API 主版本。
 - **与探针默认值**：接口不改变 W4 的探针/合批默认值；`render.frame-probe` 只支持让渡，不因声明自动开启探针。
@@ -284,7 +284,7 @@ jar --create --file <mod-root>/jars/myoptimizer-compat.jar -C build/classes . -C
 8. 与官方启动器/游戏的 Mod 加载、依赖检查、`enabled_mods.json` 回写交互未实测（C4 写操作 grep 仅读 `enabled_mods`）；清单 `conflicts`/`requires` 仅策略提示，不替代官方逻辑。
 9. 真实 92 Mod/旧存档/战斗场景兼容性未验证；Wave4 并行 AI 实机未验证；`-Dstarsector.galaxy.compat` 已由系统属性读取并测试模式语义，但未写入 launcher/config 界面。
 10. 第三方 GLCommand 合批扩展未开放（需单独安全评审）；`patch` 让渡的 requiredOk 分母扣减已离线 CLI 实测（required 不计被 yield 项；真实原版 starfarer_obf.jar compat check `requiredOk=0/0`、临时副本 marker 写入），真实 Mod/回滚脚本 4 类端到端未测。
-11. **B7 后残余**：真实游戏 E2E/渲染线程 GL/CT 实机战斗/性能 A/B；真实游戏空 mods 热路径开销；`onGameSessionStart` 为宿主初始化期调用而非游戏事件点；v1.0 无 `onReload`/热加载；同 id 多 provider 跳过语义；JDK17 未单独复跑；逐类字节码语义等价未证；Wave4 `required_ok=16/16` 实机认证、19 类 `SKIPPED_STRUCTURAL` 清单、用户报告 18/7/16/32 等外部参考未复跑。
+11. **B7 后残余**：真实游戏 E2E/渲染线程 GL/CT 实机战斗/性能 A/B；真实游戏空 mods 热路径开销；`onGameSessionStart` 为宿主初始化期调用而非游戏事件点；v1.0 无 `onReload`/热加载；同 id 多 provider 跳过语义；JDK17 未单独复跑；逐类字节码语义等价未证；Wave4 required guard 已于七轮最终认证 16/16（真实游戏实机仍未验证；用户报告 18/7/16/32 等外部参考未复跑）。
 ## 14. 参考与证据（仓库相对路径）
 
 - API 消费点与行为：`src/perf/galaxy/agent/GalaxyAgent.java:32-46,108-139`、`src/perf/galaxy/agent/GenirBatchTransformer.java:54-71,73-112,215-290`、`src/perf/galaxy/render/GenirCommandBatcher.java:16-61,89-97`、`src/perf/galaxy/batch/FrameBatch.java:30-73,96-112`、`src/perf/galaxy/campaign/Aggressive*Batch.java`（`enabled/preAdvance` 与 `FrameBatch` 调用点）、`src/perf/galaxy/parallel/PerfRuntime.java:67-115,130-176`、`agentsrc/io/combatturbo/agent/ai/CombatWorkerPool.java:38-68`、`agentsrc/perf/galaxy/agent/GalaxyCombinedAgent.java:11-27`、`src/perf/galaxy/convert/GalaxyJarConverter.java:44-47,72-105,107-138,140-166,172-220,223-245,254-300,320-355`。

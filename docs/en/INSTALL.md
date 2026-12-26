@@ -1,43 +1,19 @@
-<p align="right"><a href="../INSTALL.md">简体中文</a> | <a href="INSTALL.md">English</a></p>
+# Install, Upgrade and Uninstall (0.80.1 stable)
 
-# Install, Upgrade and Uninstall (0.71 development docs)
+> Stale: 2026-12-26 reviewed | Entry: [README.en.md](../../README.en.md) | Flags: [FLAGS.md](../FLAGS.md)
 
-> Stale: 2026-12-25 reviewed ｜ Single source: [INDEX.en.md](../../INDEX.en.md)
-> Version note: `main` development build **0.71.0 (placeholder)**; **the 0.71 development build is implemented and has passed local offline/scenario acceptance**; Release unpublished, latest stable release remains **[v0.70.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.70.1)**; real-machine, user-environment and real-network verification is not fully proven. Downloads use only the v0.70.1 Release.
+## Download & extract
+- **Console/launcher program**: extract `StarCore-Engine-v0.80.1-final.zip` to a separate directory outside the game folder; keep it as the package root for software updates.
+- **Mod zip**: `StarCore-Engine-v0.80.1-mod.zip` has top-level `galaxy-kernel/`; extract into the game `mods/` or install with the installer.
+- Bring your own Java 17+ (JRE/JDK); StarCore does not bundle, download or install Java.
 
-## 1. Requirements
-- 64-bit Windows; Starsector 0.98a-RC8; game root containing `starsector-core`.
-- A user-provided Java 17+ runtime (JRE/JDK, any vendor). StarCore does not download, install or bundle Java; below 17 blocks launch.
-- Close the game and official launcher before install/update; ensure write permission on the game root (use administrator launch if needed).
+## Install / upgrade
+1. Run `GalaxyKernelCore.exe`, select the game root containing `starsector-core`.
+2. Click One-click install/update; upgrades back up first and preserve existing user configuration (including `opaquePresent`, `genirBatch`, etc.).
+3. Click Launch game or run `GalaxyKernelLauncher.exe`; do not run `starsector.exe` directly.
+4. Optional components are downloaded from official Releases or imported as local zips only when manually selected in the component workshop; not installed by default.
 
-## 2. Where things go
-- **Console/launcher program**: extract `StarCore-Engine-v0.70.1-final.zip` to any separate directory (for example outside the game folder). This is the package root (`PackageRoot`); keep it for software updates.
-- **Mod zip**: `StarCore-Engine-v0.70.1-mod.zip` can be extracted separately into the game `mods/galaxy-kernel/` for manual installation or a mod manager.
-- **Game root**: the folder containing `starsector-core`; the console writes the StarCore mod, launcher copies and config there with backups first.
-
-## 3. Upgrading from older versions (0.62/0.70.x -> current)
-- Back up the whole game folder and `mods/galaxy-kernel/config` first; keep old backups such as `Miko_Rouge.bat.bak-galaxykernel-*`.
-- Download the stable package from the [v0.70.1 Release](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.70.1), extract the new program package, run `GalaxyKernelCore.exe`, select the game root and run "One-click install/update".
-- 0.70.1 removed the bundled component archive and Java distribution; existing components (FR/Hypernova/VramOptimizer) are not auto-deleted and can be manually installed/updated in the component workshop; VramOptimizer selects a compatible official release for the current game version.
-- The first upgrade from legacy properties to the JSON JAR status in 0.70.1 could hit a `patch-jar` failure and automatic rollback (a second install after rollback succeeded); back up first, retry after rollback, and keep logs if it fails.
-- Upgrades do not delete `saves`, user config or installed components; StarCore-rewritten `Miko_Rouge.bat` keeps a backup; other legacy launch files are not read or rewritten.
-
-## 4. Java runtime
-- 0.70.1 resolution order: `--java` -> StarCore config `javaPath` -> game `jre\bin\java(w).exe` -> `JAVA_HOME` -> `PATH`.
-- **Implemented in the 0.71 development build (local offline/scenario acceptance passed)**: automatic local Java discovery and switching — scans `JAVA_HOME`, `PATH`, game `jre`, registry, common install directories, user toolchain and `.jdks`, etc. in the background and caches results, showing version/vendor/path with deduplication; runtimes below 17 get a low-version hint/marked unavailable; home shows the active Java, saves `javaPath`, restores automatic mode, rescans and browses for `java.exe`; invalid selections fall back to automatic order; no download or installation of Java; C# fixtures 8/74/0 cover related tests; real-machine/user-environment/real multi-Java setups are not fully verified.
-
-## 5. Optional components (not in the package)
-- FR / Fast Rendering, Hypernova Infinite Engine and VramOptimizer are optional, unchecked by default and never force-installed; StarCore does not ship a `bundled/` archive.
-- Only after you manually select them in the component workshop are they downloaded from official GitHub Releases; failure does not block the game install flow; runtime compatibility is not verified on a real game.
-- The 0.71 development build implements VramOptimizer version matching (draft/prerelease filtered; clear error when no compatible release exists) and passed real-network Resolve **3/3** (`0.98a-RC8 -> v1.0.48 (0.98a-RC5)`, `0.98.5a-RC3 -> v1.0.51 (0.98.5a-RC3)`, `0.99a -> no compatible release error`; GitHub API rate limit remaining 36 at that run); C# fixtures 8/74/0 include VramVersionSelection tests; real-machine/other versions/network conditions are not fully verified.
-
-## 6. Uninstall
-- Use the uninstall entry in the game root or the console uninstall UI; supports `-DryRun` and per-item selection (engine, components, mod folder, restore JAR, purge user config, etc.).
-- By default user config, `saves` and `starcore-data` backups are kept; only explicit `-PurgeUserConfig` clears user config. The package root (for example a separately extracted `GalaxyKernel` directory) is kept by default and can be removed manually after confirmation.
-- Uninstall fixes S10 are implemented in the 0.71 development build and passed local offline/scenario acceptance (Release unpublished): `-RemoveFr` removes the 9 active FR files (`fr.jar`, `fr-resource-cache-agent.jar`, `fr.version.txt`, `fr.exe`, `fr.bat`, `fr.noterminal.bat`, `fr.readme.txt`, `fr.vmparams`, `FR_SS.ico`; backups and `fr-resource-cache` are kept, only `-PurgeUserConfig` clears the cache); `-RemoveModFolder` removes only `mods/galaxy-kernel` and the enabled id; `-RemoveEngine` performs full engine/launcher/log cleanup and restores the newest backed-up `Miko_Rouge.bat` when the current file has the StarCore rewrite signature (action `restore-miko-bat`, rule `UNINSTALL-MIKO-BAT`, transactional with rollback); no backup/mismatched signature/`-RemoveModFolder` alone leave the bat untouched; UI restore-JAR linkage and wording were updated. `Test-GalaxyEnv -SkipPwsh` 431/0, `FastVerify` 434/0 x2 = 868/0, UI verify 19/19 passed; real end-to-end is not fully verified.
-- Close the game and launcher before uninstalling; whether a modified original game JAR is restored still depends on the uninstall options (the 0.71 development UI links the restore-JAR checkbox with the engine option and shows wording; UI verify 19/19 smoke/layout dumps and screenshots passed; full manual clicking on a real machine is not fully verified).
-
-## 7. Verification and troubleshooting
-- After download, verify SHA256 against the Release asset page / SHA256SUMS; do not download from unofficial channels.
-- On install/launch failure, keep `starcore-data` backups and logs and follow [TROUBLESHOOTING.md](TROUBLESHOOTING.md); for missing or too-old Java see [FAQ.md](FAQ.md).
-
+## Uninstall / rollback
+- Uninstall preserves user config, saves and starsector-core backups by default; `-PurgeUserConfig` clears user config explicitly.
+- Compatibility fixes (frfix injection, font DDS cleanup, Miko_Rouge.bat rewrite, VIC fix) back up first and support rollback.
+- JAR backups/state stay in `starsector-core/`; mismatched JAR state triggers re-patching automatically.

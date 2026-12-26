@@ -2,6 +2,21 @@
 # GalaxyEnv.Plan.psm1 - read-only environment plan generation.
 Set-StrictMode -Off
 
+# Package-owned mod files compared by content for same-version hotfixes; config/ stays user-preserved.
+function Get-EnvModHashDiff([string]$PkgMod, [string]$LiveMod) {
+    $diff = New-Object System.Collections.ArrayList
+    if (-not (Test-Path -LiteralPath $PkgMod -PathType Container)) { return @() }
+    $base = (Resolve-Path -LiteralPath $PkgMod).Path.TrimEnd([char]92, [char]47)
+    foreach ($f in @(Get-ChildItem -LiteralPath $PkgMod -Recurse -File | Sort-Object FullName)) {
+        $rel = $f.FullName.Substring($base.Length + 1).Replace('\', '/')
+        if ($rel -match '(^|/)config/') { continue }
+        $live = Join-Path $LiveMod ($rel.Replace('/', '\'))
+        if (-not (Test-Path -LiteralPath $live -PathType Leaf)) { [void]$diff.Add($rel); continue }
+        if ((Get-EnvFileSha256 $live) -ne (Get-EnvFileSha256 $f.FullName)) { [void]$diff.Add($rel) }
+    }
+    return @($diff.ToArray())
+}
+
 function New-EnvPlan([hashtable]$Context) {
     $manifest = $Context.ManifestInfo.Manifest
     $gameRoot = $Context.GameRoot; $packageRoot = $Context.PackageRoot
@@ -83,13 +98,18 @@ function New-EnvPlan([hashtable]$Context) {
             $pkgModVersion = ""; try { $pv = Join-Path $pkgMod ([string]$manifest.mod.versionFile); if (Test-Path -LiteralPath $pv) { $pkgModVersion = ([System.IO.File]::ReadAllText($pv)).Trim() } } catch { }
             $expectedModVersion = $pkgModVersion; if (-not $expectedModVersion) { $expectedModVersion = $packageVersion }
             $plan.ModVersion = $expectedModVersion
-            $needMod = $false;
+            $needMod = $false; $modHashDiff = @()
             if (-not (Test-Path -LiteralPath $liveMod -PathType Container)) { $needMod = $true }
             elseif ($liveVersion -ne $expectedModVersion) { $needMod = $true }
             else {
                 foreach ($req in @("agent\galaxy-kernel-agent.jar", "jars\galaxy-kernel-mod.jar", "config\combat_turbo.properties", "mod_info.json")) { if (-not (Test-Path -LiteralPath (Join-Path $liveMod $req))) { $needMod = $true; break } }
+                if (-not $needMod) { $modHashDiff = @(Get-EnvModHashDiff -PkgMod $pkgMod -LiveMod $liveMod); if ($modHashDiff.Count -gt 0) { $needMod = $true; [void]$warnings.Add("MOD_HASH_MISMATCH " + ($modHashDiff -join ",")) } }
             }
-            if ($needMod) { [void]$actions.Add(@{ Id = "ensure-mod-galaxy-kernel"; Kind = "ensure-mod"; TargetRel = [string]$manifest.mod.dir; Summary = ("sync mod " + $expectedModVersion + " (live=" + $liveVersion + ")"); Owned = $true; Reversible = $true; RuleId = ""; Data = @{ Mode = "mod-dir"; SourceDir = $pkgMod; TargetDir = $liveMod; MergeFiles = @("config\galaxy-kernel.properties", "config\combat_turbo.properties") } }); $ensureModPlanned = $true }
+            if ($needMod) {
+                $modSummary = "sync mod $expectedModVersion (live=$liveVersion)"
+                if ($modHashDiff.Count -gt 0) { $modSummary += "; hash-mismatch=" + [string]$modHashDiff.Count }
+                [void]$actions.Add(@{ Id = "ensure-mod-galaxy-kernel"; Kind = "ensure-mod"; TargetRel = [string]$manifest.mod.dir; Summary = $modSummary; Owned = $true; Reversible = $true; RuleId = ""; Data = @{ Mode = "mod-dir"; SourceDir = $pkgMod; TargetDir = $liveMod; MergeFiles = @("config\galaxy-kernel.properties", "config\combat_turbo.properties") } }); $ensureModPlanned = $true
+            }
         }
     }
     $plan.UninstallAgentIds = @()
@@ -99,8 +119,6 @@ function New-EnvPlan([hashtable]$Context) {
         if ($uninstall) {
             $removeIds = @()
             if ($Context.RemoveEngine -or $Context.RemoveModFolder) { $removeIds += "galaxy_kernel" }
-            if ($Context.RemoveHypernova) { $removeIds += "hypernova_infinite_engine" }
-            if ($Context.RemoveVram) { $removeIds += "VramOptimizer" }
             if ($enabled.Exists -and $removeIds.Count -gt 0) {
                 $oldIds = @($enabled.Ids); $newIds = @($oldIds | Where-Object { $removeIds -notcontains $_ })
                 if ($newIds.Count -ne $oldIds.Count) { [void]$actions.Add(@{ Id = "edit-enabled-mods"; Kind = "edit-enabled-mods"; TargetRel = "mods/enabled_mods.json"; Summary = ("remove enabled ids: " + (($oldIds | Where-Object { $removeIds -contains $_ }) -join ",")); Owned = $true; Reversible = $true; RuleId = ""; Data = @{ NewIds = @($newIds); Removed = @($oldIds | Where-Object { $removeIds -contains $_ }); Added = @(); Disabled = @(); Restored = @() } }) }
@@ -284,9 +302,6 @@ function New-EnvPlan([hashtable]$Context) {
         $removeRels = New-Object System.Collections.ArrayList
         if ($Context.RemoveEngine -or $Context.RemoveModFolder) { foreach ($r0 in @("mods/galaxy-kernel")) { [void]$removeRels.Add(@{ Rel = $r0; RuleId = "UNINSTALL-ENGINE" }) } }
         if ($Context.RemoveEngine) { foreach ($r0 in @("GalaxyKernelLauncher.exe", "GalaxyKernelLauncherSilent.exe", "GalaxyKernelCore.exe", "galaxy-kernel-game-root.txt", "galaxy-kernel-launcher-update.log")) { [void]$removeRels.Add(@{ Rel = $r0; RuleId = "UNINSTALL-ENGINE" }) } }
-        if ($Context.RemoveFr) { $frRels = @("starsector-core/fr.jar", "starsector-core/fr-resource-cache-agent.jar", "starsector-core/fr.version.txt", "starsector-core/fr.exe", "starsector-core/fr.bat", "starsector-core/fr.noterminal.bat", "starsector-core/fr.readme.txt", "starsector-core/fr.vmparams", "starsector-core/FR_SS.ico"); if ($Context.PurgeUserConfig) { $frRels += "fr-resource-cache" }; foreach ($r0 in $frRels) { [void]$removeRels.Add(@{ Rel = $r0; RuleId = "UNINSTALL-FR" }) } }
-        if ($Context.RemoveHypernova) { [void]$removeRels.Add(@{ Rel = "mods/hypernova_infinite_engine"; RuleId = "UNINSTALL-HYPERNOVA" }) }
-        if ($Context.RemoveVram) { [void]$removeRels.Add(@{ Rel = "mods/VramOptimizer"; RuleId = "UNINSTALL-VRAM" }) }
         if ($Context.RemoveEngine) {
             $mikoBatNow = Join-Path $gameRoot 'Miko_Rouge.bat'
             if (Test-EnvMikoBatStarCoreRewritten $mikoBatNow) {
@@ -314,6 +329,7 @@ function New-EnvPlan([hashtable]$Context) {
         }
     }
     # ---- patch-jar ----
+    $repatchPlanned = $false
     if (-not $uninstall) {
         if ($Context.SkipJarPatch) { [void]$skipped.Add(@{ ruleId = "PATCH-JAR"; path = "starsector-core/starfarer_obf.jar"; reason = "SKIP_JAR_PATCH" }) }
         else {
@@ -322,11 +338,32 @@ function New-EnvPlan([hashtable]$Context) {
             if (-not (Test-Path -LiteralPath $cj -PathType Leaf)) { $cj = Join-Path $packageRoot "dist\galaxy-converter.jar" }
             $obf = Join-Path $gameRoot "starsector-core\starfarer_obf.jar"
             $statePath = Join-Path $gameRoot ([string]$manifest.jar.stateFile).Replace("/", "\")
+            $fingerprint = Get-EnvJarSourceFingerprint -PackageRoot $packageRoot -Manifest $manifest
             $alreadyPatched = $false
-            if ((Test-Path -LiteralPath $statePath -PathType Leaf) -and (Test-Path -LiteralPath $obf -PathType Leaf)) {
-                try { $st = Read-EnvJson $statePath; if (([string]$st.engineVersion -eq [string]$manifest.engineVersion) -and ([string]$st.jarSha256 -eq (Get-EnvFileSha256 $obf))) { $alreadyPatched = $true } } catch { }
+            $hasPatchArtifacts = $false
+            if (Test-Path -LiteralPath $statePath -PathType Leaf) { $hasPatchArtifacts = $true }
+            $convBackup = Join-Path (Split-Path -Parent $obf) "starfarer_obf.jar.galaxy-kernel.bak"
+            if (Test-Path -LiteralPath $convBackup -PathType Leaf) { $hasPatchArtifacts = $true }
+            if ((Test-Path -LiteralPath $obf -PathType Leaf) -and (Test-Path -LiteralPath $statePath -PathType Leaf)) {
+                try {
+                    $st = Read-EnvJson $statePath
+                    if (([string]$st.engineVersion -eq [string]$manifest.engineVersion) -and ([string]$st.jarSha256 -eq (Get-EnvFileSha256 $obf)) -and ([string]$st.sourceFingerprint -eq $fingerprint)) { $alreadyPatched = $true }
+                } catch { }
             }
-            if ((Test-Path -LiteralPath $conv -PathType Leaf) -and (Test-Path -LiteralPath $obf -PathType Leaf) -and (Test-Path -LiteralPath $cj -PathType Leaf) -and (-not $alreadyPatched)) { [void]$actions.Add(@{ Id = "patch-jar"; Kind = "patch-jar"; TargetRel = "starsector-core/starfarer_obf.jar"; Summary = "patch starfarer_obf.jar via converter"; Owned = $true; Reversible = $true; RuleId = ""; Data = @{ Script = $conv; GameRoot = $gameRoot } }) }
+            if (-not $hasPatchArtifacts -and (Test-Path -LiteralPath $obf -PathType Leaf) -and (Test-EnvJarHasEntry -JarPath $obf -EntryName "perf/galaxy/converter.info")) { $hasPatchArtifacts = $true }
+            if ((Test-Path -LiteralPath $conv -PathType Leaf) -and (Test-Path -LiteralPath $obf -PathType Leaf) -and (Test-Path -LiteralPath $cj -PathType Leaf) -and (-not $alreadyPatched)) {
+                if ($hasPatchArtifacts) {
+                    if (Test-Path -LiteralPath $convBackup -PathType Leaf) {
+                        [void]$actions.Add(@{ Id = "repatch-jar"; Kind = "repatch-jar"; TargetRel = "starsector-core/starfarer_obf.jar"; Summary = "refresh starfarer_obf.jar patch for new source fingerprint"; Owned = $true; Reversible = $true; RuleId = ""; Data = @{ Script = $conv; GameRoot = $gameRoot } })
+                        $repatchPlanned = $true
+                    } else {
+                        [void]$warnings.Add("PATCH-JAR:REPATCH_BACKUP_MISSING")
+                        [void]$skipped.Add(@{ ruleId = "PATCH-JAR"; path = "starsector-core/starfarer_obf.jar"; reason = "REPATCH_BACKUP_MISSING" })
+                    }
+                } else {
+                    [void]$actions.Add(@{ Id = "patch-jar"; Kind = "patch-jar"; TargetRel = "starsector-core/starfarer_obf.jar"; Summary = "patch starfarer_obf.jar via converter"; Owned = $true; Reversible = $true; RuleId = ""; Data = @{ Script = $conv; GameRoot = $gameRoot } })
+                }
+            }
             elseif ($alreadyPatched) { [void]$skipped.Add(@{ ruleId = "PATCH-JAR"; path = "starsector-core/starfarer_obf.jar"; reason = "ALREADY_PATCHED" }) }
             else { [void]$skipped.Add(@{ ruleId = "PATCH-JAR"; path = "starsector-core/starfarer_obf.jar"; reason = "CONVERTER_OR_JAR_MISSING" }) }
         }
@@ -340,7 +377,7 @@ function New-EnvPlan([hashtable]$Context) {
             foreach ($er in @($req.Errors)) { if ($er) { [void]$warnings.Add([string]$er) } }
             if ($req.Required) {
                 $hasFrfix = $false
-                if (Test-Path -LiteralPath $obf -PathType Leaf) { $hasFrfix = Test-EnvJarHasEntry -JarPath $obf -EntryName "frfix/CsvFix.class" }
+                if ((-not $repatchPlanned) -and (Test-Path -LiteralPath $obf -PathType Leaf)) { $hasFrfix = Test-EnvJarHasEntry -JarPath $obf -EntryName "frfix/CsvFix.class" }
                 if ($hasFrfix) { [void]$skipped.Add(@{ ruleId = "FRFIX"; path = "starsector-core/starfarer_obf.jar"; reason = "FRFIX-PRESENT" }) }
                 elseif (-not (Test-Path -LiteralPath $obf -PathType Leaf)) { [void]$skipped.Add(@{ ruleId = "FRFIX"; path = "starsector-core/starfarer_obf.jar"; reason = "CORE_JAR_MISSING" }) }
                 else {

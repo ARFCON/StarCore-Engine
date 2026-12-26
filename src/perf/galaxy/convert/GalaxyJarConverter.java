@@ -4,7 +4,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.StringReader;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -46,7 +48,7 @@ public final class GalaxyJarConverter {
     private static final String BACKUP_SUFFIX = ".galaxy-kernel.bak";
     private static final String STATE_SUFFIX = ".galaxy-kernel.state";
     private static final String MARKER = "perf/galaxy/converter.info";
-    private static final String CONVERTER_VERSION = "2026-12-19.5";
+    private static final String CONVERTER_VERSION = "2026-12-26.1";
     private static final long FIXED_ENTRY_TIME = 1609459200000L;
     private static final Map<String, String> TARGETS = targets();
 
@@ -499,9 +501,11 @@ public final class GalaxyJarConverter {
         if (!Files.isRegularFile(backup)) {
             throw new IOException("backup not found: " + backup);
         }
-        Properties metadata = readState(state);
-        String originalSha = metadata == null ? null : metadata.getProperty("originalSha256");
-        String patchedSha = metadata == null ? null : metadata.getProperty("patchedSha256");
+        String originalSha = stateValue(state, "originalSha256");
+        String patchedSha = stateValue(state, "patchedSha256");
+        if (patchedSha == null) {
+            patchedSha = stateValue(state, "jarSha256");
+        }
         if (originalSha != null && !originalSha.equals(sha256(backup))) {
             throw new IOException("backup hash mismatch; backup retained for inspection");
         }
@@ -568,6 +572,29 @@ public final class GalaxyJarConverter {
             properties.load(input);
         }
         return properties;
+    }
+
+    private static String stateValue(Path state, String key) throws IOException {
+        if (!Files.isRegularFile(state)) {
+            return null;
+        }
+        String text = new String(Files.readAllBytes(state), StandardCharsets.UTF_8);
+        Properties properties = new Properties();
+        try {
+            properties.load(new StringReader(text));
+        } catch (Exception ignored) {
+        }
+        String value = properties.getProperty(key);
+        if (value != null) {
+            return value;
+        }
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:\\s*\"([^\"]*)\"")
+                .matcher(text);
+        if (!matcher.find()) {
+            return null;
+        }
+        return matcher.group(1).replace("\\/", "/");
     }
 
     private static boolean hasEntry(Path jar, String name) throws IOException {

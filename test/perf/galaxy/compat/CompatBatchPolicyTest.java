@@ -72,7 +72,10 @@ public final class CompatBatchPolicyTest {
             Method method = AggressiveMarketBatch.class.getDeclaredMethod("mergePhases");
             method.setAccessible(true);
             Object hostDefault = method.invoke(null);
-            CompatTestSupport.check(Boolean.FALSE.equals(hostDefault), "suggestion does not override host safe default: " + hostDefault);
+            CompatTestSupport.check(Boolean.TRUE.equals(hostDefault), "host default follows config (merge on): " + hostDefault);
+            System.setProperty("starsector.galaxy.mergeMarketPhases", "false");
+            Object hostOptOut = method.invoke(null);
+            CompatTestSupport.check(Boolean.FALSE.equals(hostOptOut), "suggestion must not override host opt-out: " + hostOptOut);
             System.setProperty("starsector.galaxy.mergeMarketPhases", "true");
             Object hostOptIn = method.invoke(null);
             CompatTestSupport.check(Boolean.TRUE.equals(hostOptIn), "host property remains the decision point");

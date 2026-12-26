@@ -7,6 +7,8 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
+import perf.galaxy.batch.BatchDiagnostics;
+import perf.galaxy.batch.BatchPhase;
 import perf.galaxy.compat.CompatRuntime;
 import perf.galaxy.config.GalaxySettings;
 import perf.galaxy.parallel.PerfRuntime;
@@ -21,7 +23,7 @@ public final class AggressiveScriptBatch {
     private AggressiveScriptBatch() { }
 
     public static boolean enabled() {
-        if (!AggressiveFleetBatch.enabled()) {
+        if (!AggressiveFleetBatch.enabled() || BatchDiagnostics.isTripped(BatchPhase.SCRIPT)) {
             cachedEnabled = false;
             cachedAt = System.currentTimeMillis();
             return false;
@@ -35,7 +37,7 @@ public final class AggressiveScriptBatch {
         long now = System.currentTimeMillis();
         if (now - cachedAt < 1000L) return cachedEnabled;
         cachedAt = now;
-        cachedEnabled = GalaxySettings.getBoolean("aggressiveScriptParallel", false);
+        cachedEnabled = GalaxySettings.getBoolean("aggressiveScriptParallel", true);
         return cachedEnabled;
     }
 
@@ -91,7 +93,10 @@ public final class AggressiveScriptBatch {
             });
         } catch (Throwable thrown) { failure = thrown; }
         finally { RUNNING.remove(); }
-        if (failure != null) for (int i = 0; i < jobs.size(); i++) if (!done[i]) set.remove(jobs.get(i));
+        if (failure != null) {
+            BatchDiagnostics.trip("aggressive-script", BatchPhase.SCRIPT, failure);
+            for (int i = 0; i < jobs.size(); i++) if (!done[i]) set.remove(jobs.get(i));
+        }
         PRE.set(set);
     }
 }
