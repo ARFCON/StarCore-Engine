@@ -3,21 +3,21 @@
 # 星核引擎 · 单一源索引
 
 > Stale: 2026-12-26 已复核
-> 当前状态：**0.80.1 正式版已发布**（2026-12-26，[GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1)）；整合 0.71/0.80.0 十轮与 r11/r12 热修（Vulkan B 透明修复与战斗性能 A/B、`opaquePresent`/`genirBatch` 开关、自研 Vulkan B 署名与借鉴声明）。本地离线/场景验收与用户实机 A/B 已通过；完整游戏流程、GPU 帧时基准、旧存档与 92 Mod 全量回归未全证，详见 [LIMITATIONS.md](docs/LIMITATIONS.md)。
-> 最终包大小/SHA256 以 GitHub Release 资产与仓库 `SHA256SUMS.txt` 为准；0.80.1 两资产为 `StarCore-Engine-v0.80.1-final.zip` 与 `StarCore-Engine-v0.80.1-mod.zip`（下载后请自行计算 SHA256 比对）。
+> 当前状态：**0.80.2 正式版已发布**（2026-12-26，[GitHub Release v0.80.2](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.2)）；整合 0.71/0.80.0 十轮与 r11/r12 热修（Vulkan B 透明修复与战斗性能 A/B、`opaquePresent`/`genirBatch` 开关、自研 Vulkan B 署名与借鉴声明）。本地离线/场景验收与用户实机 A/B 已通过；完整游戏流程、GPU 帧时基准、旧存档与 92 Mod 全量回归未全证，详见 [LIMITATIONS.md](docs/LIMITATIONS.md)。
+> 最终包大小/SHA256 以 GitHub Release 资产与仓库 `SHA256SUMS.txt` 为准；0.80.2 两资产为 `StarCore-Engine-v0.80.2-final.zip` 与 `StarCore-Engine-v0.80.2-mod.zip`（下载后请自行计算 SHA256 比对）。
 
 ## 先看这里
 - 用户入口：[README.md](README.md) ｜ [English](README.en.md)
 - 文档总目录：[docs/README.md](docs/README.md) ｜ [English docs](docs/README.en.md)
-- 下载：[GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1)（`final.zip` + `-mod.zip`，不包含 Java 或组件包）
+- 下载：[GitHub Release v0.80.2](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.2)（`final.zip` + `-mod.zip`，不包含 Java 或组件包）
 - 自研 Vulkan B 署名与借鉴要求：[docs/VULKAN-ATTRIBUTION.md](docs/VULKAN-ATTRIBUTION.md)
 
-## 0.80.1 正式版（已发布）
+## 0.80.2 正式版（已发布）
 - 主要变化与完整说明：[README.md](README.md)（Java 自动检测/切换、主页整合与折叠小球去置顶、FleetCounts 回退、VO 版本匹配、Moci RenderGuard、Vulkan B + OpaqueSwapGuard、六项激进并行默认开启与安全回退、玩家舰船参战、S10 卸载修复、自研 Vulkan B 署名）。
 - 用户文档：[QUICKSTART](docs/QUICKSTART.md) ｜ [INSTALL](docs/INSTALL.md) ｜ [FAQ](docs/FAQ.md) ｜ [TROUBLESHOOTING](docs/TROUBLESHOOTING.md)
 - English: [Quick Start](docs/en/QUICKSTART.md) ｜ [Install](docs/en/INSTALL.md) ｜ [FAQ](docs/en/FAQ.md) ｜ [Troubleshooting](docs/en/TROUBLESHOOTING.md)
 - 验证与边界：[TESTING.md](docs/TESTING.md) ｜ [LIMITATIONS.md](docs/LIMITATIONS.md) ｜ [UNFINISHED-0.70.1.md](docs/UNFINISHED-0.70.1.md)（历史缺口清单）
-- 0.80.1 本地验证：构建 exit 0、`MAIN_COMPILE_OK sources=236`、`TESTS passed=309 failed=0`；C# 夹具 17/17、263/0；`Test-GalaxyEnv -SkipPwsh` 497/0；安装/启动器/卸载 15/15；UI 35/35；`FastVerify ps51 500/0 + pwsh7 500/0`（62.93s）；打包报告 85 PASS/0 FAIL。详见 [TESTING.md](docs/TESTING.md) §0。
+- 0.80.2 本地验证：构建 exit 0、`MAIN_COMPILE_OK sources=238`、`TESTS passed=313 failed=0`；C# 夹具 17/17、263/0；`Test-GalaxyEnv -SkipPwsh` 497/0；安装/启动器/卸载 15/15；UI 35/35；`FastVerify ps51 500/0 + pwsh7 500/0`（72.44s）；打包校验全部通过。详见 [TESTING.md](docs/TESTING.md) §0。
 - Vulkan B 战斗性能 A/B（用户实机）：关 `opaquePresent` 无差异；关 `genirBatch` 差不多/主观略顺（未证明）；临时移除 `fr.jar` 明显更卡 → 保留 FR、守卫与默认优化；Vulkan B 仍为实验方案，轻微卡顿更像 Zink 翻译/管线开销，GPU 帧时基准未测。
 
 ## 文档与配置

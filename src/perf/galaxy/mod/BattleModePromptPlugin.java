@@ -21,6 +21,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import perf.galaxy.render.BattleRenderGuidance;
 import perf.galaxy.render.BattleRenderMode;
+import perf.galaxy.render.RenderBackendState;
+import perf.galaxy.render.ZinkProbe;
 
 /** Per-battle render mode flow: in-game selector, Vulkan B guidance and temp-save policy by battle context. */
 public final class BattleModePromptPlugin extends BaseCampaignPlugin {
@@ -31,6 +33,7 @@ public final class BattleModePromptPlugin extends BaseCampaignPlugin {
     private boolean scriptAttached;
     private boolean startupApplied;
     private boolean afterBattlePrompt;
+    private final PendingModeChoice pendingModeChoice = new PendingModeChoice();
 
     public BattleModePromptPlugin() {
         try {
@@ -119,11 +122,15 @@ public final class BattleModePromptPlugin extends BaseCampaignPlugin {
         return consume;
     }
 
+    /** Must run on the game main thread: precomputes GL-derived dialog status before Swing EDT display. */
     boolean showModeDialog() {
         try {
             if (Global.getSector() == null || Global.getSector().getPlayerFleet() == null) return false;
             if (DesktopModeDialog.isShowing()) return false;
-            boolean shown = DesktopModeDialog.show(this);
+            String selected = BattleRenderMode.selectedMode();
+            BattleRenderGuidance.Status status = BattleRenderGuidance.status(selected,
+                    RenderBackendState.read(), ZinkProbe.isZinkActive());
+            boolean shown = DesktopModeDialog.show(this, selected, status);
             if (shown) log("desktop render mode dialog shown (always-on-top)");
             return shown;
         } catch (Throwable failure) {
@@ -132,6 +139,18 @@ public final class BattleModePromptPlugin extends BaseCampaignPlugin {
         }
     }
 
+    /** Queues a UI mode choice off the GL thread; the main-thread prompt script applies it. */
+    void queueModeSelection(final String selectedMode) {
+        pendingModeChoice.offer(selectedMode);
+    }
+
+    /** Drains a queued choice on the game main thread (GL context available). */
+    void applyPendingModeSelection() {
+        String pending = pendingModeChoice.poll();
+        if (pending != null) onModeSelected(pending);
+    }
+
+    /** Applies a mode on the game main thread; UI callbacks must use queueModeSelection instead. */
     void onModeSelected(final String selectedMode) {
         try {
             String mode = selectedMode == null ? "" : selectedMode.trim().toLowerCase();

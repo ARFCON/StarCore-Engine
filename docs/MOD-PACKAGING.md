@@ -1,10 +1,16 @@
-# Mod、安装与打包（0.70.1 / 0.80.1 正式版）
+# Mod、安装与打包（0.80.2 正式版；历史基线 0.70.1 / 0.80.1）
 
-> Stale: 2026-12-26 已复核 ｜ 单一源入口：[INDEX.md](../INDEX.md) ｜ 相关：[BAKING.md](BAKING.md)、[GAME-CONFIG.md](GAME-CONFIG.md)、[COMPLIANCE.md](COMPLIANCE.md)
+> Stale: 2026-12-26 已复核 ｜ 单一源入口：[INDEX.md](../INDEX.md) ｜ 相关：[BAKING.md](BAKING.md)、[GAME-CONFIG.md](GAME-CONFIG.md)、[COMPLIANCE.md](COMPLIANCE.md) ｜ 0.80.2 已发布 GitHub Release v0.80.2
+
+## 0. 0.80.2 更新（2026-12-26）
+
+- **状态**：配置/Mod/引擎/安装器/发布包统一 **0.80.2**；在 0.80.1 基础上合入 Vulkan B 一直回退正式修复（r13）：`BattleModePromptScript` 实现 `MainThreadScript` 并由 `AggressiveScriptBatch` 跳过；`DesktopModeDialog` 改用主线程预计算状态，选择入 `PendingModeChoice` 队列由主线程脚本排空；新增 4 个线程/队列回归测试。
+- **版本一致性**：`config/engine-version.txt`、`config/env-manifest.json`、`config/migrations.json`、`mod/galaxy-kernel/mod_info.json`、`mod/galaxy-kernel/engine-version.txt`、`shared/EnvContract.cs`、`scripts/lib/GalaxyEnv.Common.psm1` 与验收夹具统一 0.80.2。
+- **验证**：`build.ps1` EXIT=0（`MAIN_COMPILE_OK sources=238`、`AGENT_JAR_OK bytes=882176`、`COMBINED_AGENT_JAR_OK bytes=1836503`、`TESTS passed=313 failed=0`、`TEST_COMPILE_OK sources=100`）；C# 17/17（263/0）；Env 497/0；ILA 15/15；UI 35/35；FastVerify ps51 500/0 + pwsh7 500/0（72.44s）。
 
 ## 1. Mod 包结构
 
-- `mod/galaxy-kernel/`：`mod_info.json`、`engine-version.txt`（0.80.1）、`agent/galaxy-kernel-agent.jar`、`jars/galaxy-kernel-mod.jar`、`config/galaxy-kernel.properties`、`config/combat_turbo.properties`、README/许可/THIRD-PARTY-ASM；`modsrc/perf/galaxy/mod/` 仅含 `GalaxyKernelModPlugin`；九轮起 `BattleModePromptPlugin` 位于 `src/perf/galaxy/mod/`，编入 agent 与 combined agent jar（系统类加载器经 `-javaagent` 可见），mod 前端 jar 不再含该类。七轮恢复组件运行态但不把组件二进制放入本 Mod 目录。
+- `mod/galaxy-kernel/`：`mod_info.json`、`engine-version.txt`（0.80.2）、`agent/galaxy-kernel-agent.jar`、`jars/galaxy-kernel-mod.jar`、`config/galaxy-kernel.properties`、`config/combat_turbo.properties`、README/许可/THIRD-PARTY-ASM；`modsrc/perf/galaxy/mod/` 仅含 `GalaxyKernelModPlugin`；九轮起 `BattleModePromptPlugin` 位于 `src/perf/galaxy/mod/`，编入 agent 与 combined agent jar（系统类加载器经 `-javaagent` 可见），mod 前端 jar 不再含该类。七轮恢复组件运行态但不把组件二进制放入本 Mod 目录。
 - 发布 `mod.zip` 根前缀 `galaxy-kernel/`；由 `New-ReleasePackage.ps1` 打包并校验条目。
 - Mod 启用 ID 为 `galaxy_kernel`；安装/修复时确保在 `mods/enabled_mods.json` 中启用；版本与包内非 `config/` 文件哈希完全一致时再次安装 `ENV_NOOP`；同版本但内容哈希不同（热修包）会触发 `ensure-mod` 同步（0.80.1，见 §2.1）。0.80.1 安装/更新不自动移除旧组件启用项 `hypernova_infinite_engine`/`VramOptimizer`；八轮恢复组件工坊与手动可选组件安装（见 §2.5）。
 

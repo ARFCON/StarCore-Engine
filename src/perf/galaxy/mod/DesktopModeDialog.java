@@ -18,9 +18,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import perf.galaxy.render.BattleRenderGuidance;
-import perf.galaxy.render.BattleRenderMode;
 import perf.galaxy.render.RenderBackendState;
-import perf.galaxy.render.ZinkProbe;
 
 /** External always-on-top render mode chooser (replaces the in-game Vulkan menu). */
 final class DesktopModeDialog {
@@ -35,12 +33,13 @@ final class DesktopModeDialog {
 
     static boolean isShowing() { return showing; }
 
-    static synchronized boolean show(final BattleModePromptPlugin plugin) {
+    static synchronized boolean show(final BattleModePromptPlugin plugin, final String selected,
+                                     final BattleRenderGuidance.Status status) {
         if (showing) return false;
         showing = true;
         try {
             SwingUtilities.invokeLater(new Runnable() {
-                @Override public void run() { showNow(plugin); }
+                @Override public void run() { showNow(plugin, selected, status); }
             });
         } catch (Throwable failure) {
             showing = false;
@@ -50,9 +49,10 @@ final class DesktopModeDialog {
         return true;
     }
 
-    private static void showNow(final BattleModePromptPlugin plugin) {
+    private static void showNow(final BattleModePromptPlugin plugin, final String selected,
+                                final BattleRenderGuidance.Status status) {
         try {
-            JPanel panel = buildPanel();
+            JPanel panel = buildPanel(selected, status);
             Object[] options = new Object[] { OPTION_VULKAN, OPTION_A, OPTION_VANILLA, OPTION_CLOSE };
             JOptionPane pane = new JOptionPane(panel, JOptionPane.PLAIN_MESSAGE,
                     JOptionPane.DEFAULT_OPTION, null, options, options[0]);
@@ -63,7 +63,7 @@ final class DesktopModeDialog {
             Object value = pane.getValue();
             BattleModePromptPlugin.log("desktop mode dialog choice=" + value);
             String mode = modeFor(value);
-            if (mode != null) plugin.onModeSelected(mode);
+            if (mode != null) plugin.queueModeSelection(mode);
         } catch (Throwable failure) {
             BattleModePromptPlugin.log("desktop mode dialog failed: " + failure);
         } finally {
@@ -71,10 +71,7 @@ final class DesktopModeDialog {
         }
     }
 
-    private static JPanel buildPanel() {
-        String selected = BattleRenderMode.selectedMode();
-        BattleRenderGuidance.Status status = BattleRenderGuidance.status(selected,
-                RenderBackendState.read(), ZinkProbe.isZinkActive());
+    private static JPanel buildPanel(final String selected, final BattleRenderGuidance.Status status) {
         StringBuilder html = new StringBuilder(1024);
         html.append("<html><body style='width:620px;font-family:Microsoft YaHei UI;color:#d6e4f0'>");
         html.append("<span style='font-size:20px;font-weight:bold;color:#ffc440'>")

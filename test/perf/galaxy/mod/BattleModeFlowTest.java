@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import perf.galaxy.campaign.MainThreadScript;
 import perf.galaxy.render.BattleRenderGuidance;
 import perf.galaxy.test.TestRunner;
 
@@ -22,6 +23,35 @@ public final class BattleModeFlowTest {
         runner.run("battle-flow-fallback-and-restart-notices", BattleModeFlowTest::fallbackAndRestart);
         runner.run("battle-flow-apply-exception-notice", BattleModeFlowTest::applyFailure);
         runner.run("battle-prompt-plugin-has-no-swing", BattleModeFlowTest::noSwing);
+        runner.run("battle-prompt-script-main-thread-marker", BattleModeFlowTest::mainThreadMarker);
+        runner.run("battle-mode-choice-queue-transfer", BattleModeFlowTest::queuedChoiceTransfer);
+        runner.run("desktop-dialog-no-gl-probe-or-inline-apply", BattleModeFlowTest::desktopDialogThreading);
+    }
+
+    private static void mainThreadMarker() {
+        assertTrue(MainThreadScript.class.isAssignableFrom(BattleModePromptScript.class));
+    }
+
+    private static void queuedChoiceTransfer() {
+        PendingModeChoice pending = new PendingModeChoice();
+        assertEquals(null, pending.poll());
+        pending.offer("vulkan");
+        pending.offer("a");
+        assertEquals("a", pending.poll());
+        assertEquals(null, pending.poll());
+    }
+
+    private static void desktopDialogThreading() {
+        String dialog = classText(DesktopModeDialog.class);
+        assertTrue(!dialog.contains("ZinkProbe"));
+        assertTrue(!dialog.contains("BattleRenderMode"));
+        assertTrue(!dialog.contains("onModeSelected"));
+        assertTrue(dialog.contains("queueModeSelection"));
+        String plugin = classText(BattleModePromptPlugin.class);
+        assertTrue(plugin.contains("applyPendingModeSelection"));
+        assertTrue(plugin.contains("queueModeSelection"));
+        String script = classText(BattleModePromptScript.class);
+        assertTrue(script.contains("applyPendingModeSelection"));
     }
 
     private static void contextClassification() {

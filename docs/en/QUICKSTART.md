@@ -1,9 +1,9 @@
 <p align="right"><a href="../QUICKSTART.md">简体中文</a> | <a href="QUICKSTART.md">English</a></p>
 
-# Quick Start (0.80.1 release docs)
+# Quick Start (0.80.2 release docs)
 
 > Stale: 2026-12-26 reviewed ｜ Single source: [INDEX.en.md](../../INDEX.en.md)
-> Version note: **v0.80.1 is released** (2026-12-26, [GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1)); local offline/scenario acceptance and user real-machine A/B passed; full game flow, GPU frame-time baselines, old-save and full 92-mod regression are not fully verified (see [LIMITATIONS.md](../LIMITATIONS.md)); Vulkan B remains experimental (see [VULKAN-ATTRIBUTION.md](../VULKAN-ATTRIBUTION.md)).
+> Version note: **v0.80.2 is released** (2026-12-26, [GitHub Release v0.80.2](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.2)); local offline/scenario acceptance and user real-machine A/B passed; full game flow, GPU frame-time baselines, old-save and full 92-mod regression are not fully verified (see [LIMITATIONS.md](../LIMITATIONS.md)); Vulkan B remains experimental (see [VULKAN-ATTRIBUTION.md](../VULKAN-ATTRIBUTION.md)).
 
 ## Prerequisites
 - Windows 10/11 (64-bit).
@@ -12,14 +12,14 @@
 - For optional components (FR / Hypernova / VramOptimizer), access to GitHub is required.
 
 ## Three steps
-1. **Get the program**: download `StarCore-Engine-v0.80.1-final.zip` and/or `mod.zip` from [GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1), verify SHA256, and extract to any directory (not inside the game `starsector-core`). 0.80.0/0.71 are historical development names with no separate package or download link.
+1. **Get the program**: download `StarCore-Engine-v0.80.2-final.zip` and/or `mod.zip` from [GitHub Release v0.80.2](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.2), verify SHA256, and extract to any directory (not inside the game `starsector-core`). 0.80.0/0.71 are historical development names with no separate package or download link.
 2. **Select the game directory and install**: run `GalaxyKernelCore.exe`, use "Select / identify directory" to locate the game root containing `starsector-core`, confirm Java 17+ is available, then click "One-click install / update". Backups are made before install/repair and failures roll back.
 3. **Launch the game**: click "Launch game" (or "Priority launch" under advanced). The launcher builds arguments itself, keeping the four verification-disable flags and `useLegacyMergeSort`; pre-launch read-only compatibility checks log `COMPAT_OK`/`COMPAT_WARN` and warn without blocking.
 
-## 0.80.1 release experience changes (published)
+## 0.80.2 release experience changes (published)
 - **Java auto-discovery and switching**: scans local Java in the background and caches results; runtimes below 17 get a low-version hint/marked unavailable; the home page shows the active Java; a dialog lists candidates (version/vendor/path), allowing selection and saving `javaPath`, restoring automatic mode, rescanning or browsing for `java.exe`; an invalid selection falls back to automatic order; no Java download or installation.
 - **Homepage integration**: overview with 3 primary actions (one-click install/update, launch game, select/identify directory) + 3 status cards (game directory/Java/components) + 6 common tiles (Java manager/component workshop/mod manager/game configuration/features and optimization/backup and rollback); no scrolling at 1280x920, scrollable at 1000x680, no overlap; low-frequency/dangerous actions move under More/Advanced.
-- 0.80.1 was released on 2026-12-26 ([GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1)); local offline/scenario acceptance and user real-machine A/B passed; full game flow/GPU frame-time baselines/full old-save regression are not fully verified. See root [README.en.md](../../README.en.md) and [LIMITATIONS.md](LIMITATIONS.md) for implemented content and unverified boundaries.
+- 0.80.2 was released on 2026-12-26 ([GitHub Release v0.80.2](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.2)); local offline/scenario acceptance and user real-machine A/B passed; full game flow/GPU frame-time baselines/full old-save regression are not fully verified. See root [README.en.md](../../README.en.md) and [LIMITATIONS.md](LIMITATIONS.md) for implemented content and unverified boundaries.
 - **Fold ball and windows**: only window topmost is removed (`TopMost=false`/Owner); the fold ball is kept and the startup-collapsed geometry is fixed; the external topmost Swing render-mode dialog (r11) and in-game `InteractionDialog` provide mode selection/recommendation.
 - **Vulkan B (Mesa Zink, experimental)**: select it in the launcher/console, save progress, fully exit and restart with the StarCore launcher; the in-game `InteractionDialog` gives a 5-step guide. `opaquePresent=true` and `genirBatch=true` (79 keys) can be A/B tested in `mods/galaxy-kernel/config/galaxy-kernel.properties`; restart after changes.
 - **Keep FR and default optimizations**: A/B showed temporarily removing `fr.jar` is noticeably worse -> keep FR, the transparency guard and default optimizations; Vulkan B remains experimental, minor stutter is more likely Zink translation/pipeline overhead, and no GPU frame-time baseline was measured. Do not delete FR.

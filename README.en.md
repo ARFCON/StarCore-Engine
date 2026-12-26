@@ -2,10 +2,10 @@
 
 # StarCore Engine
 
-![Release](https://img.shields.io/badge/release-v0.80.1%20stable-blue) ![Main](https://img.shields.io/badge/main-0.80.1-blue) ![Starsector](https://img.shields.io/badge/Starsector-0.98a--RC8-2f6f8f) ![Java](https://img.shields.io/badge/Java-17%2B%20user--provided-orange) ![License](https://img.shields.io/badge/license-MIT-green) ![Docs](https://img.shields.io/badge/docs-%E4%B8%AD%20%2F%20EN-blue)
+![Release](https://img.shields.io/badge/release-v0.80.2%20stable-blue) ![Main](https://img.shields.io/badge/main-0.80.2-blue) ![Starsector](https://img.shields.io/badge/Starsector-0.98a--RC8-2f6f8f) ![Java](https://img.shields.io/badge/Java-17%2B%20user--provided-orange) ![License](https://img.shields.io/badge/license-MIT-green) ![Docs](https://img.shields.io/badge/docs-%E4%B8%AD%20%2F%20EN-blue)
 
-> **Version and release status**: This page covers **StarCore Engine 0.80.1** (released 2026-12-26, [GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1)). It integrates the 0.71/0.80.0 rounds plus r11/r12 hotfixes: Vulkan B (Mesa Zink) transparency fix and battle-performance A/B, `opaquePresent`/`genirBatch` switches, and the Vulkan B attribution/credit requirement. **Local offline/scenario acceptance and user real-machine A/B passed; full game flow, GPU frame-time baselines, old saves and full 92-mod regression are not fully proven** — see [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
-> **0.80.1 local verification**: final build exit 0, `MAIN_COMPILE_OK sources=236`, `TESTS passed=309 failed=0`; C# fixtures 17/17, 263/0, `compileWarnings=0`; `Test-GalaxyEnv -SkipPwsh` 497/0; installer/launcher/uninstall 15/15; UI 35/35; `FastVerify ps51 500/0 + pwsh7 500/0` (62.93s); package report 85 PASS/0 FAIL (final 84 entries, mod 14 entries); see [docs/TESTING.md](docs/TESTING.md) section 0.
+> **Version and release status**: This page covers **StarCore Engine 0.80.2** (released 2026-12-26, [GitHub Release v0.80.2](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.2)). Built on 0.80.1, it adds the formal Vulkan B fallback fix (main-thread GL probing + Swing EDT queue) while retaining the 0.71/0.80.0 rounds and r11/r12 hotfixes: Vulkan B (Mesa Zink) transparency fix and battle-performance A/B, `opaquePresent`/`genirBatch` switches, and the Vulkan B attribution/credit requirement. **Local offline/scenario acceptance and user real-machine A/B passed; full game flow, GPU frame-time baselines, old saves and full 92-mod regression are not fully proven** — see [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+> **0.80.2 local verification**: final build exit 0, `MAIN_COMPILE_OK sources=238`, `TESTS passed=313 failed=0`; C# fixtures 17/17, 263/0, `compileWarnings=0`; `Test-GalaxyEnv -SkipPwsh` 497/0; installer/launcher/uninstall 15/15; UI 35/35; `FastVerify ps51 500/0 + pwsh7 500/0` (72.44s); package validation passed (final and mod archives; details in Release assets and package report); see [docs/TESTING.md](docs/TESTING.md) section 0.
 > Free and open source (MIT). Not an official Fractal Softworks project. Does not include Starsector game files or any Java runtime.
 
 StarCore Engine is a visual performance and compatibility console for **Starsector 0.98a-RC8 on Windows**. It brings installation/updates, Java 17+ selection, launcher argument construction, JAR and runtime optimization, compatibility fixes, mod management, game settings, backup/rollback, an optional component workshop and experimental **Vulkan B (Mesa Zink)** renderer switching into one window.
@@ -14,19 +14,19 @@ StarCore Engine is a visual performance and compatibility console for **Starsect
 
 | Status | Capability | Notes |
 |---|---|---|
-| Retained from 0.70.1 / 0.80.1 | User-provided Java 17+ | No bundled, downloaded or installed Java; resolves `--java` -> `javaPath` -> game `jre` -> `JAVA_HOME` -> `PATH`; blocks launch below Java 17. |
-| Retained from 0.70.1 / 0.80.1 | Self-built launch arguments | Builds classpath, main class, `--add-opens`, agents, safe mode and memory arguments; keeps verification-disable flags and `useLegacyMergeSort`; does not read/generate legacy Miko or `vmparams` launch arguments. |
-| Retained from 0.70.1 / 0.80.1 | Compatibility fixes and rollback | Automatic LunaLib `frfix` class injection and stale font DDS cache cleanup with backup and rollback; backed-up rewrite of legacy `Miko_Rouge.bat`; VIC compatibility fix. |
-| Released in 0.80.1 | Optional component workshop | FR, Hypernova and VramOptimizer are optional, unchecked by default and never force-installed; download from official GitHub Releases or import a local zip; component binaries are not bundled. |
-| Released in 0.80.1 | Java auto-discovery and switching | Scans local Java in the background and caches results (with low-version hints), showing version/vendor/path; home shows the active Java and allows switching/rescanning/browsing for `java.exe`; invalid selection falls back automatically; no Java download or installation. |
-| Released in 0.80.1 | Home, menu and fold ball | 3 primary actions + 3 status cards + 6 common tiles; the fold ball only loses window topmost status (`TopMost=false`/Owner), is kept and its startup collapsed geometry is fixed; external topmost Swing render-mode dialog (r11) and in-game `InteractionDialog` recommendation. |
-| Released in 0.80.1 | FleetCounts safe fallback | Fail-open: null members/null stats/expected exceptions invalidate and fall back to vanilla logic without crashing or reusing stale cache; `fleetCacheMetrics` (default false) controls observation counters and rate-limited failure logging; sibling caches hardened. |
-| Released in 0.80.1 | VO version matching | Selects a compatible official VramOptimizer release for the current game version; clear error when none; real network Resolve 3/3 (rate limit remaining 36); DDS conversion still requires manual `DDSCreator.exe`; other versions/networks not fully verified. |
-| Released in 0.80.1 | Moci RenderGuard | Only guards `SparkRenderer` `render`/`cleanup`/`deleteGpu`: after first exception it disables the renderer and logs once; can be disabled with `-Dstarsector.galaxy.mociRenderGuard=false`; does not fix rendering root cause or edit the mod. |
-| Released in 0.80.1 (Vulkan B remains experimental) | Vulkan B (Mesa Zink) and transparency fix | Launcher/in-game Vulkan B recommendation and 5-step guide; `OpaqueSwapGuard` fixes launcher/game UI translucency under Zink; `opaquePresent=true` and `genirBatch=true` can be switched for A/B; A/B showed keeping FR, the guard and default optimizations. |
-| Released in 0.80.1 | Aggressive parallelism defaults with fallback | Six aggressive parallel switches default on; `ParallelLocks` partitions by dependency owner, session-level fallback and archived legacy fallback logs; anomalies can still fall back to vanilla paths. |
-| Released in 0.80.1 | Player-ship battle fix and HUD | Player ship `crewComposition` retention fix allows participation; HUD shows `FPS + AllCore Idle`; `RENDER_FABRIC` is off by default when FR exists or Vulkan B is active. |
-| Released in 0.80.1 | Self-developed Vulkan B attribution requirement | Attribution added to 14 self-developed Vulkan B Java file headers; new [docs/VULKAN-ATTRIBUTION.md](docs/VULKAN-ATTRIBUTION.md): borrowing/reusing/copying/rewriting/redistributing requires retaining StarCore Engine / ARFCON credit and the source link under MIT. |
+| Retained from 0.70.1 / 0.80.2 | User-provided Java 17+ | No bundled, downloaded or installed Java; resolves `--java` -> `javaPath` -> game `jre` -> `JAVA_HOME` -> `PATH`; blocks launch below Java 17. |
+| Retained from 0.70.1 / 0.80.2 | Self-built launch arguments | Builds classpath, main class, `--add-opens`, agents, safe mode and memory arguments; keeps verification-disable flags and `useLegacyMergeSort`; does not read/generate legacy Miko or `vmparams` launch arguments. |
+| Retained from 0.70.1 / 0.80.2 | Compatibility fixes and rollback | Automatic LunaLib `frfix` class injection and stale font DDS cache cleanup with backup and rollback; backed-up rewrite of legacy `Miko_Rouge.bat`; VIC compatibility fix. |
+| Released in 0.80.2 | Optional component workshop | FR, Hypernova and VramOptimizer are optional, unchecked by default and never force-installed; download from official GitHub Releases or import a local zip; component binaries are not bundled. |
+| Released in 0.80.2 | Java auto-discovery and switching | Scans local Java in the background and caches results (with low-version hints), showing version/vendor/path; home shows the active Java and allows switching/rescanning/browsing for `java.exe`; invalid selection falls back automatically; no Java download or installation. |
+| Released in 0.80.2 | Home, menu and fold ball | 3 primary actions + 3 status cards + 6 common tiles; the fold ball only loses window topmost status (`TopMost=false`/Owner), is kept and its startup collapsed geometry is fixed; external topmost Swing render-mode dialog (r11) and in-game `InteractionDialog` recommendation. |
+| Released in 0.80.2 | FleetCounts safe fallback | Fail-open: null members/null stats/expected exceptions invalidate and fall back to vanilla logic without crashing or reusing stale cache; `fleetCacheMetrics` (default false) controls observation counters and rate-limited failure logging; sibling caches hardened. |
+| Released in 0.80.2 | VO version matching | Selects a compatible official VramOptimizer release for the current game version; clear error when none; real network Resolve 3/3 (rate limit remaining 36); DDS conversion still requires manual `DDSCreator.exe`; other versions/networks not fully verified. |
+| Released in 0.80.2 | Moci RenderGuard | Only guards `SparkRenderer` `render`/`cleanup`/`deleteGpu`: after first exception it disables the renderer and logs once; can be disabled with `-Dstarsector.galaxy.mociRenderGuard=false`; does not fix rendering root cause or edit the mod. |
+| Released in 0.80.2 (Vulkan B remains experimental) | Vulkan B (Mesa Zink) and transparency fix | Launcher/in-game Vulkan B recommendation and 5-step guide; `OpaqueSwapGuard` fixes launcher/game UI translucency under Zink; `opaquePresent=true` and `genirBatch=true` can be switched for A/B; A/B showed keeping FR, the guard and default optimizations. |
+| Released in 0.80.2 | Aggressive parallelism defaults with fallback | Six aggressive parallel switches default on; `ParallelLocks` partitions by dependency owner, session-level fallback and archived legacy fallback logs; anomalies can still fall back to vanilla paths. |
+| Released in 0.80.2 | Player-ship battle fix and HUD | Player ship `crewComposition` retention fix allows participation; HUD shows `FPS + AllCore Idle`; `RENDER_FABRIC` is off by default when FR exists or Vulkan B is active. |
+| Released in 0.80.2 | Self-developed Vulkan B attribution requirement | Attribution added to 14 self-developed Vulkan B Java file headers; new [docs/VULKAN-ATTRIBUTION.md](docs/VULKAN-ATTRIBUTION.md): borrowing/reusing/copying/rewriting/redistributing requires retaining StarCore Engine / ARFCON credit and the source link under MIT. |
 
 ## Architecture
 
@@ -47,9 +47,11 @@ flowchart LR
   W -. official GitHub Releases or local zip .-> G
 ```
 
-## New in the 0.80.1 release (integrating the 0.80.0 rounds and r11/r12 hotfixes)
+## New in the 0.80.2 release (Vulkan B fallback fix; inherits 0.80.1 features)
 
-**0.80.1 is released** (2026-12-26); GitHub Release [v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1) provides `final.zip` and `-mod.zip`. Local offline/scenario acceptance and user real-machine A/B passed; full game flow, GPU frame-time baselines, old saves and full 92-mod regression are not fully proven — see [docs/TESTING.md](docs/TESTING.md) section 0 and [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+- **Formal Vulkan B fallback fix**: fixes the loop where the startup prompt script and the Swing mode dialog probed Zink without an OpenGL context, producing `gl-strings-unavailable` and writing `backend=gl/status=fallback`. The startup prompt script now runs on the game main thread, the desktop dialog only renders state precomputed on the main thread, and selections enter a thread-safe queue drained on the main thread; when real Mesa Zink is available it writes `backend=vulkan status=applied reason=mesa-zink-verified`.
+
+**0.80.2 is released** (2026-12-26); GitHub Release [v0.80.2](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.2) provides `final.zip` and `-mod.zip`. Local offline/scenario acceptance and user real-machine A/B passed; full game flow, GPU frame-time baselines, old saves and full 92-mod regression are not fully proven — see [docs/TESTING.md](docs/TESTING.md) section 0 and [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ### 1. Java auto-discovery and switching
 - Discovery sources: `JAVA_HOME`, `PATH`, the game root `jre`, the Windows registry (JavaSoft / Adoptium / Microsoft / Zulu / BellSoft / Corretto, etc.), common install directories and user toolchain/`.jdks` directories.
@@ -66,7 +68,7 @@ flowchart LR
 ### 3. FleetCounts safe fallback
 - When cache computation hits null members, null `stats`, an empty member list or expected data exceptions, it fails open (marks unavailable/signature unavailable and falls back to vanilla `CampaignFleet.updateCounts()`), without crashing or reusing old base values.
 - `fleetCacheMetrics` (default `false`) controls observation counters and rate-limited failure logging (`fleet-cache-metrics.log`, at most 64 lines per process and 1 line per 5 seconds); observation never breaks fail-open paths.
-- Sibling runtime caches (FleetStrength, TacticalModuleStrength, advance hooks, etc.) are hardened as well; Java tests 309/0 pass; real-machine/user environments are not fully verified.
+- Sibling runtime caches (FleetStrength, TacticalModuleStrength, advance hooks, etc.) are hardened as well; Java tests 313/0 pass; real-machine/user environments are not fully verified.
 
 ### 4. VO (VramOptimizer) version matching
 - Reads the current game version and selects a compatible `win-x64-sc.zip` release from official GitHub Releases; draft/prerelease entries are filtered and the target game version is matched.
@@ -75,7 +77,7 @@ flowchart LR
 
 ### 5. Moci RenderGuard (fallback only; no claim of fixing the rendering root cause)
 - **Confirmed fact**: a user reported that the Moci Hi-V lightsaber hitting the risk miner Yuhui nanovirus swarm shield triggered a `Moci_MeleeHitEffects$SparkRenderer` no-OpenGL-context exception, ending with `CombatMain` exit code 1. In the public `erenamochizuki/Moci-ShipPack` repository, `src/data/scripts/weapons/melee/Moci_MeleeHitEffects.java` has `SparkRenderer.render` calling LWJGL directly; `initGpu` catches exceptions, but the `finally` block in `render` still calls `ARBVertexArrayObject.glBindVertexArray(oldVao)` (user log stack line 757), so without a context the exception escapes and terminates the game. Whether the FR render thread triggers this is still under investigation and is not concluded.
-- **Included in 0.80.1**: Moci RenderGuard only guards `Moci_MeleeHitEffects$SparkRenderer` methods `render`/`cleanup`/`deleteGpu` with a fail-open fallback; after the first `Throwable` it disables that renderer and logs once (`MOCI_RENDER_GUARD disabled=true ...`), and later `render` calls return immediately; it does not modify user mods, does not modify other classes/methods, and **does not fix the rendering root cause**; it can be disabled with `-Dstarsector.galaxy.mociRenderGuard=false`; local tests 309/0 include related new tests.
+- **Included in 0.80.2**: Moci RenderGuard only guards `Moci_MeleeHitEffects$SparkRenderer` methods `render`/`cleanup`/`deleteGpu` with a fail-open fallback; after the first `Throwable` it disables that renderer and logs once (`MOCI_RENDER_GUARD disabled=true ...`), and later `render` calls return immediately; it does not modify user mods, does not modify other classes/methods, and **does not fix the rendering root cause**; it can be disabled with `-Dstarsector.galaxy.mociRenderGuard=false`; local tests 313/0 include related new tests.
 - **The user environment has not been fully verified on a real machine**; no guarantee is made for all user environments and this fallback is not a claim that the rendering issue is fixed.
 
 ### 6. Uninstall fixes (S10)
@@ -108,7 +110,7 @@ flowchart LR
 - **If you borrow, reference, copy, modify or redistribute StarCore self-developed Vulkan B modules, retain the "StarCore Engine / ARFCON" credit and link https://github.com/ARFCON/StarCore-Engine and comply with MIT**; full statement in [docs/VULKAN-ATTRIBUTION.md](docs/VULKAN-ATTRIBUTION.md).
 - Third-party boundaries: Mesa 3D / Zink is a third-party MIT local payload, not distributed in the repo/release package; FR / FR Resource Cache (Unlicense), Hypernova (Apache-2.0) and VramOptimizer (MIT) are optional third-party components not embedded; Starsector game files/assets are not included.
 
-## Stable 0.70.1 baseline (retained in 0.80.1)
+## Stable 0.70.1 baseline (retained in 0.80.2)
 - **User-provided Java 17+**: no Java is packaged, downloaded or installed; any vendor JRE/JDK 17+ works (user-supplied runtimes remain under their own licenses).
 - **Verification-disable flags and legacy sort preserved**: `-noverify`, `-XX:+UnlockDiagnosticVMOptions`, `-XX:-BytecodeVerificationLocal`, `-XX:-BytecodeVerificationRemote` and `-Djava.util.Arrays.useLegacyMergeSort=true` for compatibility with `StarfarerLauncher` and `DisplayManager` on 0.98a-RC8.
 - **No bundled components**: FR, Hypernova and VramOptimizer are optional, unchecked by default and never force-installed; obtained manually from official Releases or via local zip import.
@@ -116,14 +118,14 @@ flowchart LR
 - **Historical 0.70.1 verification (baseline)**: `TESTS passed=226 failed=0`, `TEST_COMPILE_OK sources=77`, Test-GalaxyEnv `374/0`, FastVerify `ps51 374/0 + pwsh7 374/0` (total `748/0`), installer/launcher/uninstall scenarios `15/15`. Full game flow, real uninstall/self-update end-to-end runs and component network downloads remain unverified boundaries; see [docs/TESTING.md](docs/TESTING.md) and [docs/UNFINISHED-0.70.1.md](docs/UNFINISHED-0.70.1.md).
 
 ## Download and verification
-- **Latest stable**: [GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1) (assets: `StarCore-Engine-v0.80.1-final.zip` and `StarCore-Engine-v0.80.1-mod.zip`; no Java or component bundle included).
-- Final assets: `StarCore-Engine-v0.80.1-final.zip` (main program + complete public docs, including `docs/VULKAN-ATTRIBUTION.md` and donation images) and `StarCore-Engine-v0.80.1-mod.zip` (top-level `galaxy-kernel/`); sizes/SHA256 are authoritative on the GitHub Release asset page and repository `SHA256SUMS.txt` (verify the SHA256 after download).
-- Verification: use the Release asset page / `SHA256SUMS.txt` in the repository and compare SHA256 after download; for example in PowerShell: `Get-FileHash .\StarCore-Engine-v0.80.1-final.zip -Algorithm SHA256`.
-- 0.80.0/0.71 are only historical development names before 0.80.1 and have **no separate downloads**; do not download old development packages from unofficial sources.
+- **Latest stable**: [GitHub Release v0.80.2](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.2) (assets: `StarCore-Engine-v0.80.2-final.zip` and `StarCore-Engine-v0.80.2-mod.zip`; no Java or component bundle included).
+- Final assets: `StarCore-Engine-v0.80.2-final.zip` (main program + complete public docs, including `docs/VULKAN-ATTRIBUTION.md` and donation images) and `StarCore-Engine-v0.80.2-mod.zip` (top-level `galaxy-kernel/`); sizes/SHA256 are authoritative on the GitHub Release asset page and repository `SHA256SUMS.txt` (verify the SHA256 after download).
+- Verification: use the Release asset page / `SHA256SUMS.txt` in the repository and compare SHA256 after download; for example in PowerShell: `Get-FileHash .\StarCore-Engine-v0.80.2-final.zip -Algorithm SHA256`.
+- 0.80.0/0.71 are only historical development names before 0.80.2 and have **no separate downloads**; do not download old development packages from unofficial sources.
 - Requirements: Windows 10/11 64-bit, Starsector 0.98a-RC8, user-provided Java 17+; optional components require access to GitHub.
 
 ## Quick start
-1. Extract `StarCore-Engine-v0.80.1-final.zip` to any separate directory (do not extract into the game `starsector-core`); download `-mod.zip` separately only if you need the mod (can be extracted into `mods/galaxy-kernel/`).
+1. Extract `StarCore-Engine-v0.80.2-final.zip` to any separate directory (do not extract into the game `starsector-core`); download `-mod.zip` separately only if you need the mod (can be extracted into `mods/galaxy-kernel/`).
 2. Run `GalaxyKernelCore.exe` and select or auto-detect the game root containing `starsector-core`; make sure Java 17+ is available, click "One-click install/update", then launch with "Launch game".
 3. To use Vulkan B, select it in the launcher/console and follow its 5-step guide; save progress, fully exit and restart; restart is also required after changing `opaquePresent`/`genirBatch`. See [Quick Start](docs/en/QUICKSTART.md) and [Install](docs/en/INSTALL.md).
 
@@ -131,13 +133,13 @@ flowchart LR
 - **Configuration and saves first**: install/update/repair backs up first; never deletes `saves` or user config; failures roll back; only `-PurgeUserConfig` clears user config (see docs for uninstall options).
 - **Cache fallback**: when a runtime cache cannot be computed safely, it fails open to vanilla logic; never trades stability for swallowed exceptions or reuses invalidated cache values; `fleetCacheMetrics` (default false) controls observation counters and rate-limited logs.
 - **Reversible launching**: keeps `--java` and `javaPath` resolution; pre-launch read-only compatibility checks write `COMPAT_OK`/`COMPAT_WARN` and warn without blocking; legacy launch files are backed up and rewritten only when explicitly matched; `-RemoveEngine` restores the Miko bat by signature + backup.
-- **Parallel and render fallback**: six aggressive parallel switches have owner-partitioned locks and session-level fallback; Vulkan B can A/B by switching back to GL or toggling `opaquePresent`/`genirBatch`; **do not delete FR** (0.80.1 A/B showed it is worse when removed).
-- **Honest boundaries**: 0.80.1 passed local offline/scenario acceptance and user real-machine A/B, but full game flow/load/combat, real mod combinations, GPU frame-time baselines and full old-save regression still need user-side verification; see [LIMITATIONS](docs/en/LIMITATIONS.md) and [TROUBLESHOOTING](docs/en/TROUBLESHOOTING.md).
+- **Parallel and render fallback**: six aggressive parallel switches have owner-partitioned locks and session-level fallback; Vulkan B can A/B by switching back to GL or toggling `opaquePresent`/`genirBatch`; **do not delete FR** (0.80.2 A/B showed it is worse when removed).
+- **Honest boundaries**: 0.80.2 passed local offline/scenario acceptance and user real-machine A/B, but full game flow/load/combat, real mod combinations, GPU frame-time baselines and full old-save regression still need user-side verification; see [LIMITATIONS](docs/en/LIMITATIONS.md) and [TROUBLESHOOTING](docs/en/TROUBLESHOOTING.md).
 
 ## Component workshop
 - FR / Fast Rendering, Hypernova Infinite Engine and VramOptimizer are **optional**, not installed by default and never forced; StarCore does not bundle component archives.
 - Download from official GitHub Releases only after manually selecting in the component workshop, or import a local zip; VramOptimizer matches a compatible release to the current game version (real network Resolve 3/3, rate limit remaining 36; other versions/networks not fully verified) and its DDS conversion requires manually running its `DDSCreator.exe`.
-- **Why FR is retained**: 0.80.1 Vulkan B A/B showed the game becomes noticeably worse when `fr.jar` is temporarily removed, so FR stays as an optional component and removing it is not recommended; users may still manually disable/remove components (existing components are not auto-removed by default).
+- **Why FR is retained**: 0.80.2 Vulkan B A/B showed the game becomes noticeably worse when `fr.jar` is temporarily removed, so FR stays as an optional component and removing it is not recommended; users may still manually disable/remove components (existing components are not auto-removed by default).
 - Component copyrights belong to their authors under their respective licenses; see [docs/en/COMPLIANCE.md](docs/en/COMPLIANCE.md).
 
 ## Documentation map

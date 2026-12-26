@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "StarCore Engine",
-  "minEngineVersion": "0.80.1",
+  "minEngineVersion": "0.80.2",
   "conflictModsFile": "config/overlap-mod-rules.json",
   "retention": {
     "keepPerFile": 2,

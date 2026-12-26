@@ -1,5 +1,6 @@
 package perf.galaxy.campaign;
 
+import com.fs.starfarer.api.EveryFrameScript;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +28,44 @@ public final class CompatParallelPolicyTest {
         runner.run("compat T5 mainThreadOnly beats allow and default allows", CompatParallelPolicyTest::mainThreadAndDefault);
         runner.run("compat T5 parallel hook only on main thread and workers isolated", CompatParallelPolicyTest::hookMainThread);
         runner.run("compat T5 campaign parallel yield preAdvance does not submit", CompatParallelPolicyTest::yieldNoSubmit);
+        runner.run("campaign MainThreadScript marker stays off worker batch", CompatParallelPolicyTest::mainThreadMarker);
+    }
+
+    private static void mainThreadMarker() {
+        Path mods = CompatTestSupport.newModsDir();
+        String oldFrame = System.getProperty("starsector.galaxy.frameBatch");
+        String oldAgg = System.getProperty("starsector.galaxy.aggressiveCampaignParallel");
+        String oldScript = System.getProperty("starsector.galaxy.aggressiveScriptParallel");
+        try {
+            CompatTestSupport.writeEnabled(mods);
+            CompatRuntime.initForDirectory(mods, CompatMode.DEFAULT, null);
+            System.setProperty("starsector.galaxy.frameBatch", "true");
+            System.setProperty("starsector.galaxy.aggressiveCampaignParallel", "true");
+            System.setProperty("starsector.galaxy.aggressiveScriptParallel", "true");
+            MainThreadFixture marked = new MainThreadFixture();
+            CompatScriptFixtures.AllowScript normal = new CompatScriptFixtures.AllowScript();
+            AggressiveScriptBatch.runScripts(List.of(marked, normal), List.of(), false, 1f);
+            CompatTestSupport.check(marked.advances == 0, "MainThreadScript script filtered before worker submission");
+            CompatTestSupport.check(normal.advances.get() == 1, "normal script still advanced once");
+            CompatTestSupport.check(!AggressiveScriptBatch.skipIfPreAdvanced(marked), "marked script remains for vanilla main-thread loop");
+        } catch (Exception failure) {
+            throw new AssertionError(failure);
+        } finally {
+            AggressiveScriptBatch.runScripts(List.of(), List.of(), false, 0f);
+            restore("starsector.galaxy.frameBatch", oldFrame);
+            restore("starsector.galaxy.aggressiveCampaignParallel", oldAgg);
+            restore("starsector.galaxy.aggressiveScriptParallel", oldScript);
+            CompatRuntime.resetForTests();
+            CompatTestSupport.cleanup(mods);
+        }
+    }
+
+    private static final class MainThreadFixture implements EveryFrameScript, MainThreadScript {
+        int advances;
+
+        @Override public boolean isDone() { return false; }
+        @Override public boolean runWhilePaused() { return false; }
+        @Override public void advance(final float amount) { advances++; }
     }
 
     private static void perItemFilters() {

@@ -73,6 +73,7 @@ public final class AggressiveScriptBatch {
             try {
                 if (script.isDone()) continue;
                 if (paused && !script.runWhilePaused()) continue;
+                if (script instanceof MainThreadScript) continue;
                 if (CompatRuntime.isParallelItemAllowed("campaign.script", script, script.getClass().getName())
                         && seen.add(script)) jobs.add(script);
             } catch (Throwable ignored) { }

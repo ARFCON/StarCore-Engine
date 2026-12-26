@@ -1,7 +1,13 @@
 # 星核引擎 · CHANGELOG
 
-> Stale: 2026-12-26 已复核 ｜ 最新正式版 **0.80.1**：已发布 GitHub Release v0.80.1（tag v0.80.1）；上一正式版 v0.70.1 为历史，0.80.0 为内部开发/热修汇总版本。0.80.1 不捆绑/不下载/不安装 Java；不随包分发组件与 Mesa Zink 本地载荷。
+> Stale: 2026-12-26 已复核 ｜ 最新正式版 **0.80.2**：已发布 GitHub Release v0.80.2（tag v0.80.2）；上一正式版 v0.80.1 为历史，0.80.0 为内部开发/热修汇总版本。0.80.2 不捆绑/不下载/不安装 Java；不随包分发组件与 Mesa Zink 本地载荷。
 > 单一源入口：[INDEX.md](../INDEX.md)
+
+### 0.80.2（正式发布，2026-12-26）
+
+- **状态**：`main` 正式版 **0.80.2**（配置/Mod/引擎/安装器/发布包统一 0.80.2）；在 0.80.1 基础上合入 Vulkan B 一直回退正式修复（r13）；已发布 GitHub Release `v0.80.2` 并同步公开仓库。
+- **Vulkan B 一直回退正式修复（r13 并入 0.80.2）**：根因是 `BattleModePromptScript.advance()` 在 `aggressiveScriptParallel=true` 时被 `AggressiveScriptBatch` 提交到 `PerfRuntime` 工作线程执行，`onCampaignReady()` 在其中调用 `ZinkProbe.probe()`；同时外置 `DesktopModeDialog` 在 Swing EDT 的 `showNow()/buildPanel()` 调用 `onModeSelected()/ZinkProbe.isZinkActive()`。两处都没有 GL 上下文，`GL11.glGetString` 返回 null → `gl-strings-unavailable` → `BattleRenderMode` 写入 `backend=gl/status=fallback`，启动器下次不再挂载 Mesa Zink，形成回退循环。修复：新增 `perf.galaxy.campaign.MainThreadScript` 标记接口并由 `BattleModePromptScript` 实现，`AggressiveScriptBatch.collect()` 跳过该标记脚本使其回到主线程；`BattleModePromptPlugin.showModeDialog()` 在主线程预计算选中模式与 `BattleRenderGuidance.Status`；`DesktopModeDialog` 不再直接调用 `ZinkProbe`/`BattleRenderMode`/`onModeSelected`，用户选择只写入线程安全 `PendingModeChoice` 队列，由主线程 `BattleModePromptScript.advance()` 排空并应用。新增 4 个线程/队列回归测试。
+- **验证（0.80.2）**：`build.ps1` EXIT=0（`MAIN_COMPILE_OK sources=238`、`AGENT_JAR_OK bytes=882176`、`MOD_FRONTEND_JAR_OK bytes=25630`、`COMBINED_AGENT_JAR_OK bytes=1836503`、`TESTS passed=313 failed=0`、`TEST_COMPILE_OK sources=100`、`PATCH_DUMP_OK bytes=34419`、6 项 agent smoke 与行为 smoke 通过）；C# 核心夹具 17/17（263/0，compileWarnings=0）；`Test-GalaxyEnv -SkipPwsh` 497/0；安装/启动器/卸载（pwsh7）15/15；UI 35/35；`Run-FastVerify -Full -Shards 6` 通过（ps51 500/0 + pwsh7 500/0，72.44s，run `20261226-203653`）。真实游戏进入生涯后的 Vulkan 主线程探测结果仍待用户实机确认。
 
 ### 0.80.1（正式发布，2026-12-26）
 

@@ -1,6 +1,6 @@
 # 星核引擎 Mod 适配接口（Galaxy Compat API）v1.0（C4 已实现；0.70.0 起发布；未实机）
 
-> Stale: 2026-12-26 已复核 ｜ 状态：**Galaxy Compat API v1.0 已发布（0.70.0 起；0.80.1 保持）**；组件工坊在 0.80.1 已恢复（FR / Hypernova / VramOptimizer 可选、不随包分发、手动官方 Releases 下载或本地 zip 导入）；API 口径未变：0.80.1 构建 EXIT=0、Java 309/0、C# 17 夹具 263/0、Test-GalaxyEnv 497/0、FastVerify 500/0 + 500/0；API jar 17 源/21 class/major 61；**未实机 E2E**，真实游戏 E2E/T9 实机热路径未测；残余证据与限制见本文件 §11/§13、[LIMITATIONS.md](LIMITATIONS.md) 与 [TESTING.md](TESTING.md)。
+> Stale: 2026-12-26 已复核 ｜ 状态：**Galaxy Compat API v1.0 已发布（0.70.0 起；0.80.2 保持）**；组件工坊在 0.80.2 已恢复（FR / Hypernova / VramOptimizer 可选、不随包分发、手动官方 Releases 下载或本地 zip 导入）；API 口径未变：0.80.2 构建 EXIT=0、Java 313/0、C# 17 夹具 263/0、Test-GalaxyEnv 497/0、FastVerify 500/0 + 500/0；API jar 17 源/21 class/major 61；**未实机 E2E**，真实游戏 E2E/T9 实机热路径未测；残余证据与限制见本文件 §11/§13、[LIMITATIONS.md](LIMITATIONS.md) 与 [TESTING.md](TESTING.md)。
 > 单一源入口：[INDEX.md](../INDEX.md)
 > 读者：Starsector Mod 作者、整合包作者、星核引擎（galaxy-kernel）集成者
 > 公开约定：示例仅用占位符与仓库相对路径。`galaxy-compat.json` 是唯一 Mod 声明文件名（不使用其他别名）。
@@ -205,7 +205,7 @@ public enum Verdict { ALLOW, DENY, DEFAULT }
 ## 9. 与星核环境配置、清理及自有注册表的关系
 
 - **不写 `enabled_mods.json`**：本接口输出 `CompatReport`（registered/active/disabled/failed/conflicts/yields/featureState）供星核环境/安装/首次启动事务使用；自动关闭重叠 Mod 的写操作由环境事务执行（备份→写→校验→回滚）。
-- **自有注册表**：重叠优化 Mod 的自动关闭由星核自有注册表决定（随包分发的声明式文件，覆盖 0.70.0 最新盘点：独立 Combat Turbo、SSOptimizer、StarsectorParallel、MixinFR/MixinLib、active-stats 等；GraphicsLib/BoxUtil/Particle Engine/AITweaks/SpeedUp/Clean_Sector 只告警）。**0.80.1：FR / Fast Rendering、Hypernova Infinite Engine、VramOptimizer 为可选组件（不随包分发；组件工坊手动官方 Releases 下载或本地 zip 导入；安装/更新不自动移除已有组件；不在自动关闭名单）**；**Mikohime 自 0.70.0 已移除**。Mod 清单的 `conflicts` 只补充信息。
+- **自有注册表**：重叠优化 Mod 的自动关闭由星核自有注册表决定（随包分发的声明式文件，覆盖 0.70.0 最新盘点：独立 Combat Turbo、SSOptimizer、StarsectorParallel、MixinFR/MixinLib、active-stats 等；GraphicsLib/BoxUtil/Particle Engine/AITweaks/SpeedUp/Clean_Sector 只告警）。**0.80.2：FR / Fast Rendering、Hypernova Infinite Engine、VramOptimizer 为可选组件（不随包分发；组件工坊手动官方 Releases 下载或本地 zip 导入；安装/更新不自动移除已有组件；不在自动关闭名单）**；**Mikohime 自 0.70.0 已移除**。Mod 清单的 `conflicts` 只补充信息。
 - **被禁用 Mod 不加载适配器**：注册表禁用某 Mod 后，其 `galaxy-compat.json` 与适配器不再被读取/执行。
 - **与 converter/agent 的关系**：适配器只在 agent 兼容注册表与 converter 的 patch 决策加载点被读取/执行；v1.0 支持 `PatchPolicy` 让渡 converter 补丁/transformer（`disablePatches`/`yieldPatches`/`disableTransforms`），但不允许 adapter 执行任意写盘；修改转换器语义需新 API 主版本。
 - **与探针默认值**：接口不改变 W4 的探针/合批默认值；`render.frame-probe` 只支持让渡，不因声明自动开启探针。
