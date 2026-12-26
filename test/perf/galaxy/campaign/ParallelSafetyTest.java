@@ -3,6 +3,8 @@ package perf.galaxy.campaign;
 import com.fs.starfarer.api.EveryFrameScript;
 import com.fs.starfarer.api.campaign.BuffManagerAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
+import com.fs.starfarer.api.input.InputEventAPI;
+import com.fs.starfarer.api.ui.UIPanelAPI;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Constructor;
@@ -46,6 +48,7 @@ public final class ParallelSafetyTest {
         runner.run("batch diagnostics: trip logs once per phase per session", ParallelSafetyTest::tripOnce);
         runner.run("script batch: GL/UI script stays on main while safe script runs parallel", ParallelSafetyTest::glScriptStaysMain);
         runner.run("script batch: script-list mutator stays on main while safe script runs parallel", ParallelSafetyTest::scriptListMutatorStaysMain);
+        runner.run("script batch: UI/input API and same-origin helper UI scripts stay on main", ParallelSafetyTest::uiApiAndHelperStaysMain);
         runner.run("script batch: per-script failure quarantines without session fallback", ParallelSafetyTest::scriptFailureIsolation);
         runner.run("parallel guard: locks shared state and null-guards comparator", ParallelSafetyTest::guardPatches);
         runner.run("parallel guard: patched BuffManager serializes concurrent advance", ParallelSafetyTest::buffManagerGuard);
@@ -563,6 +566,54 @@ public final class ParallelSafetyTest {
     }
 
     private static final class ScriptListMutatorChild extends ScriptListMutator { }
+
+    private static void uiApiAndHelperStaysMain() {
+        ScriptThreadPolicy.resetForTests();
+        try {
+            check(ScriptThreadPolicy.requiresMainThread(UiApiScript.class), "UI-API script must be main-thread only");
+            check(ScriptThreadPolicy.requiresMainThread(InputApiScript.class), "input-API script must be main-thread only");
+            check(ScriptThreadPolicy.requiresMainThread(HelperUiScript.class), "script calling same-origin UI helper must be main-thread only");
+            check(!ScriptThreadPolicy.requiresMainThread(SafeHelperScript.class), "script calling plain helper must stay parallel-eligible");
+            check(!ScriptThreadPolicy.requiresMainThread(CountingScript.class), "plain script must stay parallel-eligible");
+        } finally {
+            ScriptThreadPolicy.resetForTests();
+        }
+    }
+
+    private static final class UiApiScript implements EveryFrameScript {
+        private UIPanelAPI panel;
+        @Override public boolean isDone() { return false; }
+        @Override public boolean runWhilePaused() { return false; }
+        @Override public void advance(final float amount) { }
+    }
+
+    private static final class InputApiScript implements EveryFrameScript {
+        private InputEventAPI event;
+        @Override public boolean isDone() { return false; }
+        @Override public boolean runWhilePaused() { return false; }
+        @Override public void advance(final float amount) { }
+    }
+
+    private static final class HelperUiScript implements EveryFrameScript {
+        @Override public boolean isDone() { return false; }
+        @Override public boolean runWhilePaused() { return false; }
+        @Override public void advance(final float amount) { if (amount < 0f) UiHelper.touch(); }
+    }
+
+    private static final class UiHelper {
+        private UIPanelAPI panel;
+        static void touch() { }
+    }
+
+    private static final class SafeHelperScript implements EveryFrameScript {
+        @Override public boolean isDone() { return false; }
+        @Override public boolean runWhilePaused() { return false; }
+        @Override public void advance(final float amount) { if (amount < 0f) SafeHelper.touch(); }
+    }
+
+    private static final class SafeHelper {
+        static void touch() { }
+    }
 
     private static final class SlowBuff implements BuffManagerAPI.Buff {
         final AtomicInteger active = new AtomicInteger();

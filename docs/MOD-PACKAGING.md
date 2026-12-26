@@ -5,14 +5,15 @@
 ## 0. 当前状态
 
 - **正式版 0.80.2（2026-12-26 发布）**：配置/Mod/引擎/安装器/发布包统一 0.80.2；在 0.80.1 基础上合入 Vulkan B 一直回退正式修复（`BattleModePromptScript` 标 `MainThreadScript` 跳过脚本并行、`DesktopModeDialog` 用主线程预计算状态 + `PendingModeChoice` 队列）；组件工坊恢复、手动可选组件、不随包分发；FR 保留。
-- **正式版 0.80.3（2026-12-26 发布）**：配置/Mod/引擎/安装器/发布包统一 0.80.3；纳入 0.80.2 后累计修复——Vulkan B 二次根因（渲染线程 GL 快照）、动效判定 D62-23、`ScriptThreadPolicy` 自身+父类链/接口扫描（含 `addScript`/`removeScript`/`addTransientScript`/`removeTransientScript`）预分类 + `AggressiveScriptBatch` 单脚本按类隔离、`EntityLookup`/Map/Patch 并发加固、`niko_MPC` 基类+5 个具体子类 6/6 回主线程（CME 修复；并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤；长跑/帧耗实机未证）；版本统一到 `config/engine-version.txt`、`config/env-manifest.json`、`config/migrations.json` 的 `minEngineVersion`、`mod/galaxy-kernel/mod_info.json`、`mod/galaxy-kernel/engine-version.txt`、`shared/EnvContract.cs`、`scripts/lib/GalaxyEnv.Common.psm1` 与 `tools/acceptance/` 两文件。
+- **修复版 0.80.4（2026-12-26）**：配置/Mod/引擎/安装器统一 0.80.4；修复 0.80.3 Refit 闪退——`ScriptThreadPolicy` 新增 API UI/Input/CampaignUIAPI/CoreUITab/InteractionDialogAPI/OptionPanelAPI/CombatUIAPI 前缀、父类/接口主线程引用扫描与同代码源直接 helper 扫描；`ParallelSafetyTest` 新增 `uiApiAndHelperStaysMain`；实际策略覆盖 848 脚本：771 main / 77 parallel（0.80.3 为 479/369；新增 main 292 = direct/hierarchy 223 + helper-only 69；helper 扫描是主要保守代价；长跑/帧耗实机未证）；`AggressiveScriptBatch` 单脚本隔离、`EntityLookup`/Map/Patch 并发加固与 repatch 铁律保留；0.80.4 发布/资产/公开同步/部署与用户完整包实机复测待完成（正式下载/资产大小/SHA 以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准，发布后回填）。
+- **正式版 0.80.3（2026-12-26 发布，上一正式版，历史）**：配置/Mod/引擎/安装器/发布包统一 0.80.3；纳入 0.80.2 后累计修复——Vulkan B 二次根因（渲染线程 GL 快照）、动效判定 D62-23、`ScriptThreadPolicy` 自身+父类链/接口扫描（含 `addScript`/`removeScript`/`addTransientScript`/`removeTransientScript`）预分类 + `AggressiveScriptBatch` 单脚本按类隔离、`EntityLookup`/Map/Patch 并发加固、`niko_MPC` 基类+5 个具体子类 6/6 回主线程（CME 修复；并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤；长跑/帧耗实机未证）；版本统一到 `config/engine-version.txt`、`config/env-manifest.json`、`config/migrations.json` 的 `minEngineVersion`、`mod/galaxy-kernel/mod_info.json`、`mod/galaxy-kernel/engine-version.txt`、`shared/EnvContract.cs`、`scripts/lib/GalaxyEnv.Common.psm1` 与 `tools/acceptance/` 两文件；0.80.3 已发布并部署 D/A，打开 Refit 面板闪退由 0.80.4 修复。
 - **实机验证与 repatch（2026-12-26 21:37-21:39）**：用户短时启动/读档/战斗日志确认 `OPAQUE_PRESENT switch=true glcapture=REGISTERED`、`ZINK_GL_CAPTURE thread=Thread-2-FR-Render ok`（Mesa zink Vulkan 1.4 / Mesa 26.3.3）、`render-backend` `status=applied/reason=mesa-zink-verified`、battle-mode `applied=vulkan`，无 `configure failed`/新 `NoSuchMethodError`；新 run 仅 1 条 `aggressive-script-isolated`（`niko_MPC_conditionRemovalScript` CME，为 0.80.3 CME 修复前序记录），无 `FALLBACK phase=SCRIPT`。**repatch 铁律**：用户环境 `starfarer_obf.jar` 内旧 perf 类遮蔽新 agent jar，任何 perf helper 改动必须同步备份并 repatch `starfarer_obf.jar`（还原原始基线→重新 patch→注入 `frfix`），核对 state/jar 新类/类加载探针，不能只替换 agent jar；旧嵌套重复目录（agent/api/jars）已清理。
-- **当前累计验证（0.80.3）**：build EXIT=0（`sources=239`、`TESTS 320/0`、agent 888939 B、combined 1843266 B、6 项 AgentSmoke + 行为 smoke）；C# 18 夹具 334/0（`UiMotionTests` 71/0）；真实 D 类探针：niko 6/6=true、`qolp_clock=true`、`BUtil_CampaignEFS=true`、`No101_VoyagerDerelictFleetManager=false`、`No101_DerelictFleetManager=true`；并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤（新增 438 个主线程判定均有真实脚本列表增删引用；长跑/帧耗实机未证）；FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，66.36s）；打包/公开同步由维护侧发布前并行完成（本轮文档同步未复跑）；0.80.2 官方基线见 [TESTING.md](TESTING.md)。
-- **配置**：`config/galaxy-kernel.properties` 模板 79 键（62 个预期优化布尔为 true、六项并行 true、`safeMode=false`）；Mod 副本由构建同步；`config/migrations.json` 当前 18 条，`minEngineVersion=0.80.3`。
+- **当前累计验证（0.80.4）**：build EXIT=0（`sources=239`、`TESTS 321/0`、`TEST_COMPILE 100`、agent 891271 B、combined 1845598 B、6 项 AgentSmoke + 行为 smoke）；C# 18 夹具 334/0（`UiMotionTests` 71/0、warnings=0）；真实 D 类探针：`CampaignRefitObserver`/`CampaignProductionObserver`/`HypernovaCombatPlugin`=true、niko 6/6=true、`qolp_clock=true`、`BUtil_CampaignEFS=true`、`No101_VoyagerDerelictFleetManager=false`、`No101_DerelictFleetManager=true`；并行覆盖 848 脚本：771 main / 77 parallel（0.80.3 为 479/369；新增 main 292 = direct/hierarchy 223 + helper-only 69；helper 扫描是主要保守代价；长跑/帧耗实机未证）；FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，65.32s）；0.80.4 打包/公开同步/资产大小/SHA 与用户完整包实机复测待完成（以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准）；0.80.2 官方基线见 [TESTING.md](TESTING.md)。
+- **配置**：`config/galaxy-kernel.properties` 模板 79 键（62 个预期优化布尔为 true、六项并行 true、`safeMode=false`）；Mod 副本由构建同步；`config/migrations.json` 当前 18 条，`minEngineVersion=0.80.4`。
 
 ## 1. Mod 包结构
 
-- `mod/galaxy-kernel/`：`mod_info.json`、`engine-version.txt`（0.80.2）、`agent/galaxy-kernel-agent.jar`、`jars/galaxy-kernel-mod.jar`、`config/galaxy-kernel.properties`、`config/combat_turbo.properties`、README/许可/`THIRD-PARTY-ASM.txt`；`modsrc` 仅含 `GalaxyKernelModPlugin`，`BattleModePromptPlugin` 位于 `src/perf/galaxy/mod/` 并编入 agent。
+- `mod/galaxy-kernel/`：`mod_info.json`、`engine-version.txt`（0.80.4）、`agent/galaxy-kernel-agent.jar`、`jars/galaxy-kernel-mod.jar`、`config/galaxy-kernel.properties`、`config/combat_turbo.properties`、README/许可/`THIRD-PARTY-ASM.txt`；`modsrc` 仅含 `GalaxyKernelModPlugin`，`BattleModePromptPlugin` 位于 `src/perf/galaxy/mod/` 并编入 agent。
 - 发布 `mod.zip` 根前缀为 `galaxy-kernel/`；由 `New-ReleasePackage.ps1` 打包并校验条目；不含 bundled/组件二进制/Java/组件许可清单。
 - Mod 启用 ID 为 `galaxy_kernel`；安装/修复时确保在 `mods/enabled_mods.json` 中启用；版本与包内非 `config/` 文件哈希完全一致时再次安装为 `ENV_NOOP`；同版本但内容哈希不同（热修包）触发 `ensure-mod` 同步；安装/更新/修复/卸载不自动移除旧组件启用项 `hypernova_infinite_engine`/`VramOptimizer`。
 
@@ -41,7 +42,8 @@
 
 - 六项激进并行默认 true（`aggressiveCampaignParallel`/`aggressiveMarketParallel`/`aggressiveManagerParallel`/`aggressiveEntityParallel`/`aggressiveScriptParallel`/`mergeMarketPhases`）；`ParallelLocks` 按依赖 owner 分区，`BatchDiagnostics.trip` 保留其它阶段的会话级回退。
 - 五轮根因修复保留：`AggressiveEntityBatch.isParallelCandidateType` 排除 `CampaignTerrain`（含子类）、`CampaignFleet`、`CustomCampaignEntity`；`TagIndex.scan` 改为 6 次有界重试 + `scanSnapshot`/耗尽空返回；`LayeredRendererIndex` 的 add/remove/clear/backfill/flush/compact/batch 与计数 `synchronized`。
-- 0.80.3：`ScriptThreadPolicy` 排除 `MainThreadScript`、类文件引用 GL/渲染/图形/UI/Swing 的脚本，并扫描自身+父类链/接口的脚本列表修改类（`addScript`/`removeScript`/`addTransientScript`/`removeTransientScript`；niko 基类+5 个具体子类 6/6 预分类主线程，避免 worker 上 `CampaignEngine.removeScript` 引发 CME；并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤（长跑/帧耗实机未证））；`AggressiveScriptBatch` 单脚本失败按类 quarantine（`aggressive-script-isolated`，不写 `FALLBACK`、不触发 SCRIPT 会话回退、其它脚本继续并行、失败脚本回主线程循环并可重试），其它阶段仍保留会话回退；`EntityLookup` 快照最多 16 次重试，`LocationEntityMap` 核心方法、`CampaignEntityIdMap` 同步，`LocationIndexPatcher` 的 `addObjectReal`/`removeObjectReal` 加 `ACC_SYNCHRONIZED`。
+- 0.80.4：`ScriptThreadPolicy` 新增 API UI/Input/CampaignUIAPI/CoreUITab/InteractionDialogAPI/OptionPanelAPI/CombatUIAPI 前缀、父类/接口主线程引用扫描与同代码源直接 helper 扫描（修复 Refit 闪退）；`ParallelSafetyTest` 新增 `uiApiAndHelperStaysMain`；并行覆盖 848 脚本：771 main / 77 parallel（0.80.3 为 479/369；新增 main 292 = direct/hierarchy 223 + helper-only 69；helper 扫描是主要保守代价；长跑/帧耗实机未证）；`AggressiveScriptBatch` 单脚本 quarantine 与其它并发加固保留。
+- 0.80.3（历史）：`ScriptThreadPolicy` 排除 `MainThreadScript`、类文件引用 GL/渲染/图形/UI/Swing 的脚本，并扫描自身+父类链/接口的脚本列表修改类（`addScript`/`removeScript`/`addTransientScript`/`removeTransientScript`；niko 基类+5 个具体子类 6/6 预分类主线程，避免 worker 上 `CampaignEngine.removeScript` 引发 CME；并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤（长跑/帧耗实机未证））；`AggressiveScriptBatch` 单脚本失败按类 quarantine（`aggressive-script-isolated`，不写 `FALLBACK`、不触发 SCRIPT 会话回退、其它脚本继续并行、失败脚本回主线程循环并可重试），其它阶段仍保留会话回退；`EntityLookup` 快照最多 16 次重试，`LocationEntityMap` 核心方法、`CampaignEntityIdMap` 同步，`LocationIndexPatcher` 的 `addObjectReal`/`removeObjectReal` 加 `ACC_SYNCHRONIZED`。
 
 ### 2.4 其它兼容修复与启动前检查
 
@@ -60,13 +62,13 @@
 - Java 解析顺序：`--java` → 星核配置 `javaPath` → 游戏根 `jre\bin\java(w).exe` → `JAVA_HOME` → `PATH`；最低 Java 17，低版本阻止启动并提示；不下载/不安装。`jcmd.exe` 线程绑定仅在 Java 同目录存在时启用，否则日志记录跳过。
 - Vulkan B（实验）：仅 B 模式由启动器设置 `GALLIUM_DRIVER=zink`、`MESA_LOADER_DRIVER_OVERRIDE=zink`、`-Dstarsector.galaxy.renderBackend=vulkan`，`ZinkDriverCli stage` 以备份/manifest 暂存 `opengl32.dll`/`libgallium_wgl.dll` 并在退出时恢复；Mesa 仅本地载荷、不随包分发；`BattleRenderMode` 读写 `starsector-core/render-backend`。
 - `renderFabric.enabled` 在 FR 存在或 Vulkan B 启动时默认 `false`，否则 `true`；`BattleModePromptScript` 用游戏内 `InteractionDialog` 推荐 Vulkan B 与 5 步；临时存档策略：普通遭遇保存/读回、战役任务/直接战斗/模拟战跳过临时存档；`FleetMember.writeReplace` 修复保留玩家舰船 `crewComposition`。
-- 0.80.2/0.80.3 修复链：`BattleModePromptScript` 标 `MainThreadScript`；`DesktopModeDialog` 不在 EDT 探测/应用模式，选择经 `PendingModeChoice` 排队由主线程排空；0.80.3 二次根因修复：`OpaqueSwapGuard.forceOpaque()` 在渲染线程调用 `ZinkProbe.captureRenderThreadGl()` 缓存 GL 快照，Zink 启动始终注册捕获钩子；日志 `ZINK_GL_CAPTURE`/`OPAQUE_PRESENT ... glcapture=...`（21:37-21:39 实机确认 `applied/mesa-zink-verified`）。
+- 0.80.2/0.80.3 修复链（历史）：`BattleModePromptScript` 标 `MainThreadScript`；`DesktopModeDialog` 不在 EDT 探测/应用模式，选择经 `PendingModeChoice` 排队由主线程排空；0.80.3 二次根因修复：`OpaqueSwapGuard.forceOpaque()` 在渲染线程调用 `ZinkProbe.captureRenderThreadGl()` 缓存 GL 快照，Zink 启动始终注册捕获钩子；日志 `ZINK_GL_CAPTURE`/`OPAQUE_PRESENT ... glcapture=...`（21:37-21:39 实机确认 `applied/mesa-zink-verified`）。
 
 ## 5. 迁移规则（18 条）
 
 - 迁移规则覆盖清理旧 Combat Turbo/诊断键、过期备份、临时文件、重复属性键、孤立 DDSCache、旧日志、旧缓存代际与备份保留等；已移除 `UNN-OLD-BUNDLED-ARCHIVE` 与所有 JDK/旧启动文件迁移规则。
 - `DEP-LEGACY-MIKO-BAT` 仅处理旧 `Miko_Rouge.bat`，其它旧启动文件不触碰；`UNN-BAKE-BACKUP-RETENTION` 保留用于清理历史烘焙备份。
-- 默认保留用户配置、未知键与 saves；`-PurgeUserConfig` 只在卸载时显式清除；旧组件文件/备份默认保留；迁移与兼容修复均有事务/回滚保护（视阶段而定）。前序热修部署已清理旧嵌套 `config/config` 与重复 `agent/agent`/`api/api`/`jars/jars` 目录；0.80.3 部署/升级时仍需检查旧嵌套目录。
+- 默认保留用户配置、未知键与 saves；`-PurgeUserConfig` 只在卸载时显式清除；旧组件文件/备份默认保留；迁移与兼容修复均有事务/回滚保护（视阶段而定）。前序热修部署已清理旧嵌套 `config/config` 与重复 `agent/agent`/`api/api`/`jars/jars` 目录；0.80.3/0.80.4 部署/升级时仍需检查旧嵌套目录。
 
 ## 6. 卸载 / 清理边界
 
@@ -80,8 +82,8 @@
 
 ## 8. 验证与未证
 
-- **0.80.2 官方验证**：build EXIT=0（238 源、313/0、agent 882176 B、combined 1836503 B）；C# 17/263；Env 497/0；ILA 15/15；UI 35/35；FastVerify 500/0×2（72.44s）；打包 84 PASS/0 FAIL。**0.80.3 当前验证**：239 源、320/0、agent 888939 B、combined 1843266 B；C# 18/334/0（`UiMotionTests` 71/0）；真实 D 类探针 niko 6/6/qolp_clock/BUtil=true、No101_Voyager=false、No101_Derelict=true；并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤（新增 438 个主线程判定均有真实脚本列表增删引用；长跑/帧耗实机未证）；FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，66.36s）；打包/公开同步由维护侧发布前并行完成（本轮文档同步未复跑）。
-- **未证**：真实安装器 GUI 全页人工点击、卸载/自更新端到端、真实网络组件下载/人工点击、旧存档/92 Mod 长跑、长跑/多屏动效、其它脚本/间接引用长期隔离表现、0.80.3 完整发布包实机复验；见 [LIMITATIONS.md](LIMITATIONS.md)。
+- **0.80.2 官方验证（历史）**：build EXIT=0（238 源、313/0、agent 882176 B、combined 1836503 B）；C# 17/263；Env 497/0；ILA 15/15；UI 35/35；FastVerify 500/0×2（72.44s）；打包 84 PASS/0 FAIL。**0.80.3 历史验证**：239 源、320/0、agent 888939 B、combined 1843266 B；C# 18/334/0（`UiMotionTests` 71/0）；真实 D 类探针 niko 6/6/qolp_clock/BUtil=true、No101_Voyager=false、No101_Derelict=true；并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤；FastVerify 66.36s；0.80.3 已发布并部署 D/A。**0.80.4 当前验证**：239 源、**321/0**、agent **891271 B**、combined **1845598 B**；C# 18/334/0（`UiMotionTests` 71/0、warnings=0）；D live 探针 `CampaignRefitObserver`/`CampaignProductionObserver`/`HypernovaCombatPlugin`=true、niko 6/6=true、qolp_clock/BUtil=true、No101_Voyager=false、No101_Derelict=true；并行覆盖 **771 main / 77 parallel（848）**（0.80.3 479/369；新增 main 292 = direct/hierarchy 223 + helper-only 69；helper 扫描是主要保守代价；长跑/帧耗实机未证）；FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，**65.32s**）；0.80.4 打包/公开同步/资产大小/SHA 与用户完整包实机复测待完成（发布后回填）。
+- **未证**：真实安装器 GUI 全页人工点击、卸载/自更新端到端、真实网络组件下载/人工点击、旧存档/92 Mod 长跑、长跑/多屏动效、其它脚本/间接引用长期隔离表现、0.80.4 发布/部署/用户完整发布包实机复测；见 [LIMITATIONS.md](LIMITATIONS.md)。
 
 ## 9. 沿革
 

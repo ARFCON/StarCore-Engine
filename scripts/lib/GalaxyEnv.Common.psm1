@@ -153,7 +153,7 @@ function Get-EnvManifest([string]$PackageRoot, [string]$GameRoot, [string]$Confi
         }
     }
     $fallback = [pscustomobject]@{
-        schema = 1; engineVersion = "0.80.3"
+        schema = 1; engineVersion = "0.80.4"
         mod = [pscustomobject]@{ id = "galaxy_kernel"; dir = "mods/galaxy-kernel"; packageDir = "mod/galaxy-kernel"; versionFile = "engine-version.txt"; modInfo = "mod_info.json" }
         paths = [pscustomobject]@{ tmpDir = ".galaxy-kernel-tmp"; lock = ".galaxy-kernel-tmp/env.lock"; stateDir = "starcore-data/env"; lastApply = "starcore-data/env/last-apply.json"; logsDir = "starcore-data/logs"; disabledMods = "starcore-data/disabled-mods.json"; migrationsState = "starcore-data/migrations-state.json"; compatBackups = "starcore-data/backups" }
         backup = [pscustomobject]@{ suffix = ".bak-galaxykernel-"; keepPerFile = 2 }

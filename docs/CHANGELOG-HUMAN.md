@@ -1,8 +1,18 @@
 # 星核引擎 · 人话版更新日志
 
-> Stale: 2026-12-26 已复核 ｜ 单一源入口：[INDEX.md](../INDEX.md) ｜ 最新正式版 **0.80.3**（2026-12-26 发布，GitHub Release v0.80.3）
+> Stale: 2026-12-26 已复核 ｜ 单一源入口：[INDEX.md](../INDEX.md) ｜ 最新修复版 **0.80.4**（2026-12-26，修复 0.80.3 的 Refit 面板闪退；正式下载/资产大小/SHA256 以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准，发布后回填）；0.80.3 为上一正式版（已发布并部署 D/A，历史）
 
-## 0.80.3 正式版（2026-12-26 发布，最新可下载版本）
+## 0.80.4 修复版（2026-12-26）
+
+**发布状态**：修复 0.80.3 实机打开舰队/装配（Refit）面板闪退；本地构建/测试/探针已完成；正式下载、资产大小/SHA256、tag commit 与 Release 链接以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准（维护侧发布后回填）；0.80.4 公开仓库同步、D/A 部署与用户完整包实机复测待完成；D/A live 当前仍为已部署的 0.80.3。
+
+**为什么会闪退**：0.80.3 的脚本并行把 Refit UI Plus 的每帧脚本 `CampaignRefitObserver` 放到了工作线程；它在工作线程里初始化 Refit 界面树，导致主线程渲染时发现“UI 树线程不对”（`ui_tree_wrong_thread`）并退出游戏。`render-backend` 的 `fallback=zink-exit-1` 只是游戏退出后的收尾记录，不是 Vulkan 又坏了。
+
+**修了什么**：脚本并行预分类现在能识别引擎/API 的 UI 与输入类型（`CampaignUIAPI`/`CoreUITab*`/`InteractionDialogAPI`/`OptionPanelAPI`/`CombatUIAPI` 等），并会检查脚本直接调用的同 jar helper 类；Refit UI Plus 的两个观察者（`CampaignRefitObserver`、`CampaignProductionObserver`）、`HypernovaCombatPlugin` 都回主线程，普通脚本继续并行。新增回归测试覆盖 UI API、Input API、同源 UI helper 与普通 helper（`uiApiAndHelperStaysMain`）。并行覆盖代价：实际策略覆盖 848 脚本 = 771 主线程 / 77 并行（0.80.3 为 479 / 369；新增主线程 292 = direct/hierarchy 223 + helper-only 69；helper 扫描是主要保守代价；长跑/帧耗实机未证）。
+
+**验证**：构建 EXIT=0，`sources=239`，`TESTS passed=321 failed=0`，`TEST_COMPILE 100`，agent jar 891271 字节，combined agent jar 1845598 字节，6 项 smoke 通过；C# 18 夹具 334/0（动效 71/0、编译警告 0）；FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，65.32 秒）；D live 探针：`CampaignRefitObserver`、`CampaignProductionObserver`、`HypernovaCombatPlugin`=true，niko 6/6=true，`qolp_clock`/`BUtil_CampaignEFS`=true，`No101_VoyagerDerelictFleetManager`=false、`No101_DerelictFleetManager`=true；独立只读复核复跑编译后的 Java 测试 321 PASS / 0 FAIL（含新用例）并复跑策略探针确认 848/771/77 一致。D/A live 当前仍为已部署的 0.80.3；0.80.4 发布/部署与用户完整包实机复测待完成。
+
+## 0.80.3 正式版（2026-12-26 发布，上一正式版，历史）
 
 **发布说明**：0.80.3 已发布 GitHub Release [v0.80.3](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.3)，提供 `StarCore-Engine-v0.80.3-final.zip` 与 `StarCore-Engine-v0.80.3-mod.zip`；最终大小/SHA256 以 Release 资产页与仓库 `SHA256SUMS.txt` 为准。本版把 0.80.2 之后的 Vulkan 二次根因、动效判定、并行/并发与 CME 修复统一进正式版；上一正式版 0.80.2 保留为历史；不捆绑/不下载/不安装 Java，不随包分发组件或 Mesa。
 
@@ -28,7 +38,7 @@
 - 单个脚本出错时只隔离出错的类：不写会话级 `FALLBACK`、不再让整个 SCRIPT 阶段退回慢速模式，其它脚本继续跑；出错的脚本回到主线程循环并允许之后重试。
 - 实体查找/索引相关数据结构加并发保护并增加快照重试，减少并发读写导致的不一致；新增了对应并发测试。
 
-**4. 当前本地验证结果（0.80.3）**
+**4. 0.80.3 当时本地验证结果（历史）**
 - 构建：EXIT=0，`sources=239`，`TESTS passed=320 failed=0`，agent jar 888939 字节，combined agent jar 1843266 字节，6 项 agent smoke 与行为 smoke 通过。
 - C#：18 个夹具 334/0（动效 71/0，编译警告 0）。
 - 实机：以上 21:37-21:39 短时验证已证 Vulkan/隔离链路；0.80.3 新增 CME 预分类+继承链扫描由 Java 320/0、真实 D 类探针（niko 6/6=true 等）与独立复核确认，并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤（新增 438 个主线程判定均有真实脚本列表增删引用；长跑/帧耗实机未证）；**0.80.3 完整发布包实机复验、长跑/多屏动效仍未证**。

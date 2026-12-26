@@ -1,4 +1,4 @@
-# 公开长期主题入口（0.80.3）
+# 公开长期主题入口（0.80.4）
 
 > Stale: 2026-12-26 已复核 ｜ 单一源入口：[INDEX.md](../INDEX.md)
 
@@ -23,4 +23,4 @@
 
 - 新主题文档须在 [docs/README.md](README.md) 登记，并保留顶部 Stale 行与单一源入口。
 - 本页不承载具体哈希或内部工作记录；公开文档只写公开可复现事实与仓库相对路径。
-- 历史文档/归档仅作追溯，不作 0.80.3 现状依据；当前缺口以 [LIMITATIONS.md](LIMITATIONS.md) 与 [TESTING.md](TESTING.md) 为准。
+- 历史文档/归档仅作追溯，不作 0.80.4 现状依据；当前缺口以 [LIMITATIONS.md](LIMITATIONS.md) 与 [TESTING.md](TESTING.md) 为准。

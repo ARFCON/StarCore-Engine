@@ -1,8 +1,8 @@
-# 组件工坊与可选组件（0.80.3 正式版）
+# 组件工坊与可选组件（0.80.4 修复版）
 
 > Stale: 2026-12-26 已复核 ｜ 单一源入口：[INDEX.md](../INDEX.md) ｜ 相关：[COMPLIANCE.md](COMPLIANCE.md)、[MOD-PACKAGING.md](MOD-PACKAGING.md)、[LIMITATIONS.md](LIMITATIONS.md)、[TESTING.md](TESTING.md)
 
-## 1. 当前状态（0.80.3，2026-12-26 发布）
+## 1. 当前状态（0.80.4 修复版，2026-12-26）
 
 - **组件工坊与手动可选组件**：提供 `ComponentManager`、`core/Baking/*`、组件工坊 UI，以及下载/检测/安装/本地 zip 导入/清空缓存入口；下载器与续传缓存采用分段/多源方案 A。**不做烘焙/画质重编码**：VramOptimizer 的 DDS/BC7 转换仍由用户手动运行外部 `DDSCreator.exe`。
 - **三组件可选**：FR / Fast Rendering（含 FR Resource Cache）、Hypernova Infinite Engine、VramOptimizer 均为**可选、默认不勾选、不强制安装**；安装/更新/修复/启动流程不自动安装组件；只有用户在组件工坊手动勾选后从官方 Releases 下载（含镜像回退）或显式本地 zip 导入时才写入。安装失败不阻止已安装的星核/游戏流程。
@@ -36,8 +36,8 @@
 ## 5. 验证与未证
 
 - **0.80.2 验证**：`build.ps1` EXIT=0、Java 313/0、C# 17 夹具 263/0（含组件下载/导入/启动/报告/界面夹具）、`Test-GalaxyEnv` 497/0、FastVerify PS5.1 500/0 + pwsh7 500/0（72.44s）、Installer/Launcher 15/15、UI 35/35；组件工坊与手动组件安装通过本地/场景验收。
-- **0.80.3 当前验证**：Java 320/0、C# 18 夹具 334/0（`UiMotionTests` 71/0）、`sources=239`、agent 888939 B、combined 1843266 B；0.80.3 已发布 GitHub Release `v0.80.3`（2026-12-26），并纳入 Vulkan 二次根因、动效 D62-23、自身+继承链并行预分类/隔离、CME 修复（niko 6/6 回主线程；并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤；长跑/帧耗实机未证）与 EntityLookup 并发加固；用户实机 2026-12-26 21:37-21:39 短时验证（Vulkan `applied/mesa-zink-verified`、`ZINK_GL_CAPTURE`、无 `configure failed`；修复前序热修新 run 仅 1 条 isolated CME、无 `FALLBACK`）；0.80.3 CME 修复由测试/真实 D 类探针/独立复核确认；长跑/多屏动效与 0.80.3 完整发布包实机复验未证；FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，66.36s）；打包/公开同步由维护侧发布前并行完成；不改变组件分发/安装语义。
-- **未证**：真实网络官方最新版下载（三组件/镜像/超时/代理）、组件工坊手动勾选完整安装、本地 zip 导入后的真实安装、镜像长期可用性；WinForms 组件工坊人工点击全流程；VramOptimizer 的 `DDSCreator.exe` 仍需用户手动；旧组件版本/许可/多 Mod 兼容；完整游戏流程/GPU 帧时基准未测。
+- **0.80.4 当前验证**：Java 321/0、C# 18 夹具 334/0（`UiMotionTests` 71/0、compileWarnings=0）、`sources=239`、agent 891271 B、combined 1845598 B、FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，65.32s）；0.80.4 修复 0.80.3 的 Refit 闪退（`ScriptThreadPolicy` 新增 API UI/Input/CampaignUIAPI/CoreUITab/InteractionDialogAPI/OptionPanelAPI/CombatUIAPI 前缀、父类/接口主线程引用扫描与同代码源直接 helper 扫描；`ParallelSafetyTest` 新增 `uiApiAndHelperStaysMain`）；实际策略覆盖 848 脚本：771 main / 77 parallel（0.80.3 为 479/369；新增 main 292 = direct/hierarchy 223 + helper-only 69；helper 扫描是主要保守代价；长跑/帧耗实机未证）；0.80.4 发布/部署/用户完整包实机复测待完成（正式下载/资产大小/SHA 以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准，发布后回填）；组件分发/安装语义不变。0.80.3 历史：已发布 `v0.80.3`（2026-12-26）、Java 320/0、FastVerify 66.36s、并行覆盖 369/848=43.5%，并部署 D/A；0.80.3 打开 Refit 面板闪退由 0.80.4 修复。
+- **未证**：真实网络官方最新版下载（三组件/镜像/超时/代理）、组件工坊手动勾选完整安装、本地 zip 导入后的真实安装、镜像长期可用性；WinForms 组件工坊人工点击全流程；VramOptimizer 的 `DDSCreator.exe` 仍需用户手动；旧组件版本/许可/多 Mod 兼容；0.80.4 发布/部署/用户完整发布包实机复测、完整游戏流程/GPU 帧时基准未测。
 
 ## 6. 历史沿革
 
