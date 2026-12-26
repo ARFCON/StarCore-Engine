@@ -36,8 +36,8 @@
 ## 5. 验证与未证
 
 - **0.80.2 验证**：`build.ps1` EXIT=0、Java 313/0、C# 17 夹具 263/0（含组件下载/导入/启动/报告/界面夹具）、`Test-GalaxyEnv` 497/0、FastVerify PS5.1 500/0 + pwsh7 500/0（72.44s）、Installer/Launcher 15/15、UI 35/35；组件工坊与手动组件安装通过本地/场景验收。
-- **0.80.4 当前验证**：Java 321/0、C# 18 夹具 334/0（`UiMotionTests` 71/0、compileWarnings=0）、`sources=239`、agent 891271 B、combined 1845598 B、FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，65.32s）；0.80.4 修复 0.80.3 的 Refit 闪退（`ScriptThreadPolicy` 新增 API UI/Input/CampaignUIAPI/CoreUITab/InteractionDialogAPI/OptionPanelAPI/CombatUIAPI 前缀、父类/接口主线程引用扫描与同代码源直接 helper 扫描；`ParallelSafetyTest` 新增 `uiApiAndHelperStaysMain`）；实际策略覆盖 848 脚本：771 main / 77 parallel（0.80.3 为 479/369；新增 main 292 = direct/hierarchy 223 + helper-only 69；helper 扫描是主要保守代价；长跑/帧耗实机未证）；0.80.4 发布/部署/用户完整包实机复测待完成（正式下载/资产大小/SHA 以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准，发布后回填）；组件分发/安装语义不变。0.80.3 历史：已发布 `v0.80.3`（2026-12-26）、Java 320/0、FastVerify 66.36s、并行覆盖 369/848=43.5%，并部署 D/A；0.80.3 打开 Refit 面板闪退由 0.80.4 修复。
-- **未证**：真实网络官方最新版下载（三组件/镜像/超时/代理）、组件工坊手动勾选完整安装、本地 zip 导入后的真实安装、镜像长期可用性；WinForms 组件工坊人工点击全流程；VramOptimizer 的 `DDSCreator.exe` 仍需用户手动；旧组件版本/许可/多 Mod 兼容；0.80.4 发布/部署/用户完整发布包实机复测、完整游戏流程/GPU 帧时基准未测。
+- **0.80.4 当前验证**：Java 321/0、C# 18 夹具 334/0（`UiMotionTests` 71/0、compileWarnings=0）、`sources=239`、agent 891271 B、combined 1845598 B、FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，65.32s）；0.80.4 修复 0.80.3 的 Refit 闪退（`ScriptThreadPolicy` 新增 API UI/Input/CampaignUIAPI/CoreUITab/InteractionDialogAPI/OptionPanelAPI/CombatUIAPI 前缀、父类/接口主线程引用扫描与同代码源直接 helper 扫描；`ParallelSafetyTest` 新增 `uiApiAndHelperStaysMain`）；实际策略覆盖 848 脚本：771 main / 77 parallel（0.80.3 为 479/369；新增 main 292 = direct/hierarchy 223 + helper-only 69；helper 扫描是主要保守代价；长跑/帧耗实机未证）；0.80.4 已发布 GitHub Release `v0.80.4` 并部署 D/A；未启动游戏，用户完整包实机复测待完成（资产与 SHA256 见 Release 与 `SHA256SUMS.txt`）；组件分发/安装语义不变。0.80.3 历史：已发布 `v0.80.3`（2026-12-26）、Java 320/0、FastVerify 66.36s、并行覆盖 369/848=43.5%，并部署 D/A；0.80.3 打开 Refit 面板闪退由 0.80.4 修复。
+- **未证**：真实网络官方最新版下载（三组件/镜像/超时/代理）、组件工坊手动勾选完整安装、本地 zip 导入后的真实安装、镜像长期可用性；WinForms 组件工坊人工点击全流程；VramOptimizer 的 `DDSCreator.exe` 仍需用户手动；旧组件版本/许可/多 Mod 兼容；用户 0.80.4 完整发布包实机复测、完整游戏流程/GPU 帧时基准未测。
 
 ## 6. 历史沿革
 

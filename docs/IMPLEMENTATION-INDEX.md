@@ -2,9 +2,9 @@
 
 > Stale: 2026-12-26 已复核 ｜ 单一源入口：[INDEX.md](../INDEX.md)
 
-本页只做实现与文档导航，不复制状态/hash；最新版本为 **0.80.4 修复版**（2026-12-26，修复 0.80.3 的 Refit 面板闪退）；正式下载/Release 链接/tag commit/资产大小与 SHA256 以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准（维护侧发布后回填）。自研 Vulkan B 模块署名与借鉴要求见 [VULKAN-ATTRIBUTION.md](VULKAN-ATTRIBUTION.md)。
+本页只做实现与文档导航，不复制状态/hash；最新版本为 **0.80.4 修复版**（2026-12-26，已发布 GitHub Release `v0.80.4` 并部署 D/A，修复 0.80.3 的 Refit 面板闪退）；资产与 `SHA256SUMS.txt` 见 GitHub Release `v0.80.4`。自研 Vulkan B 模块署名与借鉴要求见 [VULKAN-ATTRIBUTION.md](VULKAN-ATTRIBUTION.md)。
 
-- **0.80.4 修复版（2026-12-26）**：修复 0.80.3 Refit 闪退（`refituiplus.CampaignRefitObserver` 被提交 worker 后在工作线程构造 `UiTreeRuntime` 触发 `ui_tree_wrong_thread`；`render-backend` 的 `fallback=zink-exit-1` 为退出收尾记录）；`ScriptThreadPolicy`（`src/perf/galaxy/campaign/ScriptThreadPolicy.java`）新增 API UI/Input/CampaignUIAPI/CoreUITab/InteractionDialogAPI/OptionPanelAPI/CombatUIAPI 前缀、父类/接口主线程引用扫描与同代码源直接 helper 扫描；`test/perf/galaxy/campaign/ParallelSafetyTest.java` 新增 `uiApiAndHelperStaysMain`；D live 探针 `CampaignRefitObserver`/`CampaignProductionObserver`/`HypernovaCombatPlugin`=true、niko 6/6=true、qolp/BUtil=true、No101_Voyager=false、No101_Derelict=true；实际策略覆盖 848 脚本：771 main / 77 parallel（0.80.3 为 479/369；新增 main 292 = direct/hierarchy 223 + helper-only 69；helper 扫描是主要保守代价；长跑/帧耗实机未证）；版本统一 0.80.4；0.80.4 发布/部署与用户完整包实机复测待完成。
+- **0.80.4 修复版（2026-12-26）**：修复 0.80.3 Refit 闪退（`refituiplus.CampaignRefitObserver` 被提交 worker 后在工作线程构造 `UiTreeRuntime` 触发 `ui_tree_wrong_thread`；`render-backend` 的 `fallback=zink-exit-1` 为退出收尾记录）；`ScriptThreadPolicy`（`src/perf/galaxy/campaign/ScriptThreadPolicy.java`）新增 API UI/Input/CampaignUIAPI/CoreUITab/InteractionDialogAPI/OptionPanelAPI/CombatUIAPI 前缀、父类/接口主线程引用扫描与同代码源直接 helper 扫描；`test/perf/galaxy/campaign/ParallelSafetyTest.java` 新增 `uiApiAndHelperStaysMain`；D live 探针 `CampaignRefitObserver`/`CampaignProductionObserver`/`HypernovaCombatPlugin`=true、niko 6/6=true、qolp/BUtil=true、No101_Voyager=false、No101_Derelict=true；实际策略覆盖 848 脚本：771 main / 77 parallel（0.80.3 为 479/369；新增 main 292 = direct/hierarchy 223 + helper-only 69；helper 扫描是主要保守代价；长跑/帧耗实机未证）；版本统一 0.80.4；0.80.4 已发布并部署 D/A，用户完整包实机复测待完成。
 - **0.80.3 正式版（2026-12-26 发布，上一正式版，历史）**：纳入 0.80.2 后累计修复——Vulkan B 二次根因（`OpaqueSwapGuard`/`ZinkProbe` 渲染线程 GL 快照）、动效 `core/UI/UiMotion.cs` 400ms 前台快照与 `ConsoleScrollBar` 滚动立即完成、`ScriptThreadPolicy` 自身+父类链/接口预分类（含 `addScript`/`removeScript`/`addTransientScript`/`removeTransientScript`；niko 基类+5 个具体子类 6/6 回主线程（CME 修复））+ `AggressiveScriptBatch` 单脚本隔离、`EntityLookup`/Map/Patch 并发加固；0.80.3 已发布 v0.80.3 并部署 D/A；并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤（长跑/帧耗实机未证）；0.80.3 打开 Refit 面板闪退由 0.80.4 修复。
 
 ## 1. 核心源码与构建入口
@@ -43,6 +43,6 @@
 
 ## 3. 边界
 
-- 0.80.2 已发布 GitHub Release `v0.80.2`（2026-12-26）为历史；0.80.3 已发布 `v0.80.3`（2026-12-26）并部署 D/A，为上一正式版；0.80.4 修复 0.80.3 Refit 闪退，发布/部署与用户 0.80.4 完整包实机复测待完成（正式下载/资产/SHA 以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准）。完整游戏流程、GPU 帧时基准、旧存档/92 Mod 全量回归、真实网络组件下载与人工点击全流程未全证。
+- 0.80.2 已发布 GitHub Release `v0.80.2`（2026-12-26）为历史；0.80.3 已发布 `v0.80.3`（2026-12-26）并部署 D/A，为上一正式版；0.80.4 修复 0.80.3 Refit 闪退，已发布 `v0.80.4` 并部署 D/A；未启动游戏，用户 0.80.4 完整包实机复测待完成。完整游戏流程、GPU 帧时基准、旧存档/92 Mod 全量回归、真实网络组件下载与人工点击全流程未全证。
 - 0.80.3 历史：已由用户实机短时验证（2026-12-26 21:37-21:39：Vulkan `applied/mesa-zink-verified`、`ZINK_GL_CAPTURE thread=Thread-2-FR-Render`、无 `configure failed`；修复前序热修新 run 仅 1 条 `aggressive-script-isolated` CME、无 `FALLBACK`；0.80.3 继承链预分类修复 CME（niko 6/6 回主线程），由 Java 320/0 与真实 D 类探针确认；并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤；长跑/帧耗实机与多屏动效、0.80.3 完整发布包实机复验未证）；0.80.4 修复 Refit 闪退并新增 771 main/77 parallel 覆盖口径，长跑/帧耗与 0.80.4 完整包实机复测未证；见 [LIMITATIONS.md](LIMITATIONS.md)。
 - Vulkan B 仍为实验方案，Mesa Zink 为本地载荷、不随包分发；组件（FR/Hypernova/VramOptimizer）可选、不随包分发。

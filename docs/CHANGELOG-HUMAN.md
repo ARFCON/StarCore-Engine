@@ -1,16 +1,16 @@
 # 星核引擎 · 人话版更新日志
 
-> Stale: 2026-12-26 已复核 ｜ 单一源入口：[INDEX.md](../INDEX.md) ｜ 最新修复版 **0.80.4**（2026-12-26，修复 0.80.3 的 Refit 面板闪退；正式下载/资产大小/SHA256 以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准，发布后回填）；0.80.3 为上一正式版（已发布并部署 D/A，历史）
+> Stale: 2026-12-26 已复核 ｜ 单一源入口：[INDEX.md](../INDEX.md) ｜ 最新修复版 **0.80.4**（2026-12-26，已发布 GitHub Release `v0.80.4` 并部署 D/A；修复 0.80.3 的 Refit 面板闪退）；0.80.3 为上一正式版（已发布并部署 D/A，历史）
 
 ## 0.80.4 修复版（2026-12-26）
 
-**发布状态**：修复 0.80.3 实机打开舰队/装配（Refit）面板闪退；本地构建/测试/探针已完成；正式下载、资产大小/SHA256、tag commit 与 Release 链接以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准（维护侧发布后回填）；0.80.4 公开仓库同步、D/A 部署与用户完整包实机复测待完成；D/A live 当前仍为已部署的 0.80.3。
+**发布状态**：已发布 GitHub Release `v0.80.4`（id `498519634`，https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.4；tag `v0.80.4`）；两资产 `StarCore-Engine-v0.80.4-final.zip` 5,163,036B、`StarCore-Engine-v0.80.4-mod.zip` 1,794,803B（SHA256 见 Release 资产与仓库 `SHA256SUMS.txt`；远端 size/digest 已核对）；已部署 D/A（2026-12-26 22:46，stamp `20261226-224646-f92681`，D `starfarer_obf.jar` 已 repatch 且 state engineVersion=0.80.4；D live 探针通过；`render-backend` restart-required）；未启动游戏，用户完整包实机复测待完成。
 
 **为什么会闪退**：0.80.3 的脚本并行把 Refit UI Plus 的每帧脚本 `CampaignRefitObserver` 放到了工作线程；它在工作线程里初始化 Refit 界面树，导致主线程渲染时发现“UI 树线程不对”（`ui_tree_wrong_thread`）并退出游戏。`render-backend` 的 `fallback=zink-exit-1` 只是游戏退出后的收尾记录，不是 Vulkan 又坏了。
 
 **修了什么**：脚本并行预分类现在能识别引擎/API 的 UI 与输入类型（`CampaignUIAPI`/`CoreUITab*`/`InteractionDialogAPI`/`OptionPanelAPI`/`CombatUIAPI` 等），并会检查脚本直接调用的同 jar helper 类；Refit UI Plus 的两个观察者（`CampaignRefitObserver`、`CampaignProductionObserver`）、`HypernovaCombatPlugin` 都回主线程，普通脚本继续并行。新增回归测试覆盖 UI API、Input API、同源 UI helper 与普通 helper（`uiApiAndHelperStaysMain`）。并行覆盖代价：实际策略覆盖 848 脚本 = 771 主线程 / 77 并行（0.80.3 为 479 / 369；新增主线程 292 = direct/hierarchy 223 + helper-only 69；helper 扫描是主要保守代价；长跑/帧耗实机未证）。
 
-**验证**：构建 EXIT=0，`sources=239`，`TESTS passed=321 failed=0`，`TEST_COMPILE 100`，agent jar 891271 字节，combined agent jar 1845598 字节，6 项 smoke 通过；C# 18 夹具 334/0（动效 71/0、编译警告 0）；FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，65.32 秒）；D live 探针：`CampaignRefitObserver`、`CampaignProductionObserver`、`HypernovaCombatPlugin`=true，niko 6/6=true，`qolp_clock`/`BUtil_CampaignEFS`=true，`No101_VoyagerDerelictFleetManager`=false、`No101_DerelictFleetManager`=true；独立只读复核复跑编译后的 Java 测试 321 PASS / 0 FAIL（含新用例）并复跑策略探针确认 848/771/77 一致。D/A live 当前仍为已部署的 0.80.3；0.80.4 发布/部署与用户完整包实机复测待完成。
+**验证**：构建 EXIT=0，`sources=239`，`TESTS passed=321 failed=0`，`TEST_COMPILE 100`，agent jar 891271 字节，combined agent jar 1845598 字节，6 项 smoke 通过；C# 18 夹具 334/0（动效 71/0、编译警告 0）；FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，65.32 秒）；D live 探针：`CampaignRefitObserver`、`CampaignProductionObserver`、`HypernovaCombatPlugin`=true，niko 6/6=true，`qolp_clock`/`BUtil_CampaignEFS`=true，`No101_VoyagerDerelictFleetManager`=false、`No101_DerelictFleetManager`=true；独立只读复核复跑编译后的 Java 测试 321 PASS / 0 FAIL（含新用例）并复跑策略探针确认 848/771/77 一致。D/A live 已升级为 0.80.4（2026-12-26 22:46 部署完成，stamp 20261226-224646-f92681）；0.80.4 已发布并部署 D/A，用户完整包实机复测待完成。
 
 ## 0.80.3 正式版（2026-12-26 发布，上一正式版，历史）
 

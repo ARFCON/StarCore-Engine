@@ -3,11 +3,11 @@
 # 常见问题（FAQ · 0.80.4 修复版文档）
 
 > Stale: 2026-12-26 已复核 ｜ 单一源入口：[INDEX.md](../INDEX.md)
-> 版本说明：**0.80.4 修复版（当前，2026-12-26）**：修复 0.80.3 实机打开 Refit 面板闪退（并行脚本预分类新增 API UI/Input/CampaignUI/CombatUI 前缀、父类/接口引用扫描与同代码源 helper 扫描；实际策略覆盖 848 脚本 = 771 main / 77 parallel；helper 扫描是主要保守代价；长跑/帧耗实机未证）。0.80.4 本地验证：构建 exit 0、`TESTS passed=321 failed=0`、C# 18 夹具 334/0（`UiMotionTests` 71/0、`compileWarnings=0`）、FastVerify 65.32s（PS5.1 500/0 + pwsh7 500/0）；详见 [TESTING.md](TESTING.md) §2。**0.80.4 发布/资产大小/SHA/tag/Release 链接以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准（发布后回填）；D/A live 当前仍为 0.80.3；用户 0.80.4 完整发布包实机复测待完成；0.80.3 为上一正式版历史（已发布并部署 D/A）；0.80.2 为更早历史。** Vulkan B 仍为实验方案；完整游戏流程/GPU 帧时基准/旧存档与 92 Mod 全量回归未全证（见 [LIMITATIONS.md](LIMITATIONS.md)）。
+> 版本说明：**0.80.4 修复版（当前，2026-12-26）**：修复 0.80.3 实机打开 Refit 面板闪退（并行脚本预分类新增 API UI/Input/CampaignUI/CombatUI 前缀、父类/接口引用扫描与同代码源 helper 扫描；实际策略覆盖 848 脚本 = 771 main / 77 parallel；helper 扫描是主要保守代价；长跑/帧耗实机未证）。0.80.4 本地验证：构建 exit 0、`TESTS passed=321 failed=0`、C# 18 夹具 334/0（`UiMotionTests` 71/0、`compileWarnings=0`）、FastVerify 65.32s（PS5.1 500/0 + pwsh7 500/0）；详见 [TESTING.md](TESTING.md) §2。**0.80.4 已发布 GitHub Release `v0.80.4`（id 498519634）并部署 D/A；资产与 SHA256 见 `SHA256SUMS.txt`；D/A live 已升级为 0.80.4（2026-12-26 22:46 部署完成，stamp 20261226-224646-f92681）；用户 0.80.4 完整发布包实机复测待完成；0.80.3 为上一正式版历史（已发布并部署 D/A）；0.80.2 为更早历史。** Vulkan B 仍为实验方案；完整游戏流程/GPU 帧时基准/旧存档与 92 Mod 全量回归未全证（见 [LIMITATIONS.md](LIMITATIONS.md)）。
 
 ## 基础
 **Q1：现在最新能下载的版本是什么？0.80.4 发布了吗？**
-- 最新修复版是 **v0.80.4**（2026-12-26，修复 0.80.3 的 Refit 面板闪退）；下载请以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准（Release 链接/资产大小/SHA 由维护侧发布后回填）；0.80.3 为上一正式版历史；0.80.0/0.71 为历史开发名，不再单独提供下载；不要从非官方渠道下载旧开发包。
+- 最新修复版是 **v0.80.4**（2026-12-26，修复 0.80.3 的 Refit 面板闪退）；下载见 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt`（已发布）；0.80.3 为上一正式版历史；0.80.0/0.71 为历史开发名，不再单独提供下载；不要从非官方渠道下载旧开发包。
 
 **Q2：星核收费吗？**
 - 完全免费，自有代码 MIT；没有付费版或功能限制。赞助完全自愿，不影响任何功能（见 [README](../README.md) 捐献区）。

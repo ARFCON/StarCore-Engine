@@ -23,7 +23,7 @@
 ### 2.1 Refit 闪退修复 + 并行预分类/同源 helper 扫描
 
 - **根因与修复**：见 [CHANGELOG.md](CHANGELOG.md) 0.80.4 节。0.80.3 的 `AggressiveScriptBatch` 将 `refituiplus.CampaignRefitObserver` 提交到并行 worker；其 `advance → RefitLoop.tick → HullModUI.modify` 在工作线程构造 `UiTreeRuntime`，主线程渲染 Refit 界面时抛 `IllegalStateException: ui_tree_wrong_thread`（`CombatMain` ERROR、exit=1；`render-backend` 的 `fallback=zink-exit-1` 是退出后 launcher 的收尾记录，不是 Vulkan 回退）。`ScriptThreadPolicy` 扩展 `MAIN_THREAD_REFS`（API UI/Input、`CampaignUIAPI`、`CoreUITab*`、`InteractionDialogAPI`、`OptionPanelAPI`、`CombatUIAPI` 等），主线程引用递归覆盖父类链/接口，并新增同代码源（同 mod jar）直接 helper 类引用扫描；`ParallelSafetyTest` 新增 `uiApiAndHelperStaysMain`（UI API、Input API、同源 UI helper 判主线程；普通 helper/普通脚本保持可并行）。
-- **D live 探针（0.80.4 策略，策略实现从仓库 0.80.4 agent jar 加载，读取 D 的 mod jar）**：`refituiplus.CampaignRefitObserver`=true、`refituiplus.CampaignProductionObserver`=true、`hypernova.adapter.HypernovaCombatPlugin`=true；niko 基类+5 个具体子类 6/6=true；`qolp_clock`=true、`BUtil_CampaignEFS`=true；`No101_VoyagerDerelictFleetManager`=false、`No101_DerelictFleetManager`=true。D/A live 当前仍为已部署的 0.80.3；0.80.4 部署由维护侧发布后执行。
+- **D live 探针（0.80.4 策略，策略实现从仓库 0.80.4 agent jar 加载，读取 D 的 mod jar）**：`refituiplus.CampaignRefitObserver`=true、`refituiplus.CampaignProductionObserver`=true、`hypernova.adapter.HypernovaCombatPlugin`=true；niko 基类+5 个具体子类 6/6=true；`qolp_clock`=true、`BUtil_CampaignEFS`=true；`No101_VoyagerDerelictFleetManager`=false、`No101_DerelictFleetManager`=true。D/A 已部署 0.80.4（2026-12-26 22:46，stamp `20261226-224646-f92681`）；部署后 D live 探针（类来自 D 的 `starfarer_obf.jar` 与 D agent）复核上述目标类一致，D `starfarer_obf.jar` 已 repatch、state engineVersion=0.80.4；尚未启动游戏。
 - **并行覆盖（唯一 Mod 脚本，848）**：实际策略 **771 main / 77 parallel**（90.9% / 9.1%）；0.80.3 为 479 main / 369 parallel（43.5%）；新增 main 292（direct/hierarchy 223 + helper-only 69），**helper 扫描是主要保守代价**。不变量：`AggressiveScriptBatch.collect` 在提交 worker 前调用 `ScriptThreadPolicy.requiresMainThread(script)` 并跳过主线程脚本；未覆盖的间接/动态路径仍由单脚本 quarantine 兜底（不写 `FALLBACK`）。长跑/帧耗实机未证。
 - **独立复核**：只读复跑编译后的 Java 测试入口 `perf.galaxy.test.TestMain`：`PASS` 321 / `FAIL` 0（含新用例 `script batch: UI/input API and same-origin helper UI scripts stay on main` 通过）；只读策略探针复跑覆盖 `848 = 771 main + 77 parallel`（与构建侧 `policy-coverage.txt` 一致）、`added main 292 = 223 direct/hierarchy + 69 helper-only`，目标类判定与上列一致。
 
@@ -36,9 +36,9 @@
 | FastVerify | 已通过：PS5.1 500/0 + pwsh7 500/0，totalWall=65.32s（0.80.3 历史 66.36s，0.80.2 历史 72.44s） | 本轮文档同步未复跑 build/FastVerify |
 | 版本口径 | `config/engine-version.txt`、`config/env-manifest.json`、`config/migrations.json` 的 `minEngineVersion`、`mod/galaxy-kernel/mod_info.json`、`mod/galaxy-kernel/engine-version.txt`、`shared/EnvContract.cs`、`scripts/lib/GalaxyEnv.Common.psm1`、`tools/acceptance/` 两文件均为 0.80.4 | 模板/Mod 配置仍为 79 键、62 个优化布尔 true、六项并行 true、`safeMode=false` |
 | 并行预分类/探针 | `ScriptThreadPolicy` 新增 UI/Input/CampaignUI/CombatUI 前缀、父类/接口引用扫描与同代码源直接 helper 扫描；D live 探针 `CampaignRefitObserver`/`CampaignProductionObserver`/`HypernovaCombatPlugin`=true、niko 6/6=true、qolp/BUtil=true、No101_Voyager=false、No101_Derelict=true；覆盖 771 main / 77 parallel（848） | 0.80.3 历史：320/0、agent 888939 B、combined 1843266 B、覆盖 479/369；0.80.4 当前：321/0、agent 891271 B、combined 1845598 B |
-| 发布与部署 | D/A live 当前仍为已部署的 0.80.3（备份后 repatch、D live 探针 niko 6/6=true、配置 62 true/六项并行 true/`safeMode=false`、`render-backend` restart-required）；0.80.4 发布、公开仓库同步、D/A 部署与用户 0.80.4 完整发布包实机复测待完成 | 0.80.4 最终资产大小/SHA256、tag commit、Release 链接以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准（发布后回填） |
+| 发布与部署 | D/A live 已升级为 0.80.4（2026-12-26 22:46 部署完成，stamp `20261226-224646-f92681`；备份后 repatch、D live 探针通过、配置 62 true/六项并行 true/`safeMode=false`、`render-backend` restart-required）；0.80.4 已发布 GitHub Release `v0.80.4`（id `498519634`）、公开仓库同步 files=677 / sanitized=5 / members=0 / work=0 / localpaths=0 / deps=12/12；打包 84/84 PASS；两资产 final 5,163,036B、mod 1,794,803B（SHA256 见 Release 与 `SHA256SUMS.txt`）；用户 0.80.4 完整发布包实机复测待完成 | 未启动游戏；0.80.3 历史发布/部署见 §3 |
 
-**0.80.4 验证缺口**：用户 0.80.4 完整发布包实机复测（D/A 当前为 0.80.3，0.80.4 发布/部署由维护侧完成后再做）；Refit 面板修复后长跑、同轮其它并行风险（`UW_MarketRiggerScript` NPE、`PortsideBarData` CME 等由单脚本隔离兜底）、长跑/帧耗、真实游戏/92 Mod/旧存档/战斗长跑；真实桌面多屏/DPI/前台切换下的动效判定；其它脚本/间接引用长期隔离表现；RuntimeReport/启动参数运行时覆盖与真实完整游戏流程；真实网络组件下载/人工点击/卸载/自更新端到端；GPU 帧时/GC/4K 性能基准。0.80.4 的 Refit 修复由 Java 321/0（含 `uiApiAndHelperStaysMain`）、真实 D 类探针与独立只读复核确认；本轮文档同步未重跑 build/FastVerify。
+**0.80.4 验证缺口**：用户 0.80.4 完整发布包实机复测（D/A 已升级为 0.80.4，尚未启动）；Refit 面板修复后长跑、同轮其它并行风险（`UW_MarketRiggerScript` NPE、`PortsideBarData` CME 等由单脚本隔离兜底）、长跑/帧耗、真实游戏/92 Mod/旧存档/战斗长跑；真实桌面多屏/DPI/前台切换下的动效判定；其它脚本/间接引用长期隔离表现；RuntimeReport/启动参数运行时覆盖与真实完整游戏流程；真实网络组件下载/人工点击/卸载/自更新端到端；GPU 帧时/GC/4K 性能基准。0.80.4 的 Refit 修复由 Java 321/0（含 `uiApiAndHelperStaysMain`）、真实 D 类探针与独立只读复核确认；发布后文档回填未重跑 build/FastVerify（构建/测试已在发布前全量通过）。
 
 ## 3. 0.80.3 验证（上一正式版，历史；含 0.80.2 后累计修复）
 
@@ -66,7 +66,7 @@
 
 ## 4. 环境说明
 
-- FastVerify 在 PS5.1 子进程首次运行时曾因 `PSModulePath` 缺少模块目录导致 `Get-FileHash` 失败；显式设置 `PSModulePath` 后 0.80.2/前序热修阶段通过（0.80.2 为 500/0 + 500/0、72.44s；前序热修阶段 77.16s）。这是测试环境问题，不是产品代码失败；0.80.3 的 FastVerify 已通过（500/0 + 500/0，66.36s）；0.80.4 的 FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，totalWall=65.32s）；打包与公开同步以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准（发布后回填）。
+- FastVerify 在 PS5.1 子进程首次运行时曾因 `PSModulePath` 缺少模块目录导致 `Get-FileHash` 失败；显式设置 `PSModulePath` 后 0.80.2/前序热修阶段通过（0.80.2 为 500/0 + 500/0、72.44s；前序热修阶段 77.16s）。这是测试环境问题，不是产品代码失败；0.80.3 的 FastVerify 已通过（500/0 + 500/0，66.36s）；0.80.4 的 FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，totalWall=65.32s）；打包与公开同步以 GitHub Release `v0.80.4` 与 `SHA256SUMS.txt` 为准。
 - 真实游戏/实机验证均由用户侧启动完成；维护侧的本地构建与离线测试不能替代实机结论。
 
 ## 5. 历史版本验证
