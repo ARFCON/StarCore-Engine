@@ -11,7 +11,7 @@ import org.objectweb.asm.Opcodes;
 /**
  * ASM class transformer: supported LWJGL GL calls are redirected to GLFacade; unsupported
  * "org/lwjgl/opengl/GL*" calls get a flushForRaw() barrier inserted immediately before them
- * and remain native pass-through calls. Kept unregistered in this round (项目负责人 wires it in
+ * and remain native pass-through calls. Kept unregistered in this build (GalaxyAgent wires it in
  * GalaxyAgent.java).
  */
 public final class GlCallSiteTransformer implements ClassFileTransformer {

@@ -72,7 +72,7 @@
 
 - 新增 `src/perf/galaxy/convert/GalaxyJarConverter.java`，生成 `dist/galaxy-converter.jar`，支持 check/patch/restore；构建门禁新增 `CONVERTER_JAR_OK`/`CONVERTER_CHECK_OK`。
 - 在干净备份 JAR 临时副本上验证：3/3 必需索引补丁通过；CommodityOnMarket fastpath 为 optional skip；restore 恢复 SHA-256；转换后类初始化通过。
-- 新增 `scripts/Convert-GalaxyKernel.ps1/.bat` 包装脚本与 [JAR-CONVERTER.md](./JAR-CONVERTER.md)。
+- 新增 `scripts/Convert-GalaxyKernel.ps1/.bat` 包装脚本与 JAR-CONVERTER 历史记录。
 - 本地反编译参考目录：`<反编译参考目录>`（不入分发包）。
 
 ### 0.10 转换器可回退状态
@@ -95,7 +95,7 @@
 
 ### 0.13 自动分核设计稿与 worker 池
 
-- 新增 [PARALLEL-DESIGN.md](./PARALLEL-DESIGN.md)：自动分核策略、阶段屏障/版本校验/确定性提交、市场/商品并行路线、星系活动集/到期队列与 `all` 默认 profile 设计。
+- 新增 PARALLEL-DESIGN 历史记录：自动分核策略、阶段屏障/版本校验/确定性提交、市场/商品并行路线、星系活动集/到期队列与 `all` 默认 profile 设计。
 - 新增 `src/perf/galaxy/parallel/GalaxyParallel.java`：按逻辑核数 `clamp(logical-2,1,8)` 自动决定 daemon worker 数；支持 `-Dstarsector.galaxy.parallelThreads` 覆盖、小任务串行回退与有界 ForkJoinPool；`GalaxyParallelTest` 3 项。
 - 测试总计 36 PASS / 0 FAIL。
 
@@ -118,7 +118,7 @@
 
 - `GalaxyJarConverter` 新增 `profile=all` 并设为默认：在 aggressive 基础上追加 `MarketCommodityPatcher` 与 helper 类；`safe`/`aggressive` 保留。marker 增加 `parallelThreads=auto` / `marketCommodityParallel=true`。
 - 构建门禁新增 `CONVERTER_ALL_CHECK_OK`；原始 JAR 副本 `all` 检查 `requiredOk=5/5 runtimeHelpers=13`；原始哈希 `3B8B6A7A…` 经 restore → all patch 后 live 哈希 `F763ECAB…`，回滚脚本 `CONVERTER_ROLLBACK_OK` / 4 cases。
-- 用已安装 Miko_Simple/Combat Turbo agent 启动 all live JAR 45 秒：进程存活，无新类/栈帧错误；测试进程已停止。`JAR-CONVERTER.md`、`FLAGS.md`、`PACKAGE-README.md` 等同步。
+- 用已安装 Miko_Simple/Combat Turbo agent 启动 all live JAR 45 秒：进程存活，无新类/栈帧错误；测试进程已停止。JAR-CONVERTER 历史记录、`FLAGS.md`、`PACKAGE-README.md` 等同步。
 
 ### 0.17 CampaignEngine 星系 60 槽到期调度
 
@@ -218,7 +218,7 @@
 ### 0.40 FastXml Reader + 索引基础设施
 
 - 新增 SSOptimizer（MIT）FastUtf8XmlReader（从 SSOptimizer sso-save 适配）；转换器把 `CampaignGameManager$5.createReader` 替换为 FastUtf8XmlReader；配置 `fastXmlReader=true`；保留原 writer 路径（异步 writer 依赖 jctools/进度协调，未并入）。
-- 新增索引/集合基础设施（开发成员）：`FastContainsArrayList`（O(1) contains）、`WeakKeyMap`（弱键映射）、`StatIndex`（MutableStat key 索引，已实例化构造、移除 AstatsConfig 静态依赖）；17 项测试；当前无消费者，供后续 eMod/Fleet/资源索引扩展。
+- 新增索引/集合基础设施：`FastContainsArrayList`（O(1) contains）、`WeakKeyMap`（弱键映射）、`StatIndex`（MutableStat key 索引，已实例化构造、移除 AstatsConfig 静态依赖）；17 项测试；当前无消费者，供后续 eMod/Fleet/资源索引扩展。
 - 测试 73 PASS / 0 FAIL；原始 JAR `PATCH_OK com/fs/starfarer/campaign/save/CampaignGameManager$5`；`requiredOk=5/5 runtimeHelpers=42`。
 - 全量审计报告已登记：SSOptimizer 历史记录/OTHER、探针历史记录。
 
@@ -226,7 +226,7 @@
 
 - 新增 SSOptimizer（MIT）FastMath / MathBits：转换器全局把 `java/lang/Math.hypot(DD)D` 调用重写为 `perf/galaxy/math/FastMath.hypot`；`prototype.Utils.normalizeAngle`（混淆 `o00000(F)F`）替换为 FastMath 版本；配置 `fastMathHypot=true`、`fastMathNormalizeAngle=true`；`com.fs.starfarer.api.util.Misc` 在 starfarer.api.jar，本轮未改（需 agent 通道）。
 - 新增 `FastMathTest` 3 项；测试 55 PASS / 0 FAIL；原始 JAR `PATCH_OK com/fs/starfarer/prototype/Utils`、`requiredOk=5/5 runtimeHelpers=30`。
-- 全量审计：docs/SSOptimizer 历史记录（122 文件）、docs/SSOptimizer 历史记录（其余模块）、docs/探针历史记录（Hypernova/MixinFR/active-stats）；开发成员完成审计记录。
+- 全量审计：docs/SSOptimizer 历史记录（122 文件）、docs/SSOptimizer 历史记录（其余模块）、docs/探针历史记录（Hypernova/MixinFR/active-stats）；已完成审计记录。
 - 结论：Hypernova 1.9.10 与已装哈希一致、保留；MixinFR 为 GPL-3.0 组合体且捆绑 FR 0.9.5、与已装 FR 1.0.8/VramOptimizer 冲突、不并入；active-stats 快进合并与现有 CampaignEngine/Market/Economy 补丁冲突且需改启动参数，本轮仅借鉴设计，不整包并入。
 - live `373C6566BFFED939C86CFB926F1AEA1701D95E1559BF3FE92DEBDACE43439885`；未启动游戏。
 
@@ -401,21 +401,21 @@
 ### 0.60 版本显示 / UI 重设计与 4K / 工具修复（待发布，未实机验收）
 
 - **引擎版本单一源**：新增 `config/engine-version.txt` = `0.60.0`（`core/EngineVersion.cs`）：`Packaged` 读 `<PackageRoot>/config|mod/galaxy-kernel/engine-version.txt`，`Installed` 读 `<GameRoot>/mods/galaxy-kernel/engine-version.txt`；窗口标题/头部/总览 `statusLine` 显示「最新 0.60.0 / 已安装版本 / 未安装或旧版 → 点击一键安装/修复更新」（`ConsoleShell.cs:46,141,317`；`ConsoleShell.Pages.cs:20-34`）。总览不再显示发布包目录（包目录只在环境检查日志出现，`Actions.cs:68-81`）。`PathOptions.FindPackageRoot` 支持 `dist` 上一级包根（`PathOptions.cs:65-80`）；`build.ps1:75-77` 把版本文件同步到 `mod/galaxy-kernel/engine-version.txt`；安装器后置校验要求 `mods/galaxy-kernel/engine-version.txt`（`Install-GalaxyKernel.ps1:255-262`）。
-- **UI 重设计 / 4K / 性能（维护者 报告，本审计未运行 UI）**：`AutoScaleDimensions=96` + `AutoScaleMode=Dpi`，默认窗口按 `GetDpi` 缩放（`ConsoleShell.cs:44-45,198-199`）；头部/侧栏/日志/内容双缓冲（`ConsoleBufferedPanel.cs:11`、`ConsoleShell.cs:56-57,165,177`）；总览玻璃卡片与流式按钮、两列响应式 `BuildHintCard`（`Pages.cs:20-55`）、页面淡入（`ConsoleFadeOverlay.cs`/`fadeTimer`）、彩色日志（`ConsoleLogView.cs`）、头部 60fps 脉冲 + 小区域 `Invalidate`（`ConsoleShell.cs:208-221,236-253`）、静态背景 Bitmap 缓存（`headerCache`/`sideCache`）、失活暂停 `uiTimer`（`Activated`/`Deactivate`，`:64-65`）。实测 2560x1440 全屏无重叠；本机 20 逻辑核 UI 空闲总 CPU 约 1.76% → 约 0.16%（曾测 30fps 约 0.06%，保留 60fps）；**真实 3840x2160 未验**。
+- **UI 重设计 / 4K / 性能（审计报告，本审计未运行 UI）**：`AutoScaleDimensions=96` + `AutoScaleMode=Dpi`，默认窗口按 `GetDpi` 缩放（`ConsoleShell.cs:44-45,198-199`）；头部/侧栏/日志/内容双缓冲（`ConsoleBufferedPanel.cs:11`、`ConsoleShell.cs:56-57,165,177`）；总览玻璃卡片与流式按钮、两列响应式 `BuildHintCard`（`Pages.cs:20-55`）、页面淡入（`ConsoleFadeOverlay.cs`/`fadeTimer`）、彩色日志（`ConsoleLogView.cs`）、头部 60fps 脉冲 + 小区域 `Invalidate`（`ConsoleShell.cs:208-221,236-253`）、静态背景 Bitmap 缓存（`headerCache`/`sideCache`）、失活暂停 `uiTimer`（`Activated`/`Deactivate`，`:64-65`）。实测 2560x1440 全屏无重叠；本机 20 逻辑核 UI 空闲总 CPU 约 1.76% → 约 0.16%（曾测 30fps 约 0.06%，保留 60fps）；**真实 3840x2160 未验**。
 - **工具修复**：环境检查扩为 7 项只读（游戏核心/Java/Miko/mods enabled/安装器/Live JAR state/包版本，`Actions.cs:68-81`）；`CheckUpdates` 逐组件 `try/catch` 记录失败，不因单个组件中断（`Settings.cs:124-141`）；`ChooseGameRoot` 保存指针失败只 Warn 不崩溃（`Actions.cs:136`）；启动器替换 helper 4h 超时后写 `timed out waiting for <dst>` 日志（`Install:102`，仅 helper 存活时）；此前 12:21–12:31 的 `OperationLock`、`WritePerformance` 回滚、`BackupStore` SHA256 校验、`RestoreJarBackup` 超时抛错、`GameRunning` 进程路径、Mod 保存保留未注册旧 ID、`GameConfig` 字段校验与 g/m、JDK 28 校验+旧 JDK 备份、`EnsureAgent` 全 Miko、`EnsureEnabledMod` JSON 解析保持。
 - **文档数字口径**：隔离验收最近一次（上一轮）22/22 PASS、Java 测试 120 PASS、UI smoke=0；**本轮 UI/版本/动画改动后的运行结果待更新，不写成已通过**；真实 3840x2160、wave4 实机、旧存档、92 Mod、真实游戏 GUI 仍未验证；Mikohime 许可 `NOASSERTION` 仍未解决。
 
 ### 0.60 并行度量日志 / Wave4 BVH 认证 / 安装确定性与工具加固（待发布，未构建未发布）
 
 - **新配置键（`config/galaxy-kernel.properties`）**：`parallelMetrics=true`（`PerfRuntime` 每 5s 把 `metricsSummary()` 追加到 `logs/galaxy-parallel-metrics.log` 并重置窗口计数，`PerfRuntime.java:29-31,146-168`）；`wave4BvhCertified=true`（Wave4 BVH 安全开关；false 时 `GalaxyBvhGuard` 不认证，Wave4 保持门控不并行）。
-- **Wave4 BVH 守卫**（`agentsrc/io/combatturbo/agent/GalaxyBvhGuard.java`，12:28）：读取 live JAR `perf/galaxy/converter.info` 的 `collisionGridBvh=true` 且 `perf.galaxy.combat.CollisionGridBvh` 存在时，反射把 `Wave4Ai.REQUIRED` 的 `collision-grid` 替换为 `galaxy-bvh-ai-readonly` 并 `TurboRuntime.report(..., APPLIED)`；**不伪造 `collision-grid`**；关闭/不满足时不认证。维护者 报告 probe：`REQUIRED` 已替换、`NEW_GUARD=APPLIED`（未实机，本审计未复跑）。
-- **PerfRuntime 扩展**：`forEach(count,minItems,chunkHint,action)`、`forEachCatching`、`isWorkerThread`；`MIN_CHUNK=1`、`MAX_CHUNK=256`；`GalaxyParallelTest` 断言 `chunkSize(37,18)==1`、`chunkSize(1000,18)<=256`；维护者 报告 BVH 并发只读查询测试 **120 PASS**（`test/perf/galaxy/test/CollisionGridBvhTest.java`）。
+- **Wave4 BVH 守卫**（`agentsrc/io/combatturbo/agent/GalaxyBvhGuard.java`，12:28）：读取 live JAR `perf/galaxy/converter.info` 的 `collisionGridBvh=true` 且 `perf.galaxy.combat.CollisionGridBvh` 存在时，反射把 `Wave4Ai.REQUIRED` 的 `collision-grid` 替换为 `galaxy-bvh-ai-readonly` 并 `TurboRuntime.report(..., APPLIED)`；**不伪造 `collision-grid`**；关闭/不满足时不认证。审计报告 probe：`REQUIRED` 已替换、`NEW_GUARD=APPLIED`（未实机，本审计未复跑）。
+- **PerfRuntime 扩展**：`forEach(count,minItems,chunkHint,action)`、`forEachCatching`、`isWorkerThread`；`MIN_CHUNK=1`、`MAX_CHUNK=256`；`GalaxyParallelTest` 断言 `chunkSize(37,18)==1`、`chunkSize(1000,18)<=256`；审计报告 BVH 并发只读查询测试 **120 PASS**（`test/perf/galaxy/test/CollisionGridBvhTest.java`）。
 - **确定性/验收**：`GalaxyJarConverter` 固定 ZIP entry time `1609459200000L`（`:46,526`），重复安装 `patchedHashChanged=False`；最新隔离验收报告 本地验证记录（12:24）**22 PASS / 0 FAIL**（原 16 项 + G1 Miko 回退、H1 staged replace、U1–U3 选择式卸载、J1 内置组件；脚本 hash 0AD0B4…/2ABB17…；本审计未复跑）。
 - **工具加固（12:21–12:31 并发改动，只读核对）**：`OperationLock` 接入控制台安装/卸载/烘焙（`ConsoleShell.Actions.cs:46`、`Uninstall.cs:62`、`Bake.cs:38`）；`WritePerformance` 失败回滚（`GameConfig.cs:70-106`）；`BackupStore` 恢复前全量 SHA256 校验且不修改 live；`RestoreJarBackup` 超时抛错；`GameRunning` 改为按游戏根进程路径（MainModule 前缀）+窗口标题兜底；Mod 保存保留未注册旧 ID；`GameConfig` 屏幕/内存字段校验与 g/m 单位；`ComponentManager`：JDK 安装先 `VerifyJava28` 校验 28、旧 JDK 备份并在失败时恢复（`:293-330`），`EnsureAgent` 处理全部 `Miko_*.txt`，`EnsureEnabledMod` 改用 `EnabledModsStore` JSON；FR/Hypernova/Vram/Mikohime 内置优先流程见 `docs/BAKING.md`。
 - **仍未证**：wave4 实机、旧存档加载、92 Mod 全量回归、真实游戏 GUI 操作；Mikohime 预置包许可 `NOASSERTION` 未解决（公开再分发前必须复核）；0.60 有效占用/帧时间基线无实测数据。
 
 ### 0.60 文档/指标/兼容审计更新（2026-12-20，未发布、未构建）
 
-- 口径同步（以 维护者 2026-12-20 工作项为准）：重负载有效占用 ≥80–90% 硬目标，空闲允许降载不空转；星域+战斗统一并行底座为目标；AI 语义不要求与 0.50.5/官方逐帧等价；旧存档**必须可加载**（增改存档数据前先备份可回滚）；Mod 兼容=官方 API+当前 92 启用 Mod 全量硬验收，回调/GL/存档/UI 主线程；P0+P1 必交、P2 按实测选做；默认自动开启、高级菜单可调可回退；时间分片按收益实验、默认谨慎可回退。
+- 口径同步（以 2026-12-20 口径为准）：重负载有效占用 ≥80–90% 硬目标，空闲允许降载不空转；星域+战斗统一并行底座为目标；AI 语义不要求与 0.50.5/官方逐帧等价；旧存档**必须可加载**（增改存档数据前先备份可回滚）；Mod 兼容=官方 API+当前 92 启用 Mod 全量硬验收，回调/GL/存档/UI 主线程；P0+P1 必交、P2 按实测选做；默认自动开启、高级菜单可调可回退；时间分片按收益实验、默认谨慎可回退。
 - 新增 0.60 指标口径（有效占用/worker 有效工作占比/帧时间 P50·P95·P99/空闲降载定义与基线步骤，当前**无实测数据**）、0.60 兼容矩阵（92 项只读静态兼容矩阵，0/92 实机验收）。
 - 新增只读审计脚本：`tools/audit/analyze-baseline.mjs`（自测 10 项 PASS）、`tools/audit/mod-compat-matrix.mjs`（自测 6 项 PASS；92/92 解析，hash `4c815dd88fc7006d`）。

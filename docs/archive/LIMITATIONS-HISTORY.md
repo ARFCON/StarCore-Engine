@@ -12,12 +12,12 @@
 - **组件页边界（未变）**：组件页「Miko / Mikohime + JDK 28」只安装 Mikohime 配置/原生 DLL（`ComponentManager.InstallMikoZip:259-272`）并确保 JDK28，**不生成 Miko 启动参数**；只有一键安装/修复会生成回退文件。若用户只运行组件页且没有 `Miko_Simple.txt`，`ComponentManager.EnsureAgent` 对 FR/Hypernova 的 agent 行会静默 no-op（`ComponentManager.cs:361-371`）。
 - **Miko 组件 + 内置包**：`mikohime.zip` 不包含 JDK 28；无 `jdk-28+13\bin\java.exe` 时 Miko 步骤仍先下载 Adoptium JDK（`ConsoleShell.Bake.cs:154`）；`EnsureJdk28` 现在解压后先 `VerifyJava28`（java -version 校验 28），旧 `jdk-28+13` 改名 `.bak-galaxykernel-<stamp>` 再替换、移动失败恢复旧目录，finally 清理 zip/extract（`ComponentManager.cs:293-330`）；下载仍无独立离线哈希/签名校验；离线无 JDK 仍失败。
 - **卸载清理标记**：`-RemoveGeneratedMiko` 只删除首行含 `Galaxy Kernel generated` 的 `Miko_Simple.txt` 与含 `Galaxy Kernel Launcher` 的 `Miko_Rouge.bat`；用户自备文件输出 `SKIP_USER_MIKO` 保留（`scripts/Uninstall-GalaxyKernel.ps1:108-118`）。
-- 未证：上述 0.60 新行为仅做源码只读核对 + 维护者 报告的临时夹具结果；未在真实游戏目录/真实游戏进程实机验证，未构建复跑本审计（0.60 验收记录，历史）。
+- 未证：上述 0.60 新行为仅做源码只读核对 + 审计报告的临时夹具结果；未在真实游戏目录/真实游戏进程实机验证，未构建复跑本审计（0.60 验收记录，历史）。
 
 ## 0.60 UI/版本/4K 当前限制（2026-12-20，待发布）
 
 - **版本显示**：引擎版本单一源 `config/engine-version.txt`（当前 `0.60.0`），`build.ps1:75-77` 同步到 `mod/galaxy-kernel/engine-version.txt`；安装器后置校验要求 `mods/galaxy-kernel/engine-version.txt`（`Install-GalaxyKernel.ps1:255-262`）。旧包/手工部署缺该文件时总览显示「已安装旧版（无版本标记）」并提示更新；`Packaged` 找不到版本文件返回「未知」；`PathOptions.FindPackageRoot` 支持 `dist` 上一级包根（`PathOptions.cs:65-80`），非常规目录布局未实测。
-- **UI 重设计/4K**：`AutoScaleDimensions=96` + `AutoScaleMode=Dpi`、按 `GetDpi` 缩放、双缓冲/玻璃卡片/淡入/彩色日志/头部 60fps 脉冲/静态背景缓存/失活暂停已写入源码（`ConsoleShell.cs`、`ConsoleBufferedPanel.cs`、`ConsoleFadeOverlay.cs`、`ConsoleLogView.cs`、`Pages.cs`）。维护者 报告 2560x1440 全屏无重叠、20 逻辑核空闲总 CPU 约 1.76%→0.16%（30fps 曾测 0.06%，保留 60fps）；**真实 3840x2160 未验**；其它 DPI/多显示器/远程桌面/低配机未验。
+- **UI 重设计/4K**：`AutoScaleDimensions=96` + `AutoScaleMode=Dpi`、按 `GetDpi` 缩放、双缓冲/玻璃卡片/淡入/彩色日志/头部 60fps 脉冲/静态背景缓存/失活暂停已写入源码（`ConsoleShell.cs`、`ConsoleBufferedPanel.cs`、`ConsoleFadeOverlay.cs`、`ConsoleLogView.cs`、`Pages.cs`）。审计报告 2560x1440 全屏无重叠、20 逻辑核空闲总 CPU 约 1.76%→0.16%（30fps 曾测 0.06%，保留 60fps）；**真实 3840x2160 未验**；其它 DPI/多显示器/远程桌面/低配机未验。
 - **本轮数字**：隔离验收 22/22 PASS、Java 测试 120 PASS、UI smoke=0 是**上一轮**（UI/版本改动之前）结果；**本轮 UI/版本/动画/工具改动后的验收/Java/UI smoke 待重跑**，不得写成已通过。
 - **Mikohime 许可**：GitHub API `NOASSERTION` 仍未解决；公开再分发前必须复核/取得许可。
 
@@ -26,7 +26,7 @@
 - **内置预置组件包**：`ComponentManager.InstallBundled*` 从 `<PackageRoot>/bundled/{fr,hypernova,mikohime,vramoptimizer}.zip` 读取（`ComponentManager.cs:94-100,193-199,220-226,251-257`）；当前工程工作区未见 `bundled/` 目录（由 `scripts/Prepare-BundledComponents.ps1` 从本机已装组件生成，输出 `<OutDir>/bundled`）。包内 JDK 不在其中；`mikohime.zip` 的许可在 GitHub API 为 `NOASSERTION`（未声明）——**公开再分发前必须复核许可，未确认前不得公开分发含 Mikohime 的预置包**（另见 [COMPLIANCE.md](../COMPLIANCE.md)）。`Prepare-BundledComponents.ps1` 仅在本地生成 FR/Hypernova/VramOptimizer 的部分许可文本，Hypernova LICENSE 抓取失败会静默跳过。
 - **内置包安装细节**：组件步骤只在 `Installed* == null` 时安装内置包（`ConsoleShell.Bake.cs:89-91,121-123,155-157,186-188`），随后 `autoLatestBox` 打开（默认 true）仍访问 GitHub API；官方更新失败且已装内置/现有版本时只记录日志保留（`:110-114,142-146,175-179,207-211`）；若两者都无则步骤失败。`EnsureAgent` 现在遍历全部 `Miko_*.txt`（`MikoArgFiles`，`ComponentManager.cs:388-429`），无任何 Miko 参数文件时不写 agent；`EnsureEnabledMod` 改用 `EnabledModsStore.Load/Save` JSON 解析（`:431-440`）；组件步骤完成判定只查 `Installed* != null`（FR 不查 agent 行），`Status` 当前仍无调用者。
 - **启动器占用自动替换 helper**：被占用时安装器写 `<launcher>.new` 并启动隐藏 PowerShell helper 轮询 `Move-Item`（每 500ms，最多 28800 次≈4 小时）；成功写 `applied <dst>`，4h 后 `.new` 仍在则写 `timed out waiting for <dst>`（`scripts/Install-GalaxyKernel.ps1:90-103`）；但 helper 进程被杀/权限变化/`.new` 被卸载删除时仍可能无记录；安装器不等待 helper，仍输出 `WARN_LAUNCHER_UPDATE_PENDING` 且后置校验接受 `.new` 存在（`:186-192,280-284`）；helper 结果不进 UI 状态。
-- **选择式卸载**：`ConsoleShell.Uninstall.cs:12-53` 对话框默认勾选星核引擎本体、恢复 JAR、删除生成的 Miko 文件；组件目录（`mods/galaxy-kernel`、`mods/hypernova_infinite_engine`、`mods/VramOptimizer`、`mikohime`、`jdk-28+13`、FR 文件）**直接删除无备份**；仅 agent 行与 `enabled_mods.json` 写 `.bak-galaxykernel-<stamp>`（`Uninstall-GalaxyKernel.ps1:64-98`）。勾选只卸载某组件时按需移除对应 agent/启用项，保留 `galaxy_kernel` 自身 agent/enabled（维护者 报告已测）；`-RemoveMiko` 会连 `jdk-28+13` 一起删除（即使保留星核引擎，UI 提示需重装 Java，`:126-129`）；不勾选恢复 JAR 时 live JAR 保持已 patch 状态。脚本仅在 `-RestoreJar` 时检查 JAR 文件占用（`:48`），不做进程检测；非 JAR 文件被占用/权限不足会在中途失败且无回滚；`saves`、`starcore-data` 不删除（脚本无相关引用）。UI 调用超时 120s（`ConsoleShell.Uninstall.cs:81`）。
+- **选择式卸载**：`ConsoleShell.Uninstall.cs:12-53` 对话框默认勾选星核引擎本体、恢复 JAR、删除生成的 Miko 文件；组件目录（`mods/galaxy-kernel`、`mods/hypernova_infinite_engine`、`mods/VramOptimizer`、`mikohime`、`jdk-28+13`、FR 文件）**直接删除无备份**；仅 agent 行与 `enabled_mods.json` 写 `.bak-galaxykernel-<stamp>`（`Uninstall-GalaxyKernel.ps1:64-98`）。勾选只卸载某组件时按需移除对应 agent/启用项，保留 `galaxy_kernel` 自身 agent/enabled（审计报告已测）；`-RemoveMiko` 会连 `jdk-28+13` 一起删除（即使保留星核引擎，UI 提示需重装 Java，`:126-129`）；不勾选恢复 JAR 时 live JAR 保持已 patch 状态。脚本仅在 `-RestoreJar` 时检查 JAR 文件占用（`:48`），不做进程检测；非 JAR 文件被占用/权限不足会在中途失败且无回滚；`saves`、`starcore-data` 不删除（脚本无相关引用）。UI 调用超时 120s（`ConsoleShell.Uninstall.cs:81`）。
 - **验收报告版本**：最新 本地验证记录（12:24）为 **22 PASS / 0 FAIL**（旧 16 项 + G1 Miko 回退/H1 staged replace/U1–U3 选择式卸载/J1 内置组件；`Install-GalaxyKernel.ps1` hash `0AD0B4…`、`Uninstall-GalaxyKernel.ps1` hash `2ABB17…`），覆盖隔离临时副本，**未实机**；旧 16/16 报告已被取代。仍未在真实游戏目录/真实游戏进程/旧存档/92 Mod 上验证。
 
 ## 0.60 并行/调度的当前限制（2026-12-20 只读审计）
@@ -39,15 +39,15 @@
 - **静态状态主线程假设**：`CommodityBatch.PRECOMPUTED`、`MarketBatch` 的 `frame/totalAmount/lastTotals`、`StarSystemSchedule.STATES` 无并发保护；只能由主线程调用，禁止 worker 直接进入。
 - **错误语义**：`PerfRuntime.forEach` 不吞异常；阶段异常向上传播，不自动回滚已写入的部分结果；调用方必须保证单阶段不产生半提交或切回串行重算。
 - **指标采集边界**：`parallelMetrics=true`（默认）时 `PerfRuntime` 每 5s 把 `metricsSummary()` 追加到 `logs/galaxy-parallel-metrics.log` 并重置窗口计数（`PerfRuntime.java:29-31,146-168`）；仅覆盖 PerfRuntime 并行调用窗口；仍无逐帧 `frame_ms=` 与整机有效占用采集；0.60 基线无实测数据（见 0.60 指标口径 §5）。
-- **状态行回退（遗留不一致）**：`GalaxyKernelModPlugin` 反射不到 `GalaxyParallel` 时仍按 `min(maxWorkers, logical-2)` 估算；0.61 实际为 `logical-1`（20→19），该兜底少 1 且不参与调度，待 维护者 对齐。
-- **本地配置与上游说明冲突**：`config/galaxy-kernel.properties` 里 `render-sprite-batch`、`render-engine-flame-batch`、`campaign-reach-economy-cache`、`campaign-fleet-broadphase`、`campaign-pattern-cache` 为 `true`，而 `README-UPSTREAM`/`COMPLIANCE` 称实验/场景项默认关闭；0.60 未验证其与 GraphicsLib/92 Mod 的安全性，发布默认值待 维护者 确认。
+- **状态行回退（遗留不一致）**：`GalaxyKernelModPlugin` 反射不到 `GalaxyParallel` 时仍按 `min(maxWorkers, logical-2)` 估算；0.61 实际为 `logical-1`（20→19），该兜底少 1 且不参与调度，待后续对齐。
+- **本地配置与上游说明冲突**：`config/galaxy-kernel.properties` 里 `render-sprite-batch`、`render-engine-flame-batch`、`campaign-reach-economy-cache`、`campaign-fleet-broadphase`、`campaign-pattern-cache` 为 `true`，而 `README-UPSTREAM`/`COMPLIANCE` 称实验/场景项默认关闭；0.60 未验证其与 GraphicsLib/92 Mod 的安全性，发布默认值待确认。
 - **AMD/多核适配**：`CpuTopology` 仅用于描述与 logical 输入；Intel P/E、AMD 无不同策略；AMD 6C12T 仅受限/合成测试，无真机数据；核数不足/单核退化仅由公式保障。
 
 ## 0.60 验证缺口（未实测，不得写成已通过）
 
 - 旧存档**必须可加载**（0.60 口径；历史“可放弃旧存档”已废止）：当前 0.60 改动后的旧存档进入生涯、Mod 存档数据保留与回滚未验证；改存档数据前必须先备份。
 - AI 语义不再要求逐帧等价，但“玩法合理、无明显退化”未由本审计验证；Combat Turbo Wave 4 与 92 Mod 监听器（MagicLib、Ship Mastery System 等）实机回归未做。
-- 重负载有效占用 ≥80–90%、空闲降载、帧时间 P50/P95/P99 均无 0.60 实测数据；帧时间门槛尚未由 维护者/用户确认。
+- 重负载有效占用 ≥80–90%、空闲降载、帧时间 P50/P95/P99 均无 0.60 实测数据；帧时间门槛尚未由 用户确认。
 - 92 个启用 Mod 仅完成只读静态盘点（0.60 兼容矩阵），全部状态为未验收；静态类名线索不能证明实际线程/回调行为。
 - 历史验证（Shadow 0 mismatch、Index-only/Aggressive/Baseline 60 秒 JFR、旧存档在 90+ MOD 下进入生涯等）属 0.50 及以前记录，已归档到 [RUNTIME-TEST.md](RUNTIME-TEST.md) 与 [TESTING.md](../TESTING.md)，**不能作为 0.60 验收依据**。
 - 历史记录中基线无 agent 运行曾出现存量 MOD 空指针（`CampaignState.startEncounterInvolvingPlayerFleet` / `com.fs.starfarer.D.return`），来源未定位；0.60 需确认是否仍存在。
@@ -196,4 +196,4 @@
 - 已构建（120 PASS，待部署）：①HotspotProbe.memoryEmpty 改普通 long 计数消除 3% LongAdder 开销；②FactionRelationCache 改为 64 槽直接映射（原 4 槽环形，命中率低导致 32 次 raw HashMap.get）；③LocationEntityMap 用 64 槽直接映射 positive/negative lookup 缓存并清空于 put/remove/clear。
 
 ---
-> 0.62 开发中（未发布/未部署）入口：[UNFINISHED-0.62](./UNFINISHED-0.62.md) ｜ [UPLINK 设计](./DESIGN-0.62-UPLINK.md) ｜ 0.62 新文件索引见 [IMPLEMENTATION-INDEX.md](../IMPLEMENTATION-INDEX.md) ｜ [文档总索引](../README.md)
+> 0.62 开发中（未发布/未部署）入口：0.62 历史设计记录 ｜ 0.62 新文件索引见 [IMPLEMENTATION-INDEX.md](../IMPLEMENTATION-INDEX.md) ｜ [文档总索引](../README.md)

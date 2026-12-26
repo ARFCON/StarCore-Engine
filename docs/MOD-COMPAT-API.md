@@ -1,6 +1,6 @@
 # 星核引擎 Mod 适配接口（Galaxy Compat API）v1.0（C4 已实现；0.70.0 起发布；未实机）
 
-> Stale: 2026-12-26 已复核 ｜ 状态：**C4 已补全（B7 交付；0.70.0 起发布，0.70.1 与 0.71 开发版七轮仍为 v1.0）**；0.71 七轮恢复 FR / Hypernova / VramOptimizer 运行态（不随包分发/不下载/无组件工坊入口；六轮去组件化为历史），API 口径未变：0.70.1 最终构建 EXIT=0、**TESTS 226/0（含 C4 55/55）**、`TEST_COMPILE_OK sources=77`、API jar 17 源/21 class/major 61；**未实机**，真实游戏 E2E/T9 实机热路径未测；0.70.1 最终离线验收 Test-GalaxyEnv 374/0、FastVerify 748/0（51.59s）；C1–C3 旧 359/359 与旧 Zulu25 构建为 0.70.0 历史快照（0.70.1 已改 Java 17+ 自备）；残余见 [UNFINISHED-0.70.1.md](UNFINISHED-0.70.1.md) §2/§3；完整验收见 [archive/DESIGN-0.70.0-COMPAT.md](archive/DESIGN-0.70.0-COMPAT.md) §6 与本文件 §11/§13；启动验证由用户最后自做，我方未实机启动。
+> Stale: 2026-12-26 已复核 ｜ 状态：**Galaxy Compat API v1.0 已发布（0.70.0 起；0.80.1 保持）**；组件工坊在 0.80.1 已恢复（FR / Hypernova / VramOptimizer 可选、不随包分发、手动官方 Releases 下载或本地 zip 导入）；API 口径未变：0.80.1 构建 EXIT=0、Java 309/0、C# 17 夹具 263/0、Test-GalaxyEnv 497/0、FastVerify 500/0 + 500/0；API jar 17 源/21 class/major 61；**未实机 E2E**，真实游戏 E2E/T9 实机热路径未测；残余证据与限制见本文件 §11/§13、[LIMITATIONS.md](LIMITATIONS.md) 与 [TESTING.md](TESTING.md)。
 > 单一源入口：[INDEX.md](../INDEX.md)
 > 读者：Starsector Mod 作者、整合包作者、星核引擎（galaxy-kernel）集成者
 > 公开约定：示例仅用占位符与仓库相对路径。`galaxy-compat.json` 是唯一 Mod 声明文件名（不使用其他别名）。
@@ -175,7 +175,7 @@ public enum Verdict { ALLOW, DENY, DEFAULT }
 
 ## 7. 加载、隔离与生命周期
 
-- **位置**：`<mods>/<mod>/galaxy-compat.json`（或 `-Dstarsector.galaxy.modsDir` 指定）；只扫描已启用 Mod（`enabled_mods.json` 精确匹配，见 `docs/MOD-MANAGER.md:61-76`）；停用/未安装 Mod 的声明与适配器不加载。
+- **位置**：`<mods>/<mod>/galaxy-compat.json`（或 `-Dstarsector.galaxy.modsDir` 指定）；只扫描已启用 Mod（`mods/enabled_mods.json` 精确匹配）；停用/未安装 Mod 的声明与适配器不加载。
 - **enabled_mods 不可用**：缺失或 JSON 无效 → 跳过全部适配器/声明并告警，星核优化按自身配置继续（fail-open）；游戏按官方规则处理。
 - **适配器类加载**：每个 Mod 一个独立 `URLClassLoader`，parent 为宿主 API/system loader（使 `GalaxyCompatAdapter` 与游戏类可见，适配器类仅从该 jar 及其 manifest `Class-Path` 加载）；`ServiceLoader.load(GalaxyCompatAdapter.class, loader)`；设计上一个 jar 多个 provider 都加载，**C4 实际仅实例化首个 provider、其余告警忽略**（未完成项，见 §13）；`id` 必须与 json `id` 一致，重复 → `DUPLICATE_ID`（后者跳过）；`adapterJar` 必须在 Mod 目录内。
 - **JSON-only**：不写 Java 的 Mod 可用纯 JSON 声明（`yields`/`conflicts`/`parallel` deny 等）；不执行任何 Mod 代码。
@@ -205,7 +205,7 @@ public enum Verdict { ALLOW, DENY, DEFAULT }
 ## 9. 与星核环境配置、清理及自有注册表的关系
 
 - **不写 `enabled_mods.json`**：本接口输出 `CompatReport`（registered/active/disabled/failed/conflicts/yields/featureState）供星核环境/安装/首次启动事务使用；自动关闭重叠 Mod 的写操作由环境事务执行（备份→写→校验→回滚）。
-- **自有注册表**：重叠优化 Mod 的自动关闭由星核自有注册表决定（随包分发的声明式文件，覆盖 0.70.0 最新盘点：独立 Combat Turbo、SSOptimizer、StarsectorParallel、MixinFR/MixinLib、active-stats 等；GraphicsLib/BoxUtil/Particle Engine/AITweaks/SpeedUp/Clean_Sector 只告警）。**0.71 七轮恢复 FR / Fast Rendering、Hypernova Infinite Engine、VramOptimizer 运行态（旧安装/备份文件由启动器按存在加载，安装器不再自动移除；仍不在自动关闭名单，不随包分发/不下载/无组件工坊入口；六轮彻底移除与自动迁移为历史）；Mikohime 自 0.70.0 已移除**。Mod 清单的 `conflicts` 只补充信息。
+- **自有注册表**：重叠优化 Mod 的自动关闭由星核自有注册表决定（随包分发的声明式文件，覆盖 0.70.0 最新盘点：独立 Combat Turbo、SSOptimizer、StarsectorParallel、MixinFR/MixinLib、active-stats 等；GraphicsLib/BoxUtil/Particle Engine/AITweaks/SpeedUp/Clean_Sector 只告警）。**0.80.1：FR / Fast Rendering、Hypernova Infinite Engine、VramOptimizer 为可选组件（不随包分发；组件工坊手动官方 Releases 下载或本地 zip 导入；安装/更新不自动移除已有组件；不在自动关闭名单）**；**Mikohime 自 0.70.0 已移除**。Mod 清单的 `conflicts` 只补充信息。
 - **被禁用 Mod 不加载适配器**：注册表禁用某 Mod 后，其 `galaxy-compat.json` 与适配器不再被读取/执行。
 - **与 converter/agent 的关系**：适配器只在 agent 兼容注册表与 converter 的 patch 决策加载点被读取/执行；v1.0 支持 `PatchPolicy` 让渡 converter 补丁/transformer（`disablePatches`/`yieldPatches`/`disableTransforms`），但不允许 adapter 执行任意写盘；修改转换器语义需新 API 主版本。
 - **与探针默认值**：接口不改变 W4 的探针/合批默认值；`render.frame-probe` 只支持让渡，不因声明自动开启探针。
@@ -248,7 +248,7 @@ jar --create --file <mod-root>/jars/myoptimizer-compat.jar -C build/classes . -C
 
 ## 11. 测试计划与实测结果（C4 交付 + B7 补全；计划 45 项全部覆盖，实测 55/55）
 
-**C4 实测（0.70.0 历史快照；B7 补全，2026-12-23；最新 Zulu25 全量构建）**：`EXIT=0`；`TESTS passed=224 failed=0`（既有 151 + C4 55 + W4 12 + CT 6）；`TEST_COMPILE_OK sources=76`；6 项 AgentSmoke 全 OK（`AGENT_SMOKE_OK`/`AGENT_INDEX_SMOKE_OK`/`AGENT_FASTPATH_SMOKE_OK`/`AGENT_SCHEDULE_SMOKE_OK`/`AGENT_COMBINED_SMOKE_OK`/`AGENT_CT095_SMOKE_OK`）；`PATCH_DUMP_OK`；API jar 17 源/21 class、major 61、dist 与 mod 副本 SHA256 相同 `9bdb684a1510e486197df796f31263e7e6c15a2c7baed5d04ca6a765f73a76d8`（以最终构建为准）；JDK17 本轮未单独复跑 B7（此前 CT095 阶段绿）。**按组实际通过**：T1 10、T2 13、T3 6、T4 4 个测试覆盖 5 项、T5 6、T6 5、T7 4、T8 5、T9 1（离线微基准 `9.88 ns/op`）= **55/55**；45 项计划全部覆盖（T5/T6/T7/T9 缺口关闭）。**未证**：真实游戏 E2E、真实渲染线程 GL 输出、CT 实机战斗、性能 A/B；T9 实机热路径未测；`onGameSessionStart` 仅在宿主初始化期调用（非真实游戏事件点）；v1.0 无 `onReload`/热加载；真实游戏/Mod 生态未跑。结果待维护者独立复跑。
+**C4 实测（0.70.0 历史快照；B7 补全，2026-12-23；最新 Zulu25 全量构建）**：`EXIT=0`；`TESTS passed=224 failed=0`（既有 151 + C4 55 + W4 12 + CT 6）；`TEST_COMPILE_OK sources=76`；6 项 AgentSmoke 全 OK（`AGENT_SMOKE_OK`/`AGENT_INDEX_SMOKE_OK`/`AGENT_FASTPATH_SMOKE_OK`/`AGENT_SCHEDULE_SMOKE_OK`/`AGENT_COMBINED_SMOKE_OK`/`AGENT_CT095_SMOKE_OK`）；`PATCH_DUMP_OK`；API jar 17 源/21 class、major 61、dist 与 mod 副本 SHA256 相同 `9bdb684a1510e486197df796f31263e7e6c15a2c7baed5d04ca6a765f73a76d8`（以最终构建为准）；JDK17 本轮未单独复跑 B7（此前 CT095 阶段绿）。**按组实际通过**：T1 10、T2 13、T3 6、T4 4 个测试覆盖 5 项、T5 6、T6 5、T7 4、T8 5、T9 1（离线微基准 `9.88 ns/op`）= **55/55**；45 项计划全部覆盖（T5/T6/T7/T9 缺口关闭）。**未证**：真实游戏 E2E、真实渲染线程 GL 输出、CT 实机战斗、性能 A/B；T9 实机热路径未测；`onGameSessionStart` 仅在宿主初始化期调用（非真实游戏事件点）；v1.0 无 `onReload`/热加载；真实游戏/Mod 生态未跑。真实游戏/Mod 生态未跑，真实 E2E 未证。
 
 | 组 | 计划项 | 实际通过 | 覆盖点与期望 |
 |---|---:|---:|---|
@@ -263,7 +263,7 @@ jar --create --file <mod-root>/jars/myoptimizer-compat.jar -C build/classes . -C
 | T9 性能/端到端 | 1 | 1（离线）+ 实机未证 | 空 mods/无 json/无 adapter：`hasHooks=false`、无 contributions；离线微基准 `COMPAT_T9_HOTPATH_NS_PER_OP=9.88`（1,000,000 次 × 4 路查询，阈值 <500 ns/op）；真实游戏 E2E 未跑 |
 | **合计** | **45** | **55/55 PASS** | C4 55/55（T1 10/T2 13/T3 6/T4 4 覆盖 5/T5 6/T6 5/T7 4/T8 5/T9 1）；45 项计划全部覆盖；真实游戏 E2E/T9 实机未证 |
 
-实现阶段附加要求：无 adapter 时热路径零接口调用；worker 线程 adapter 调用计数=0；JDK25 strict CFLH 下不引入点号名；独立副本实机验证（0.62 未实机）。【0.70.0 历史快照】以上 55 条为当时实测分母（含 B7 新增），真实游戏 E2E 不得记为通过；待维护者确认/独立复跑。
+实现阶段附加要求：无 adapter 时热路径零接口调用；worker 线程 adapter 调用计数=0；JDK25 strict CFLH 下不引入点号名；独立副本实机验证（0.62 未实机）。【0.70.0 历史快照】以上 55 条为当时实测分母（含 B7 新增），真实游戏 E2E 不得记为通过；真实游戏 E2E 未证。
 ## 12. 弃用与兼容策略
 
 - 1.x：只增不改；新字段可选；新功能 id/能力查询追加；旧清单无需修改。
@@ -289,6 +289,6 @@ jar --create --file <mod-root>/jars/myoptimizer-compat.jar -C build/classes . -C
 
 - API 消费点与行为：`src/perf/galaxy/agent/GalaxyAgent.java:32-46,108-139`、`src/perf/galaxy/agent/GenirBatchTransformer.java:54-71,73-112,215-290`、`src/perf/galaxy/render/GenirCommandBatcher.java:16-61,89-97`、`src/perf/galaxy/batch/FrameBatch.java:30-73,96-112`、`src/perf/galaxy/campaign/Aggressive*Batch.java`（`enabled/preAdvance` 与 `FrameBatch` 调用点）、`src/perf/galaxy/parallel/PerfRuntime.java:67-115,130-176`、`agentsrc/io/combatturbo/agent/ai/CombatWorkerPool.java:38-68`、`agentsrc/perf/galaxy/agent/GalaxyCombinedAgent.java:11-27`、`src/perf/galaxy/convert/GalaxyJarConverter.java:44-47,72-105,107-138,140-166,172-220,223-245,254-300,320-355`。
 - 配置与状态：`config/galaxy-kernel.properties:37-38,83,87-92`、`mod/galaxy-kernel/config/combat_turbo.properties:37-38,83,87-92`、`core/RuntimeReportService.cs:94`。
-- 公开文档：[MOD-MANAGER.md](archive/MOD-MANAGER.md)（`enabled_mods.json` 语义）、[FLAGS.md](FLAGS.md)（功能开关/默认值/已知冲突）、[PARALLEL-DESIGN.md](archive/PARALLEL-DESIGN.md)（统一 PerfRuntime 与战斗池适配）、[DESIGN-0.70.0-COMPAT.md](archive/DESIGN-0.70.0-COMPAT.md)（W6 总设计/清理/环境边界）。
-- C4 实现/验证证据（仓库相对路径）：`build/_b7_build.log`（`TESTS passed=224 failed=0`、C4 55/55、`TEST_COMPILE_OK sources=76`、6 项 AgentSmoke、`PATCH_DUMP_OK`；初版 `build/_compat_build.log` 的 190/39 已由 B7 取代）、`api/perf/galaxy/api/`（17 源）、`src/perf/galaxy/compat/`（9）、`test/perf/galaxy/compat/`（4 文件、55 条）、`src/perf/galaxy/agent/CompatTransformerPolicy.java`、`src/perf/galaxy/convert/ConverterCompat.java`；构建/测试/API 制品证据与残余未证详见 [DESIGN-0.70.0-COMPAT.md](archive/DESIGN-0.70.0-COMPAT.md) §2.4/§6/§7。
+- 公开文档：[FLAGS.md](FLAGS.md)（功能开关/默认值/已知冲突）、[MOD-PACKAGING.md](MOD-PACKAGING.md)（Mod 安装/打包）、[VULKAN-ATTRIBUTION.md](VULKAN-ATTRIBUTION.md)（自研 Vulkan B 署名与借鉴要求）。
+- C4 已验证事实：`api/perf/galaxy/api/`（17 源、21 class、major 61）、`src/perf/galaxy/compat/`（9 文件）、`test/perf/galaxy/compat/`（4 文件、55 条通过）、`src/perf/galaxy/agent/CompatTransformerPolicy.java`、`src/perf/galaxy/convert/ConverterCompat.java`；构建/测试/API 制品证据见 [TESTING.md](TESTING.md)，未实机 E2E。
 - 上游公开说明：Combat Turbo 0.9.5 `README.md:12,117,146-148,221-223`（硬冲突、Wave4 认证、退役实验补丁、strict CFLH 限制；上游自报，未由我方复跑）。

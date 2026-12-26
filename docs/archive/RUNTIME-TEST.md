@@ -77,7 +77,7 @@ pwsh -NoProfile -File <工程根>\scripts\Check-ShadowLogs.ps1
 pwsh -NoProfile -File <工具目录>\starsector-perf\profile\Capture-Starsector.ps1 -DurationSeconds 60 -Label galaxy-shadow
 ```
 
-结果在 `<内部工作目录>\captures\<时间>-galaxy-shadow\`（含 `profile.jfr`、`threads.txt`、`heap.txt`、`vm-flags.txt`、`summary.json`）。
+结果在 `<工作目录>\captures\<时间>-galaxy-shadow\`（含 `profile.jfr`、`threads.txt`、`heap.txt`、`vm-flags.txt`、`summary.json`）。
 
 快速查看 CPU 热点（只读 JFR，线程过滤可选）：
 
@@ -117,5 +117,5 @@ New-Item -ItemType Directory -Force (Join-Path $root 'build\jfr-tool') | Out-Nul
 - **Index-only 性能**（`Start-GalaxyIndexPerf.bat`）：60 秒 JFR，`BaseLocation.getEntityById` / `CampaignEngine.getEntityById` 与 `toLowerCase` 退出热点；主要剩余 `MutableStatWithTempMods.advance` 21.06%、`HashMap.getNode` 13.71%；`Market.advance` inclusive 33.29%。证据 `runtime/evidence/20261219-002421-index`。
 - **Aggressive 性能**（`Start-GalaxyAggressive.bat`，`marketDivisor=4`）：`Market.advance` inclusive 33.29% → 20.47%；`Economy.advance` 31.13% → 16.18%；`MutableStatWithTempMods.advance` 退出前 30；`CommodityOnMarket.reapplyEventMod` 14.68% self。证据 `runtime/evidence/20261219-002739-aggressive`。
 - **Baseline（无 agent）**：用原始 `Miko_Simple.txt` 启动，无 `galaxy-agent.log`；60 秒 JFR 中 `BaseLocation.getEntityById` self 7.53%、inclusive 10.38%。采集后游戏因存量 MOD 侧 `NullPointerException` 退出（`CampaignState.startEncounterInvolvingPlayerFleet` / `com.fs.starfarer.D.return`），不是本 agent 触发。证据 `runtime/evidence/20261219-003114-baseline`。
-- **证据链**：完整 JFR 在 `<内部工作目录>\captures\`；汇总与审计副本在 `<交付包>\runtime\evidence\`。
+- **证据链**：完整 JFR 在 `<工作目录>\captures\`；汇总与审计副本在 `<交付包>\runtime\evidence\`。
 - **限制**：多次会话操作未完全一致，属于方向性 A/B；未采帧时间 p95/p99，未做 2 小时压力与全 MOD 回归。基线无 agent 也会出现的 NPE 记为存量问题。

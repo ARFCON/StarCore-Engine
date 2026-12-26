@@ -1,19 +1,46 @@
 <p align="right"><a href="README.md">简体中文</a> | <a href="README.en.md">English</a></p>
 
-# StarCore Engine - Documentation Index
+# StarCore Engine - Documentation Index (Public)
 
-> Stale: 2026-12-26 reviewed | Single source: [INDEX.en.md](../INDEX.en.md)
+> Stale: 2026-12-26 reviewed ｜ Single source: [INDEX.en.md](../INDEX.en.md)
 
-This page is a navigation index; current status and hash policy are in [INDEX.en.md](../INDEX.en.md). Latest stable **0.80.1** is published as GitHub Release v0.80.1; package sizes/SHA256 are authoritative on the Release assets and `SHA256SUMS.txt`.
+This page is a public documentation index only. Current status, version and final package hash policy are defined by [INDEX.en.md](../INDEX.en.md) plus the GitHub Release assets / `SHA256SUMS.txt`.
+This index corresponds to **StarCore Engine 0.80.1** (released 2026-12-26, [GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1)); the full public documentation has been restored and updated with 0.80.1 facts and donation images; full game flow/GPU frame-time baselines/full old-save regression are not fully verified — see the formal Release notes and [LIMITATIONS.md](en/LIMITATIONS.md).
 
-## User docs
-- [Quick Start](en/QUICKSTART.md) | [Install / Upgrade / Uninstall](en/INSTALL.md) | [FAQ](en/FAQ.md) | [Troubleshooting](en/TROUBLESHOOTING.md)
-- [Limitations](en/LIMITATIONS.md) | [Flags and defaults](FLAGS.md) | [Game config](GAME-CONFIG.md) | [Vulkan B attribution](VULKAN-ATTRIBUTION.md)
+## User documentation (0.80.1 / bilingual)
+| Topic | English | 简体中文 |
+|---|---|---|
+| Quick start | [QUICKSTART.md](en/QUICKSTART.md) | [快速开始](QUICKSTART.md) |
+| Install / upgrade / uninstall | [INSTALL.md](en/INSTALL.md) | [安装](INSTALL.md) |
+| FAQ | [FAQ.md](en/FAQ.md) | [FAQ](FAQ.md) |
+| Troubleshooting (including Moci) | [TROUBLESHOOTING.md](en/TROUBLESHOOTING.md) | [故障排查](TROUBLESHOOTING.md) |
+| Compliance / licenses | [COMPLIANCE.md](en/COMPLIANCE.md) | [合规与许可](COMPLIANCE.md) |
+| Known limitations | [LIMITATIONS.md](en/LIMITATIONS.md) | [已知限制](LIMITATIONS.md) |
 
-## Release / compliance
-- [CHANGELOG](CHANGELOG.md) | [Human changelog](CHANGELOG-HUMAN.md) | [Testing](TESTING.md)
-- [Compliance](en/COMPLIANCE.md) | [0.70.1 license inventory](0.70.1-LICENSE-INVENTORY.md)
+- Root entries: [README.en.md](../README.en.md) and [INDEX.en.md](../INDEX.en.md); Chinese root: [README.md](../README.md), [INDEX.md](../INDEX.md).
+- Language switching uses top-of-page links (GitHub has no dynamic locale switch); English pages are synchronized translations of the corresponding Chinese page, with the Stale line as the review date.
+- Self-developed Vulkan B attribution/borrowing requirement: [VULKAN-ATTRIBUTION.md](VULKAN-ATTRIBUTION.md) (StarCore Engine / ARFCON + source link + MIT).
 
-## Design / implementation
-- [Mod compat API](MOD-COMPAT-API.md) | [Implementation index](IMPLEMENTATION-INDEX.md) | [Memory index](MEMORY-INDEX.md)
-- [Component workshop](BAKING.md) | [Mod packaging](MOD-PACKAGING.md) | [Historical gaps](UNFINISHED-0.70.1.md)
+## 0.80.1 current release documentation
+- [CHANGELOG.md](CHANGELOG.md) | [CHANGELOG-HUMAN.md](CHANGELOG-HUMAN.md): change history (0.80.1 current; earlier history in archive)
+- [FLAGS.md](FLAGS.md): feature flags, defaults and config entry points
+- [TESTING.md](TESTING.md): 0.80.1 release verification facts / unverified boundaries (with 0.70.1 baseline) | [UNFINISHED-0.70.1.md](UNFINISHED-0.70.1.md): gaps
+- [BAKING.md](BAKING.md): component workshop and optional components | [MOD-PACKAGING.md](MOD-PACKAGING.md): mod, install/uninstall and packaging
+- [GAME-CONFIG.md](GAME-CONFIG.md): game settings mapping and config preservation | [IMPLEMENTATION-INDEX.md](IMPLEMENTATION-INDEX.md): implementation map
+- [MOD-COMPAT-API.md](MOD-COMPAT-API.md): public mod compatibility API v1.0 (C4 complete; no real-game E2E)
+- [0.70.1-LICENSE-INVENTORY.md](0.70.1-LICENSE-INVENTORY.md): license/component inventory | [MEMORY-INDEX.md](MEMORY-INDEX.md): long-term knowledge index
+- [VULKAN-ATTRIBUTION.md](VULKAN-ATTRIBUTION.md): self-developed Vulkan B attribution and borrowing requirement (StarCore Engine / ARFCON, source link, MIT, Mesa Zink third-party boundary)
+
+## Historical baselines (traceability only; not current 0.80.1 state)
+- Public history archive: [archive/ARCHITECTURE-legacy.md](archive/ARCHITECTURE-legacy.md) | [archive/CHANGELOG-2026-legacy.md](archive/CHANGELOG-2026-legacy.md) | [archive/LIMITATIONS-HISTORY.md](archive/LIMITATIONS-HISTORY.md) | [archive/TESTING-0.50.md](archive/TESTING-0.50.md) | [archive/RUNTIME-TEST.md](archive/RUNTIME-TEST.md)
+
+## Public attachments and entries
+- Root: [README.en.md](../README.en.md) | [INDEX.en.md](../INDEX.en.md) | Mod front page: [mod/galaxy-kernel/README.md](../mod/galaxy-kernel/README.md)
+- License attachment: [LICENSE-SSOPTIMIZER-MIT.txt](LICENSE-SSOPTIMIZER-MIT.txt) | Donation images: [assets/donate-alipay.jpg](assets/donate-alipay.jpg), [assets/donate-wechat.png](assets/donate-wechat.png)
+
+## Public documentation rules
+1. Single source: status and final hashes live only in [INDEX.en.md](../INDEX.en.md) and the release record / `SHA256SUMS.txt`; topic pages do not duplicate status tables or hashes.
+2. Active docs keep a `Stale: YYYY-MM-DD reviewed` line and a single-source link at the top; stale or older docs move to `archive/` and are marked as historical.
+3. 0.80.1 was released on 2026-12-26 and passed local offline/scenario acceptance and user real-machine A/B; legacy status wording applies only to historical pages; never describe unverified full game flow/GPU frame-time/full old-save items as passed and mark those boundaries explicitly. 
+4. Public docs contain only reproducible public facts and repository-relative paths; no local absolute paths, member names, internal work records.
+
