@@ -29,6 +29,21 @@ public final class ZinkProbe {
     private static final EnvSource DEFAULT_ENV = System::getenv;
     private static volatile GlStringSource glSource = DEFAULT_GL;
     private static volatile EnvSource envSource = DEFAULT_ENV;
+    private static final int RENDER_CAPTURE_ATTEMPTS = 3;
+    private static volatile GlSnapshot renderSnapshot;
+    private static volatile int renderCaptureAttempts;
+
+    private static final class GlSnapshot {
+        final String vendor;
+        final String renderer;
+        final String version;
+
+        GlSnapshot(final String vendor, final String renderer, final String version) {
+            this.vendor = vendor;
+            this.renderer = renderer;
+            this.version = version;
+        }
+    }
 
     public static final class Result {
         public final boolean glInfoAvailable;
@@ -70,6 +85,26 @@ public final class ZinkProbe {
 
     private ZinkProbe() { }
 
+    /**
+     * Captures GL strings while called on the render thread where the OpenGL context is current.
+     * Genir Renderer runs GL on its own thread, so the campaign/main thread has no current context.
+     */
+    public static void captureRenderThreadGl() {
+        if (renderSnapshot != null || renderCaptureAttempts >= RENDER_CAPTURE_ATTEMPTS) return;
+        int attempt = ++renderCaptureAttempts;
+        String vendor = normalize(directGlString(GL_VENDOR));
+        String renderer = normalize(directGlString(GL_RENDERER));
+        String version = normalize(directGlString(GL_VERSION));
+        if (vendor == null || renderer == null) {
+            if (attempt == RENDER_CAPTURE_ATTEMPTS) {
+                logCapture("unavailable vendor=" + textOr(vendor) + " renderer=" + textOr(renderer));
+            }
+            return;
+        }
+        renderSnapshot = new GlSnapshot(vendor, renderer, version);
+        logCapture("ok GL_VENDOR=" + vendor + " GL_RENDERER=" + renderer + " GL_VERSION=" + textOr(version));
+    }
+
     public static Result probe() {
         String vendor = normalize(glSource.get(GL_VENDOR));
         String renderer = normalize(glSource.get(GL_RENDERER));
@@ -110,6 +145,13 @@ public final class ZinkProbe {
     static void resetSources() {
         glSource = DEFAULT_GL;
         envSource = DEFAULT_ENV;
+        renderSnapshot = null;
+        renderCaptureAttempts = 0;
+    }
+
+    static void setRenderThreadGl(final String vendor, final String renderer, final String version) {
+        renderSnapshot = new GlSnapshot(normalize(vendor), normalize(renderer), normalize(version));
+        renderCaptureAttempts = RENDER_CAPTURE_ATTEMPTS;
     }
 
     private static String defaultGlString(int name) {
@@ -124,7 +166,28 @@ public final class ZinkProbe {
                 // The game may load LWJGL in its own classloader; try the next visible loader.
             }
         }
+        return cachedGlString(name);
+    }
+
+    private static String cachedGlString(final int name) {
+        GlSnapshot snapshot = renderSnapshot;
+        if (snapshot == null) return null;
+        if (name == GL_VENDOR) return snapshot.vendor;
+        if (name == GL_RENDERER) return snapshot.renderer;
+        if (name == GL_VERSION) return snapshot.version;
         return null;
+    }
+
+    private static String textOr(final String value) {
+        return value == null || value.isEmpty() ? "unavailable" : value;
+    }
+
+    private static void logCapture(final String detail) {
+        try {
+            perf.galaxy.agent.GalaxyAgent.log("ZINK_GL_CAPTURE thread=" + Thread.currentThread().getName() + " " + detail);
+        } catch (Throwable ignored) {
+            // Diagnostics must never affect rendering.
+        }
     }
 
     private static String directGlString(final int name) {

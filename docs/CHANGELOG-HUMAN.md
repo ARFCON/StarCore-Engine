@@ -1,118 +1,51 @@
-# 更新日志 · 人话版
+# 星核引擎 · 人话版更新日志
 
-> Stale: 2026-12-26 已复核 ｜ 最新正式版 **0.80.2**：已发布 GitHub Release v0.80.2（tag v0.80.2）；上一正式版 v0.80.1 为历史，0.80.0 为内部开发/热修汇总版本。
-> 单一源入口：[INDEX.md](../INDEX.md)
+> Stale: 2026-12-26 已复核 ｜ 单一源入口：[INDEX.md](../INDEX.md) ｜ 最新正式版 **0.80.3**（2026-12-26 发布，GitHub Release v0.80.3）
 
-这里只说每个版本改了什么、对你有什么影响。0.50/0.60 旧细节归档在 [archive/CHANGELOG-2026-legacy.md](archive/CHANGELOG-2026-legacy.md)。
+## 0.80.3 正式版（2026-12-26 发布，最新可下载版本）
 
-## 0.80.2（正式发布，2026-12-26）
+**发布说明**：0.80.3 已发布 GitHub Release [v0.80.3](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.3)，提供 `StarCore-Engine-v0.80.3-final.zip` 与 `StarCore-Engine-v0.80.3-mod.zip`；最终大小/SHA256 以 Release 资产页与仓库 `SHA256SUMS.txt` 为准。本版把 0.80.2 之后的 Vulkan 二次根因、动效判定、并行/并发与 CME 修复统一进正式版；上一正式版 0.80.2 保留为历史；不捆绑/不下载/不安装 Java，不随包分发组件或 Mesa。
 
-这是 0.80.1 的热修正式版，最重要的修复是让 Vulkan 模式不再一直回退：
+**0. 为什么还要重新打补丁（repatch）？**
+- 之前只更新了 agent jar，但游戏 `starsector-core/starfarer_obf.jar` 里还留着旧版星核性能补丁类；这些旧类排在前面，会遮蔽新 agent 里的实现，所以 Vulkan 和并行还在走旧逻辑。
+- 修复时必须备份后重新 repatch `starfarer_obf.jar`（还原原始基线→重新打补丁→注入 `frfix`），并核对 state 的 jar 摘要/sourceFingerprint、jar 内新类与独立探针加载结果；旧嵌套重复目录（agent/api/jars）与旧 config 也已清理。
+- **铁律：以后只要改了任何 perf helper，必须同步 repatch `starfarer_obf.jar` 并验证，不能只替换 agent jar。**
 
-- **Vulkan 模式不再一直回退了**：之前启动应用渲染模式和弹出外置模式选择框时，代码跑在并行工作线程 / Swing 界面线程里，这两个线程都没有游戏的 OpenGL 上下文，探测 Zink 只能得到“读不到 GL 信息”，于是每次都被判成回退 GL，下次启动器也就不再挂 Zink。现在启动应用固定回到游戏主线程执行；外置对话框只用主线程提前算好的状态显示，点选后先排队，由主线程下一帧真正应用。这样能读到真实 Mesa Zink 时就会写入 `backend=vulkan status=applied reason=mesa-zink-verified`，不再触发回退循环。
-- **继承 0.80.1 全部内容**：Vulkan B 透明修复、`opaquePresent`/`genirBatch` 配置开关、六项激进并行与回退保护、玩家舰船参战修复、HUD/UI/组件工坊等全部保留；不捆绑 Java、不随包分发组件。
-- **验证**：本地构建 313/0、C# 263/0、环境验收 497/0、安装/启动器 15/15、UI 35/35、FastVerify ps51 500/0 + pwsh7 500/0（72.44s）全过；Vulkan B 真实生效仍以你下次用启动器重启并进入生涯后的日志为准。
+**1. Vulkan B 为什么之前还是回退 GL？——第二次根因已修复并实机验证**
+- 0.80.2 发布后仍出现 `ZINK_PRELOAD ok`、`OPAQUE_PRESENT switch=true` 却回退 GL：`zink-not-active:gl-strings-unavailable`。原因是 Genir 渲染线程才持有 GL 上下文，逻辑线程和主线程探测都拿不到。
+- 修复为在渲染线程交换缓冲前抓取一次 GL 快照，之后探测读不到时使用这份不可变快照；Zink 启动时始终安装捕获钩子。日志新增 `ZINK_GL_CAPTURE` 和 `OPAQUE_PRESENT ... glcapture=...`。
+- **实机结果（2026-12-26 21:37-21:39）**：用户短时启动/读档/战斗，日志出现 `OPAQUE_PRESENT switch=true glcapture=REGISTERED`、`ZINK_GL_CAPTURE thread=Thread-2-FR-Render ok`（Mesa zink Vulkan 1.4 / Mesa 26.3.3）、`render-backend` `status=applied/reason=mesa-zink-verified`、battle-mode `applied=vulkan`，无 `configure failed`/新 `NoSuchMethodError`。**残余**：长跑/多屏动效仍未验证；Vulkan B 仍按实验方案对待。
 
-## 0.80.1（正式发布，2026-12-26）
+**2. 动效暂停判定更克制（D62-23）**
+- 不再扫描所有窗口；每 0.4 秒只看一次当前窗口所在屏幕的前台窗口。
+- 只有其它应用全屏/过扫描，或者最大化盖住工作区时才暂停动效；自己的窗口、隐藏/最小化窗口等不会误触发。
+- 正在滚动时如果系统要求减少动效，会立即到目标位置并停止计时器，不再慢慢滚。程序刷新率和游戏 FPS 没有改。真实多屏/DPI/前台切换未实机验证。
 
-这是 0.70.1 之后的首个正式公开版，把 0.80.0 十轮开发和热修整理到一起，并补上 Vulkan B（Mesa Zink）的透明与性能排查：
+**3. 脚本并行更稳，niko_MPC 的 CME 已修复，单脚本出错不再拖累全部**
+- 主线程脚本、引用 GL/渲染/图形/UI/Swing 的脚本会被识别并留在主线程循环（包括 `org/boxutil/`、`qolp_clock` 相关类），其它普通脚本继续并行。
+- **0.80.3 新增 CME 修复**：扫描脚本自身及父类链/接口，凡是会增删脚本列表的类（`addScript`/`removeScript`/`addTransientScript`/`removeTransientScript`）都在提交 worker 前判定为主线程；`niko_MPC` 基类与 5 个具体子类共 6/6 回主线程，不再在 worker 上调用 `CampaignEngine.removeScript`，从而避免并发修改异常。真实 D 类探针：niko 6/6=true、`qolp_clock=true`、`BUtil_CampaignEFS=true`、`No101_VoyagerDerelictFleetManager=false`、`No101_DerelictFleetManager=true`；新增 `ParallelSafetyTest` 用例 `scriptListMutatorStaysMain`；并行覆盖 369/848=43.5%，旧策略 95.2%、仅自身扫描阶段 67.2%；保守安全排除、无纯普通误伤；新增 438 个主线程判定均有真实脚本列表增删引用：自身 237+继承链 201；长跑/帧耗实机未证。
+- 2026-12-26 21:37-21:39 实机（修复前序热修）新 run 只有 1 条 `aggressive-script-isolated`（`niko_MPC_conditionRemovalScript` CME），无 `FALLBACK phase=SCRIPT`，SCRIPT 未 trip；0.80.3 继承链扫描后 niko 基类+5 个具体子类均不再进 worker（CME 修复）。**残余**：其它间接引用/未覆盖脚本仍可能被单脚本隔离，长跑需观察。
+- 单个脚本出错时只隔离出错的类：不写会话级 `FALLBACK`、不再让整个 SCRIPT 阶段退回慢速模式，其它脚本继续跑；出错的脚本回到主线程循环并允许之后重试。
+- 实体查找/索引相关数据结构加并发保护并增加快照重试，减少并发读写导致的不一致；新增了对应并发测试。
 
-- **Vulkan B 透明修复保留**：启动器和游戏 UI 在 Zink 下不再半透明；`OpaqueSwapGuard` 只在 Zink 启动加载，不影响普通 GL。
-- **Vulkan B 战斗卡顿 A/B 结论**：关透明守卫没区别；关 FR 合批好像顺一丢丢但不明显；**临时去掉 FR 反而明显更卡** → 所以保留 FR、透明守卫与默认优化，不删组件。Vulkan B 仍标为实验方案，轻微卡顿更像 Zink 的 GL→Vulkan 翻译开销。
-- **新增两个 A/B 配置键**：`opaquePresent=true`、`genirBatch=true`（在 `mods/galaxy-kernel/config/galaxy-kernel.properties`；默认都建议开启，关闭守卫会让 Vulkan B 下 UI 重新半透明，仅诊断用）。
-- **0.80.0 十轮与热修内容**：折叠小球只去掉置顶并修复启动折叠图形；游戏内对话推荐 Vulkan B 与 5 步；六项激进并行默认开启并带分区锁/会话级回退；玩家舰船可参战；外置置顶 Swing 渲染模式对话框；默认 RenderFabric 在 FR/Vulkan B 下关闭。
-- **自研 Vulkan B 署名**：Vulkan B 自研模块文件头已署名 StarCore Engine / ARFCON；新增 [VULKAN-ATTRIBUTION.md](VULKAN-ATTRIBUTION.md)，如需借鉴、复制或改写请保留署名与来源链接。
-- **验证**：构建 309/0、C# 夹具 263/0、环境验收 497/0、安装/启动器 15/15、UI 35/35、FastVerify 500/0+500/0；Vulkan B 透明与战斗体感由用户实机确认，GPU 帧时基准未测。
+**4. 当前本地验证结果（0.80.3）**
+- 构建：EXIT=0，`sources=239`，`TESTS passed=320 failed=0`，agent jar 888939 字节，combined agent jar 1843266 字节，6 项 agent smoke 与行为 smoke 通过。
+- C#：18 个夹具 334/0（动效 71/0，编译警告 0）。
+- 实机：以上 21:37-21:39 短时验证已证 Vulkan/隔离链路；0.80.3 新增 CME 预分类+继承链扫描由 Java 320/0、真实 D 类探针（niko 6/6=true 等）与独立复核确认，并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤（新增 438 个主线程判定均有真实脚本列表增删引用；长跑/帧耗实机未证）；**0.80.3 完整发布包实机复验、长跑/多屏动效仍未证**。
+- FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，66.36 秒）；打包与最终资产大小/SHA 由维护侧发布前并行完成，以 GitHub Release 与发布说明为准（本轮文档同步未复跑）。
+- 没验证的：真实完整游戏/92 Mod 长跑、真实多屏/DPI 前台切换、其它脚本长期隔离行为；这些不要当成已经通过。
 
-## 0.80.0（开发版历史；已包含于 0.80.1）
+## 0.80.2 正式版（2026-12-26 发布，上一正式版）
 
-> 说明：以下为 0.80.0 开发/热修汇总记录（原 0.71 开发线，已被 0.80.1 正式版包含与取代）；0.80.1 为当前正式发布版。
-- **小球保留，但不再挡在最上面了（十轮，2026-12-26）**：左侧星核链路的小球还在，去掉了窗口置顶，与主程序同层；顺便修好了启动时已经是折叠状态的小球图形/尺寸不对。功能状态里“精灵/火焰合批”这类已退役项会显示“已退役”，不再被当成没开启的优化。
-- **战斗模式改在游戏里选，主题推荐 Vulkan B（十轮，2026-12-26）**：不再弹系统风对话框，改为游戏内 `InteractionDialog` 选择；推荐项是金色大字“Vulkan B — Mesa Zink”，并直接列出 5 步：选择 Vulkan B → 保存进度并关闭游戏 → 用星核启动器重启 → 读取正常存档进入生涯 → 再进战斗时沿用 Vulkan B（普通遭遇会新生成固定临时存档 `save_StarCoreBattleTemp`）。普通战役遭遇照旧先存固定临时存档（失败只提示、不拦你战斗）；战役任务、直接战斗、模拟战不再写临时存档，直接按已选方案来；普通遭遇在进入战役地图后和战斗结束后都会再打开这个界面。
-- **并行更稳了，默认开六项（十轮，2026-12-26）**：`aggressiveCampaignParallel`、`aggressiveMarketParallel`、`aggressiveManagerParallel`、`aggressiveEntityParallel`、`aggressiveScriptParallel`、`mergeMarketPhases` 六项默认开启；并行任务按地点/市场/舰队分区加锁，另有全会话的后备同步保护；某一阶段出错会在本次游戏里自动退回原版路径（重开游戏恢复），不会再拿旧日志里的回退影响判断——日志已归档到 `aggressive-errors.history.log`，新日志带 `# RUN` 标记，状态报告只看本局。
-- **玩家舰船不能参战的根因修了（十轮，2026-12-26）**：战斗前临时存档时，`FleetMember.writeReplace` 会把玩家舰船的 `crewComposition` 清空，导致玩家船 `crewFraction=0`、`CR=0`，显示不可部署；修复后玩家成员保留实时船员数据，普通 AI 舰队仍按原版逻辑处理。
-- **十轮最终验收（历史记录，已被 0.80.1 取代）**：`build.ps1` EXIT=0（`MAIN sources=233`、`TESTS 309/0`、`TEST_COMPILE 100`、`AGENT_JAR 873523B`、`COMBINED_AGENT 1827850B`、6 项 smoke、`PATCH_DUMP_OK` 34419）；C# 17 夹具 263/0；`Test-GalaxyEnv 497/0`；FastVerify ps51 500/0 + pwsh7 500/0 = 1000/0（71.51s，run `20261226-171137`）；InstallerLauncher 15/15；UI 35/35（`UI_VERIFY_OK`）；类加载探针 PASS；**本地打包与 本地更新数字待回填**；游戏内界面/点击/存档读回/参战/并行长跑仍需你实机确认。
- - **Idle 改成整机全核口径了（九轮，2026-12-26）**：右上角现在显示 `FPS: xx, AllCore Idle: xx%`，Idle 数值按整机所有核心的总空闲率计算（不再只看单核），每 0.5 秒刷新；不再显示 1% Low。
- - **进生涯不再闪退，战斗提示和 Vulkan 切换在战役里也能用了（九轮，2026-12-26）**：之前切 Vulkan 后进生涯报错闪退，根因是战斗提示插件被游戏脚本沙箱限制——不许脚本用 `Files` 写日志、不许用反射；注册失败后 catch 又写同一份日志，于是抛出 `SecurityException` 直接闪退，同时临时存档（反射）和 Vulkan 切换（反射）也一起失效。现在战斗提示插件放进星核 agent jar（系统类加载器可见），注册、日志、临时存档与渲染模式切换不再受脚本沙箱限制；写日志失败会回退到游戏日志。进入生涯本身就会触发这个旧 bug（不限于 Vulkan），修复后两条路径一起恢复。战斗前固定临时存档 `save_StarCoreBattleTemp` 与三档弹窗（原版/方式 A/Vulkan B，含需重启/回退提示）随插件迁移保留在 agent jar 内；游戏内验证由你自行完成。
- - **九轮验收（2026-12-26）**：`build.ps1` EXIT=0（`TESTS 282/0`、`AGENT_JAR 844277B`、`COMBINED_AGENT 1798604B`）；C# 夹具 15 个 226/0；`Test-GalaxyEnv 497/0`；`Run-FastVerify -Full` PS5.1 500/0 + pwsh7 500/0 = 1000/0（67.34s）；`InstallerLauncher 15/15`；UI 27/27；类加载探针 PASS；最终包重打（校验 78 项全 PASS），用户环境已从最终包更新（最终包二次同步 `ENV_NOOP` 无剩余写入、二次 dry-run `actions=0` exit=3、92 项启用、FR 6 文件在、无 `render-backend`、`JAR_PROMPT mod=0 agent=1`、`LAST_APPLY mode=Repair actions=5`）。**游戏内验证由你自行完成**（AllCore Idle 显示、Vulkan 三档弹窗、固定自动存档与读回、进入生涯/战斗）；真实整局/战斗内 Vulkan B 仍未由本次自动化完整覆盖。
+- **Vulkan B 一直回退修复**：推荐/模式选择脚本改回主线程执行；外置模式对话框不在 Swing EDT 里探测 GL，也不在 EDT 直接应用模式，而是把选择放进队列交给主线程脚本处理。
+- **Vulkan B 透明与 A/B 开关**：保留 `OpaqueSwapGuard`（每帧把默认帧缓冲 alpha 清为 1，解决启动器/游戏 UI 半透明）；`opaquePresent` 与 `genirBatch` 默认 true。实测关闭 `opaquePresent` 没明显差异；关闭 `genirBatch` 主观略顺但证据不足，不默认关闭；临时移除 FR 明显更卡，所以保留 FR，但 FR 仍可由用户手动移除。Vulkan B 仍是实验方案，战斗仍可能有 Zink 翻译带来的轻微卡顿。
+- **组件工坊回归**：FR / Hypernova / VramOptimizer 仍可选、默认不勾选、不强制安装，也不随包分发；只有你在组件工坊手动勾选并下载，或导入本地 zip 才会安装。安装/更新/修复/卸载不会自动装组件，也不会自动删你已有的组件文件。
+- **其它**：折叠小球只去掉置顶（TopMost）并修好了启动时折叠的小球尺寸；游戏内推荐 Vulkan B 的对话回归；六项激进并行默认开启；玩家舰船临时存档/参战保存问题修复；自研 Vulkan B 模块保留署名要求。
+- **官方验证**：构建 `sources=238`、`313/0`；C# 17 夹具 `263/0`；环境安装验证 `497/0`；Installer/Launcher `15/15`；UI `35/35`；FastVerify 两次 `500/0`（72.44 秒）。
 
- - **组件工坊回来了 + 启动崩溃修好了（八轮，2026-12-26）**：按你的要求恢复组件工坊与手动组件安装/下载/本地 zip 导入/清空下载缓存；FR / Hypernova / VramOptimizer 仍是可选、默认不勾选、不强制安装，安装/更新不会自动装也不会自动删。之前启动崩在 VramOptimizer 误判 FR（它用 classpath 里有没有 `fr.jar` 判断 FR，七轮启动器只把 FR 当 agent 没放 classpath，于是走了旧 DDS 路径报 `Failed to set texture float`）；现在 FR 存在时启动器会把 `fr.jar` 放回 classpath 首位，三 agent 顺序不变。版本号统一为 **0.80.0**（当时尚未发布；0.80.1 已正式发布）。
- - **八轮验收（2026-12-26）**：`build.ps1` EXIT=0、`TESTS 282/0`；C# 夹具 15 个 **226/0**（含组件下载 52/0、导入 11/0、启动 15/0、报告 10/0、界面 8/0）；`Test-GalaxyEnv 497/0`；`Run-FastVerify -Full` PS5.1 500/0 + pwsh7 500/0 = 1000/0；`InstallerLauncher 15/15`；UI 27/27；用户环境已更新到 0.80.0（92 项启用、FR 6 文件与两组件保留、二次 dry-run `actions=0` exit=3），**实机启动冒烟 PASS**（VOpt 正确识别 FR、不再崩溃，游戏启动到主菜单加载阶段）；真实网络下载/组件工坊人工点击全流程与真实整局/战斗仍未证，边界见测试文档。
- - **恢复三组件（七轮，2026-12-26）**：按你的要求恢复 FR / Hypernova / VramOptimizer，启动器重新按星核→Hypernova→FR 顺序挂载；安装/更新不再自动删除它们；用户环境已从早期备份恢复 6 个 FR 核心文件、两个组件模组与 92 项启用列表（0.80.0 历史记录）。加载/读档变慢的根因（去组件后少了 FR/Hypernova 的并行加载）会随组件恢复一起改善，实测数据见下方验证。
- - **HUD 回到原来的 FPS/Idle**：不再显示 1% Low；恢复 `FPS: xx, Idle: xx%`，内部 1% Low 采样保留但不显示。
- - **碰到舰队不再 NPE / 战斗前提示恢复**：补上遭遇音乐类的空 spec 防护；战斗提示改为先存固定临时档再询问三档，且不再返回空的 BattleCreationPlugin 覆盖默认战斗插件；FLEET/MARKET 激进并行默认关闭（可显式开启）。
- - **FR 叠用冲突处理**：只认真正作为 Java agent 启动的 FR；FR 在场时星核的 `tesselator-bounds-cache` 不再硬改已被 FR 重写的字节码，而是明确标为 DISABLED（不报 SKIPPED_STRUCTURAL）；非 FR 仍 APPLIED。启动摘要 `skipped_structural=0 failed_verify=0`，Wave4 目标类加载后 `required_ok=16/16`；FR 在场星核默认不启用 RenderFabric，避免双重拦截。他人截图里“Wave4 整局未认证”经复核不成立（两轮随后都 `certified=true 16/16`）；1.82 均核/降 2.5 FPS 缺原始数据，需实机 A/B 复测。
-- **Vulkan B（Mesa Zink）**：B 模式用 Mesa 26.3.3 Zink 把游戏 OpenGL 转 Vulkan；启动器在 B 启动前事务复制两 DLL、设 `GALLIUM_DRIVER=zink`/`MESA_LOADER_DRIVER_OVERRIDE=zink`，Java agent 在 LWJGL 初始化前预加载。独立 LWJGL2 小窗口已验证 `GL_VENDOR=Mesa`、`GL_RENDERER=zink Vulkan 1.4(NVIDIA GeForce RTX 4060)`，清屏与三角形像素正确；本机已做 B 启动冒烟：启动器成功 stage、游戏日志出现 `ZINK_PRELOAD ok`，FR 创建虚拟 OpenGL 上下文并加载 Starsector 启动器界面；实际进入战斗后的 B 画面/FPS 仍需你实机确认。第一次选 B 会先保存固定临时存档并提示重启，关掉游戏后用启动器重开、读取 `save_StarCoreBattleTemp` 再进战斗选 B 即可生效（不会自动重启/自动读档）。
-- **七轮验收（2026-12-26）**：`build.ps1` EXIT=0、`TESTS 282/0`、C# 夹具 143/0、`Test-GalaxyEnv 497/0`、`Run-FastVerify -Full` PS5.1 500/0 + pwsh7 500/0（79.09s，run 20261226-135012）、`InstallerLauncher 15/15`、UI `UI_VERIFY_OK`、渲染离线自测 16/0；本地更新后启用列表 92 项、FR 6 文件与两组件保留、第二次 dry-run `actions=0` exit=3；真实游戏遭遇/战斗三档弹窗/战斗内 Vulkan B 画面与 FPS 待你实机确认。
-- **三组件和组件工坊彻底退役（六轮，2026-12-26）**：FR / Fast Rendering、Hypernova、VramOptimizer 三个第三方组件及组件工坊/下载/检测/安装/本地 zip 导入/镜像缓存/烘焙入口全部移除；安装/更新/修复/启动时会自动把旧组件（9 个 FR 文件与 `fr-resource-cache`、`mods/hypernova_infinite_engine`、`mods/VramOptimizer`）备份后移走，并从启用 Mod 列表去掉对应项，用户配置与存档不动；不再随包分发、不再下载任何第三方组件。
-- **星核自研模块上线（六轮）**：Render Fabric 进入 Phase 1 安全观察模式（默认只统计不改画面，批处理 `batch` 可选）；每次战斗前弹三档：原版（只回退渲染为原版 OpenGL，星核战斗优化/并行/调度仍开启）/ 方式 A（自研 GL 命令图/批处理，推荐）/ Vulkan B（实验；本机未构建 Vulkan，选择后自动回退方式 A 并弹窗提示）；战斗前自动保存固定临时存档槽 `save_StarCoreBattleTemp`，失败只提示、由你手动读回，不自动读档；自研资产/显存/启动基础模块（内容哈希启动索引、纹理驻留/LRU 缓存、Janino/GraphicsLib/字体缓存基础）已落地并通过单元测试，但未实机接线、不做贴图重编码、画质不变。
-- **稳定性与补丁修复（六轮）**：新增 `sound.C.public()` 空条目防护并同步化 map 访问，避免战斗返回大地图时 NPE（`-Dstarsector.galaxy.soundStoreGuard=false` 可关闭）；`CustomCampaignEntity` 也退出并行（避免懒加载 GPU 贴图等竞争）；live JAR 状态新增 `sourceFingerprint`，同版本但补丁源码/agent 变化时会自动重打补丁（旧 state 无指纹也会触发重打）；内置 FPS 显示从 `Idle%` 改为 `1%Low`（1% Low 帧率，替代 CPU 占用口径）。
+## 0.80.1、0.80.0 与 0.70.1（历史摘要）
 
-- **历史（已被六轮去组件化取代） · 界面文字不再叠在一起（二轮热修，2026-12-26）**：左侧星核链路面板的功能列表（27 项排成 14 行）最后一行会压住写死的「组件 / 烘焙」标题，标题右缘和右边的摘要也会横向重叠。现在按功能/组件/资源的实际行数动态往下排（功能行高 13k、组件/资源行高 17k），标题先用 `TextRenderer.MeasureText` 量出宽度，再把摘要放到标题右缘 +8k，摘要也缩短成「缺少 N 项: FR、Hypernova、VramOptimizer」。UI 验收 22/22 通过（新增 `uplink-text-no-overlap`、`smoke-bake-dialog`），`--dump-uplink` 输出 `UPLINK_LAYOUT_VALID` / `UPLINK_LAYOUT_DETAIL`，440×640 和 440×680 两种尺寸都通过，PrintWindow 截图人工确认无叠字。
-- **历史（已退役） · 组件下载方案 A（二轮热修，2026-12-26）**：组件工坊下载改成 16 路 Range 分段并行，每段至少 256 KiB；文件小于 4 MiB 会自动减少段数；多源并发测速并过滤慢源（低于 max(15KB/s, 最快源×25%)），每段最多试 4 次并切换源，仍保留官方直连回退。合并后会用 GitHub API 的 SHA256 digest、文件大小和 zip 可读性再校验一遍，不符就拒绝并回退直连。支持跨次续传缓存（`%LOCALAPPDATA%/GalaxyKernel/downloads`，按 digest/URL 哈希保存分段、`state.txt`、已校验 `package.zip`，缓存上限 512MB 自动清理）；下载中取消会立刻停止并保留分段。组件工坊新增「从本地 zip 导入」（保留你自己的 zip，校验后复用 FR / Hypernova / Vram 安装器）和「清空下载缓存」；可用 `GALAXYKERNEL_DOWNLOAD_MIRRORS` 环境变量或 `%LOCALAPPDATA%/GalaxyKernel/download-mirrors.txt` 配置 HTTPS 镜像。实测 Hypernova 1.9.11（11,895,960 B）SHA256 与官方 digest 一致；16 连接 98.6 秒（平均 0.12 MB/s，源 ghproxy.net），同轮 8 连接 154.8 秒（0.07 MB/s，慢网）；缓存命中约 30ms。由于网络/镜像时段波动，不宣称绝对快于此前 65.6 秒记录，稳定性主要靠多源、续传、缓存和本地导入。
-- **同版本热修包一键安装现在会真正替换旧组件（三轮热修，2026-12-26）**：之前安装器只看版本号（都是 0.70.1）和几个文件在不在，不比较内容；所以新包里的 agent/mod/api jar 明明变了，安装器仍判断「无事可做」（NOOP），界面还显示旧组件、Core 却打印「安装器完成」。现在安装器会把包内非配置（agent/mod/api jar、`mod_info.json` 等）逐一做 SHA-256 比较，任一缺失或不同就同步 Mod；有差异会写 `MOD_HASH_MISMATCH` 警告。`config/` 仍保留/合并，只是配置不同仍按 NOOP。Core 安装后会再核对状态，仍不一致就明确告警，不再假报完成。
-- **SGB（XXVIIBattleGroup）新开局崩溃修复（三轮热修，2026-12-26）**：原因不是缺 PNG。游戏取地形贴图只查合并 `settings.json` 里的 `graphics.terrain` 映射；SGB 2.0.0 的 `settings.json` 少写 `SGB_Ostuon`/`SGB_Ostuon_Cloud`/`SGB_Ougest`/`SGB_Ougest_v2` 4 条映射（4 张 PNG 本来就在 `graphics/planets`），所以新开局会崩。现在会在 `settings.json` 的 `terrain` 里补上 4 条映射，指向已有 PNG，保留注释/CRLF/BOM，先备份、写临时文件替换、回读校验、重复运行不再改；不复制 PNG、不改 DDSCache/jar、不覆盖已有键；缺源 PNG 会跳过并警告。识别 Mod 时先去掉 `mod_info.json` 的 `#` 注释再认真实 `id=SGB`，避免把注释里的 id 或只是目录名相同的其它 Mod 改错。Core 启动、启动游戏前、安装后和 Launcher 启动前都会自动检查，也可用 `core --sgb-fix --game-root --report` 单独运行。真实 settings 副本与实机验证：文件 SHA256 从 `6fbdc525…` 变为 `2e9bbfd3…`，备份在 `settings.json.bak-galaxykernel-20261226-103740`（与原文件同哈希），新增 4 行在第 64–67 行，第二次运行 no-op；SGB 兼容测试 24/0。
-- **进入生涯前并行报错修复（五轮热修，2026-12-26）**：你 11:15 启动后，日志里有 3 条激进并行回退（`aggressive-errors.log`）：fleet AI 读实体列表时 `TagIndex.scan` 被并发修改（`ConcurrentModificationException`）；MagicLib 小行星带地形在 worker 里改共享 `Memory`（`Memory.getExpire` CME）；小行星场地形并发往 `LayeredRenderer` 加对象，导致 `LayeredRendererIndex.add` 的 `ArrayList` 越界（Index 34 / length 33）。根因是实体并行把 `CampaignTerrain`（小行星带/小行星场）也丢进了 worker，而它们会改共享场景对象/渲染列表/内存。现在地形（`CampaignTerrain` 及子类）和 `CampaignFleet` 不再进实体并行批次，固定走主线程；`TagIndex` 读实体列表改 6 次有界重试+先复制快照；`LayeredRendererIndex` 所有增删/清理/batch 路径加同步保护；没有关闭 `aggressiveCampaignParallel`。新增 5 项 Java 回归测试，旧并发探针 3 次失败→修复后 0 次失败且 8/8 轮 9600 项完整；待你实机进入新开局确认不再出现回退记录。
-- **Polaris Prime 新开局崩溃修复（四轮热修，2026-12-26）**：你更新三轮包后能过 SGB，但新开局又崩在 `Texture [PLSP_perun] from category [illustrations] not found`。原因和 SGB 同类：`Polaris_Prime` 的 `settings.json` 里根本没有 `graphics.illustrations` 这段映射，而 5 张插图（`PLSP_perun`/`PLSP_veles`/`PLSP_hors`/`PLSP_chernobog`/`PLSP_belobog`）其实都在 `graphics/illustrations/`。现在星核会在这段缺省时补上 5 条映射，保留注释/CRLF/BOM、先备份、回读校验、重复运行不再改；缺源跳过，尾部注释或该段不是对象时不瞎改。Core 启动、启动游戏前、安装后和 Launcher 启动前都会自动检查，也可用 `core --polaris-fix --game-root --report`。你实机 D 的 `settings.json` 已修好：SHA256 `74dd654a…` → `231c503b…`，原文件备份为 `settings.json.bak-galaxykernel-20261226-110310`，第二次运行 no-op。
-- **剩余 0.71 历史已实现内容（一至五轮，组件相关入口已随六轮退役）**：反馈的 FleetCounts/运行时缓存 fail-open 回退；Moci SparkRenderer 兜底保护（不修渲染根因，可用 `-Dstarsector.galaxy.mociRenderGuard=false` 关闭）；Java 自动检测/切换（不下载不安装）；主页 3 主操作 + 3 状态卡 + 6 常用磁贴；卸载 S10（FR 9 文件、`-RemoveModFolder`/`-RemoveEngine` 拆分、恢复旧 Miko_Rouge.bat、UI 恢复 JAR 联动）；VO 版本匹配。细节与未证边界见 [TESTING.md](TESTING.md) §1 与 [CHANGELOG.md](CHANGELOG.md)。
-- **验证（2026-12-26 六轮热修后）**：`build.ps1` EXIT=0、`TESTS 276/0`、`Test-GalaxyEnv 506/0`、`Run-FastVerify -Full` PS5.1 509/0 + pwsh7 509/0 = 1018/0（75.62s，run `20261226-123137`）、`InstallerLauncher 15/15`；C# 夹具 12 个 137/0（新增 NoComponentLaunchTests 9/0、NoComponentReportTests 5/0、NoComponentSurfaceTests 5/0）；UI verify 六轮复跑中（结果待补；五轮 22/22 为历史）。
-- **历史验证（2026-12-26 五轮热修后）**：`build.ps1` EXIT=0、`MAIN_COMPILE_OK sources=170`、`MOD_FRONTEND_JAR_OK bytes=25270`、`COMBINED_AGENT_JAR_OK bytes=1650715`、`LAUNCHER_EXE_OK`、`CORE_EXE_OK bytes=434688`、单测 223/0、`TEST_COMPILE_OK sources=80`、`AGENT_SMOKE_OK`、`PATCH_DUMP_OK`；C# 夹具 12 个 149/0（新增 PolarisCompatTests 32/0；SgbCompatTests 24/0、ComponentDownloaderTests 13/0、ComponentImportTests 6/0）；`Test-GalaxyEnv -SkipPwsh` 477/0（基线 431 + 新增 HS 46）；`Run-FastVerify -Full` PS5.1 480/0 + pwsh7 480/0 = 960/0（67.69s，run 20261226-112709）；安装/启动器/卸载验收 15/15；新增 Java 回归 5 项（地形并行策略、TagIndex 重试/耗尽、LayeredRenderer 并发 add/remove）；UI 验收 22/22（本轮末次复跑无需隔离，UI 脚本未改；三轮热修时曾因实机崩溃缓存 `last-crash.txt` 未被确认弹模态框而临时隔离）。历史（二轮热修后）：`CORE_EXE_OK bytes=423424`、C# 夹具 10 个 93/0、`Test-GalaxyEnv` 431/0、FastVerify 868/0（55.72s，run 20261226-004638）、UI 22/22。
-- **六轮还没验的**：未由我方实机进入新开局/生涯；用户实机旧组件自动迁移、W1 重打补丁、Render Fabric（默认安全观察，`batch` 可选）、战斗三档提示与固定临时存档 `save_StarCoreBattleTemp`、资产基础模块（未实机接线）、1% Low 显示均未实机验证；用户环境仍可见旧 FR 文件与 `mods/hypernova_infinite_engine`/`mods/VramOptimizer` 目录、旧 JAR state 无 `sourceFingerprint`；Vulkan B 本机未构建，选择 B 自动回退方式 A 并弹窗；旧组件备份恢复未端到端验证；UI 六轮验收复跑中；未做性能 A/B 量化。
-- **五轮热修还没验的**：未由我方实机进入新开局/生涯，需你用新包更新用户环境后进入生涯并确认 `aggressive-errors.log` 不再新增 FLEET/ENTITY 回退、UI 链路面板不再显示回退；只排除 `CampaignTerrain`（含子类）与 `CampaignFleet`，其它 Mod 自定义实体若仍在 worker 改共享状态可能触发新的并行回退；`TagIndex` 重试耗尽返回空快照以避免再次抛错；地形并行收益下降；当时尚未发布（历史记录）。
-- **四轮热修还没验的**：Polaris Prime 修复后的真实新开局/渲染未由我方实机验证；只补 `graphics.illustrations` 的 5 个映射，不扫描其它 Mod 的缺失映射，不改 DDSCache/jar，不覆盖已有键；`PLSP_monument.png` 没有代码引用所以没加映射；不查 `enabled_mods`（禁用状态可能也被修，无害）；直接运行 `starsector.exe` 不经星核不会触发；当时尚未发布（历史记录）。
-- **还没验的**：当时尚未发布（历史记录）；真机/用户环境、完整游戏/存档/战斗/性能 A/B 未全证；SGB 修复后真实游戏新开局/渲染未由我方实机验证，`SGB_Loader1`/`SGB_Loader2` intel 键缺失与 `graphics/SGB_Ruling_Contact_Amber.png` 缺失未自动修复（非新开局立即崩溃或延迟加载风险），已有 terrain 键不覆盖，直接 `starsector.exe` 启动不经星核时不触发修复，SGB 不查 `enabled_mods`（禁用状态可能被修复，无害）；同版本热修包安装哈希判定与 Core 复核仅经离线夹具 `HS.*`（46 条）与源码/构建验证，未在真实 Windows 安装器端到端复跑；用户实机 00:59 首次启动出现 JVM 原生 OOM `hs_err`（native malloc 失败，heap 10240–10240，约 1.2s 内）与 SGB 崩溃独立，01:09 第二次启动进入新开局路径后触发 SGB 崩溃；原生 OOM 未定位/未改默认，可能是当时系统可用内存/预留压力；用户实机 当前为五轮包（agent/mod 为五轮哈希），`starfarer_obf.jar` 仍为 2026-12-25 旧补丁且 state 无 `sourceFingerprint`；六轮自动迁移旧组件、W1 重打补丁及新渲染/资产/战斗提示均待用新包在 用户实机执行；live 引擎未部署；组件下载仅实测 Hypernova 单文件全量（速度随网络/时段波动），三组件 UI 勾选安装全流程、本地 zip 导入真实组件安装、镜像长期可用性未全证；VramOptimizer 的 DDS/BC7 仍需手动运行 DDSCreator.exe；WinForms 全页人工点击未验。
-
-
-## 0.70.1（已发布 GitHub Release v0.70.1；本地验证、本地打包并已本地部署）
-
-- **装/修/更新时自动修两处兼容问题（2026-12-24 增量，版本仍 0.70.1）**：如果已装 LunaLib 需要 `frfix` 而核心 JAR 缺类，星核会先备份，再把项目自带的 `frfix/CsvFix.class` 注入 `starfarer_obf.jar`（不改原版 LunaLib）；如果 `mods/DDSCache` 的字体缓存与源 PNG 尺寸不符或缺失，会自动备份并清理过期字体条目（D 故障重放自动修 12 条 + 注入 frfix；C 首次启动 Hypernova 转 HD 字体后自动清 11 条）。启动前只读检查，发现问题写 `COMPAT_WARN` 提醒但仍允许启动、不改文件。- **Java 不用装星核的包了**：不再强制安装 Java 25，也不下载、不捆绑任何 Java；只要你电脑上已有任意 Java 17+（JRE/JDK、任意厂商）就行。启动器会按 `--java` → 设置里的 `javaPath` → 游戏目录 `jre\bin\java(w).exe` → `JAVA_HOME` → `PATH` 自动找；低于 17 会提示并阻止启动。
-- **启动参数由星核自己拼好直接传给 Java**：不再读或写 `Miko_Simple.txt`、`Miko_Lite.txt`、`vmparams`、`fr.vmparams` 和 argfile；内存从设置里写入 `galaxy-kernel.properties` 的 `memoryMinMb`/`memoryMaxMb`；安全模式也直接传参。`jcmd.exe` 只有 Java 同目录真有才启用。
-- **新安装启动失败修复**：全新 0.98a-RC8 的 `StarfarerLauncher` 里有 Java 17+ 校验器不接受的混淆方法名，原版启动会带 `-noverify` 和两条 `BytecodeVerification` 关闭参数；启动器界面还会因缺少 `-Djava.util.Arrays.useLegacyMergeSort=true` 在 `DisplayManager.detectResolutions` 报 `Comparison method violates its general contract!`。0.70.1 启动器初版漏了这 5 个参数，现已补齐。新装的旧 `vmparams` 残留也已备份并还原为原版单行内容（星核启动器本身不读它）。
-- **旧 `Miko_Rouge.bat` 会被备份后改写**：安装/修复时发现旧版调用（如 `jdk-25`、`Miko_Simple`），先备份成 `Miko_Rouge.bat.bak-galaxykernel-时间戳`，再改写为调用 `GalaxyKernelLauncher.exe`；其它旧启动文件不动、不删。
-- **组件包与组件工坊（历史口径 → 八轮现状）**：0.70.1 发布包不再带 `bundled/` 组件包；0.71 第六轮曾移除三组件与组件工坊/下载/烘焙入口，七轮恢复三组件运行态；**八轮已恢复组件工坊/下载/本地 zip 导入与手动可选安装**。三组件仍可选、默认不勾选、不强制安装，安装/更新不自动装也不自动删；发布包仍不含 `bundled/` 或组件二进制；一键安装/更新默认只装 Mod 和启动器。
-- **VIC 兼容修复**：检测到 `id=vic` 且缺 `alcoholism` 时，备份并删掉 `special_items.csv` 中的 `AlcoholItemPlugin` 行；重复运行不会重复改。
-- **两处崩溃/误判修复**：修复「功能与优化」页点击按钮时 `ButtonRowTo` 闭包索引越界崩溃；修复星核把自己程序（`GalaxyKernelCore.exe`、启动器等）或转换器当成游戏进程而阻止安装/更新的问题。
-- **历史（0.70.1 部署记录） · 已部署到本机**：已装目录与核心管理器包/本地发布区已升级 0.70.1；旧 `Miko_Rouge.bat` 已备份改写，旧 `Miko_Simple/Miko_Info/vmparams` 与已装组件当时保留（0.71 六轮起旧组件自动备份移除/移走）；旧内存 10240/10240 迁到 `memoryMinMb`/`memoryMaxMb`；新版启动器只读参数检查通过（Java 17）。
-- **控制台状态兼容修复**：0.70.1 安装后 JAR 状态是 JSON，控制台以前只认旧 `profile=all`，会误报「旧组件/未完全覆盖」；现已同时识别两种状态并重新打包。
-- **一个已知升级注意**：从 0.62 旧 JAR 状态首次升级会先失败并自动回滚，再安装一次即可成功；后续版本会修正「先恢复原始 JAR 再重打补丁」的流程。
-- **验证结果**（2026-12-24 最终版）：构建通过（226 项单测全过、C# 0 错，`FRFIX_CLASS_OK bytes=4006`）；环境夹具 374/0；分片快速验证 PS5.1 374/0 + pwsh7 374/0 = 748/0（51.59s）；安装/启动器/卸载场景 15/15。用户实机到 Starsector 主菜单并截图（中文正常）；C 自动清理字体缓存后由用户确认可正常进入游戏。用户环境 存档/战斗完整流程、真实安装器/卸载/自更新端到端、真实组件联网下载和 GUI 全页人工点击未验；后续已发布 GitHub Release v0.70.1。
-
-## 0.70.0（历史；0.70.1 已改为 Java 17+ 自备、组件包移除；当时本地已装目录保持 0.62.0 未部署）
-
-- **换成 Java 25**：内置运行时改为 **Azul Zulu OpenJDK 25.0.5.1**，不再用 JDK28；启动参数改由星核自己的 JDK25 配置生成（内存、XML 深度等自动配好），ASM 升到 9.11.1。**Mikohime 已移除**，不再需要它生成或改写启动文件。**你原来的 GC/堆参数会保留**：真实 Zulu 25 接受 `-XX:+UseShenandoahGC -Xms… -Xmx…`（exit 0/25.0.5.1）；已退役的 `ShenandoahGCMode=iu` 等会被清理。**JDK25 适配测试 259 项全过（0 失败，12 组）**；仓库里提到 JDK28 的地方共 52 文件/170 行，均为迁移规则、历史注释、测试夹具或旧运行脚本，**生产版本判断为 0**（旧 `runtime/generated/*.bat` 与部分审计工具默认路径建议后续清理，不进公开包）。
-- **下载包改成两件套**：只需 `StarCore-Engine-v0.70.0-final.zip`（Fast Rendering **v1.0.10** + FR Resource Cache **v0.6.1**、Hypernova **1.9.11**、VramOptimizer **v1.0.51** 已内嵌在 `bundled/`，共 15 文件；**不再有 `bundled.7z`**）和 `mod.zip`；**JDK 25（Zulu 25.0.5.1）不随包携带，首次安装时自动在线下载并校验 SHA256**（env-manifest 2 个在线源；也可手动把 `jdk25.zip` 放到主程序包根 `bundled/` 离线安装）；打包清单仍记录 fr/frResourceCache/hypernova/vramoptimizer/jdk25 5 个条目（无 Mikohime），许可证/NOTICE 同步更新。**两件套 dry-run 99/99 PASS；夹具 Apply EXIT=0 actions=15（jdk-25 25.0.5.1、FR/Hypernova/VramOptimizer 落地、jdk-28+13 迁移）；两件套后全量快速验证 EXIT=0（PS5.1 359/0 + pwsh7 359/0 = 718/0，totalWall 107.88s，run 20261223-015120）；在线 JDK 仅 `file://` 夹具验证，真实整包 HTTPS 下载未跑；这些组件组合的运行时兼容还没实机验证**。
-- **Combat Turbo 0.9.5 近全量源码并入**：上游 93 个源文件里 92 个已编译成源码（236 类），最后 1 个由星核自己的 `CombatWorkerPool` 适配覆盖，合计 93/93 覆盖；CFR/Vine 反编译回退 **0**；只有它自带的 shaded ASM 9.9.1 仍保留二进制（BSD-3 许可保留）。合并后的 agent 自带 own-bundle 守卫、`GalaxyBvhGuard` 不伪造状态；MIT 许可与 0.9.5 原文保留。
-- **探针/合批修复（W4）**：诊断类指标（`parallelMetrics`/`fleetCacheMetrics`）默认关闭，5 个 CT 已退役的合批/缓存键删除（只留注释）；新增**安全模式**（`--safe-mode` 或设置里勾选）一次关掉 13 项探针/并行/合批；`hotspotProbe` 拆成行为键与诊断键（行为优化照常、计时探针默认关）；`frameBatch=false` 现在真正完全关闭；修复重试失败项误入 gate、worker 异常未记录等问题。
-- **你的配置和游戏参数会保留**：默认模板从 68 键变 72 键（新增 4 个 FighterAI 键，默认开；CT 侧 3 个战役键默认关（market/memory/entity 均 false）；旧键兼容保留）。安装/升级保留你已有的值和未知键、只补缺失键，**不覆盖用户配置**（W6 离线夹具 **359/359**（PS5.1+pwsh7 各 359/0，合计 718/0；墙钟 95.21s）已验证：9 个用户/存档文件逐字节不变、用户键/未知键保留、旧托管键迁移并备份、卸载默认保留配置、`-PurgeUserConfig` 才清除）；安全模式只改临时参数文件，不改原 argfile。
-- **Mod 适配接口 v1.0（C4）**：第三方 Mod 可以用 `galaxy-compat.json` + `galaxy-api-1.0.0.jar` 声明让路/并行/批次/渲染策略并注册适配器；**C4 55 项测试全部通过**（T5 逐 item 并行策略、T6 合批建议、T7 渲染/启动真实字节码、T9 空 mods 热路径离线微基准 9.88 ns/op；真实游戏 E2E 未跑）。**C1–C3 已实现**（w6b + B1–B7）：统一入口 + 6 个模块（Plan 408/Apply 464/Verify 89/Transforms 405/Compat 141/Common 358 行）、**26 条清理/迁移规则**（旧 jdk28/Mikohime 标记/旧 `.new`/临时探针/重复属性键/旧备份/旧日志/孤儿 DDSCache/旧缓存代等，移入 compat 备份，未知用户文件保留；2 条 user/temp 范围只报告）、`-Strict`/`--strict`（有告警→exit 10 不写盘）、`-Consent/-Confirm`（未确认→exit 22）、只读/占用预检 exit 21、stale txn 崩溃恢复（失败 exit 12）、`-AfterSelfUpdate` 自更新联动与失败回滚、在线 JDK 仅 `file://` 夹具验证、FirstRun 首次运行同步闭环（含 patch-jar，失败回滚可重试）、启动链只读告警 + vmparams 去重、DryRun 动作 before/after/diff/不变量；离线夹具 **359/359**（PS5.1 359/0 + pwsh7 359/0 = 718/0；墙钟 95.21s，本地验证入口（本地开发脚本，不随公开发布包/公开仓库携带；Full5 结果）；基线 PS5.1 145.8s / pwsh7 ≥190s）、**B2–B7 已完成**、C# 编译 0 错 0 警、ProfileHarness failures=0；卸载默认保留用户配置；托管 agent 统一顺序 galaxy→hypernova→fr-cache→fr，自定义顺序/参数保留；**尚未实机、真实安装器/真实自更新端到端/真实网络下载/真实 TTY 与 GUI 未跑**；残余见 [UNFINISHED-0.70.1.md](UNFINISHED-0.70.1.md)。
-- **W7 全面优化推迟**：按用户 2026-12-23 指令，W7 全面优化放到 0.70.0 之后；本版只做两件套改版/发布卫生（打包内嵌组件、在线 JDK25、排除/暂存去敏）等必要收尾（dry-run 99/99 PASS）。
-- **已做的验证**：最新 Zulu 25 全量构建通过（EXIT=0、**224 项测试全过**、6 项 agent 冒烟、`PATCH_DUMP_OK`、8 项 behavior/shadow；CT 93/93 覆盖；CT smoke 20 个安全类 APPLIED=11/DISABLED=11/WAITING=31/SKIPPED_STRUCTURAL=0/FAILED_VERIFY=0；`Ct095GuardTest` 6 项通过）；C4 55/55；W6 359/359（PS5.1+pwsh7 各 359/0，合计 718/0；墙钟 95.21s）；W1-2 硬化 259/0；W1-4 真实 Zulu25 Shenandoah @argfile exit 0/25.0.5.1；组件离线校验 78/78；打包脚本 Parser 0 错；**两件套改版验证：dry-run 99/99 PASS（dry-run final.zip 98 条目/66,464,189 B 仅参考）；Plan 在线 JDK 2 源 + 3 组件、Apply（`file://` 原始 zulu zip）EXIT=0 actions=15、`jdk-25/java.exe` 25.0.5.1、FR/Hypernova/VramOptimizer markers、`jdk-28+13` 迁移通过；C# 新 `GalaxyKernelCore.exe` SHA256 `2324fa28…`（以最终构建为准）；两件套后全量快速验证 EXIT=0（PS5.1 359/0 + pwsh7 359/0 = 718/0，totalWall 107.88s，run 20261223-015120）**；JDK17 本轮未单独复跑。
-- **还没验的**：**启动验证由用户最后自做；我方未实机启动**；没有实机跑过完整游戏/92 Mod/旧存档/战斗/GPU 帧时/性能 A/B；真实安装器/卸载/自更新端到端、真实游戏新 agent 顺序、WinForms GUI、真实整包 HTTPS 在线 JDK 下载（仅 `file://` 原始 zulu zip 夹具通过）、真实 TTY 交互 consent、真实自更新包替换/重启、`-PurgeUserConfig` 后手工恢复均未跑；CT 的 19 类 `SKIPPED_STRUCTURAL` 完整清单、用户报告的 18/7/16/32 与 0.98.5a 16/16 没有复跑；`CampaignFleet` 在无 agent 的 Zulu 25 上会因点号方法名 `class.String` 抛 ClassFormatError（已记录，不归因补丁，smoke 排除）；**外部 JDK 路径下 `CompilerDirectivesFile` 探针误拒已修复（`FileOptions` 已加入 `CompilerDirectivesFile`；修复后最终复跑通过（EXIT=0、failures=0）；此前 W1-2 以 cwd 适配夹具通过）**；W3 免烘焙只有设计（R1/BC7 未实现、G0 未跑）；C4 真实游戏 E2E/T9 实机未跑；JDK28 旧运行 bat 与审计工具默认路径尚未清理；W7 推迟；0.70.0 两件套发布版；本地发布目录与 GitHub Releases v0.70.0（tag v0.70.0）资产/SHA 以发布页与 `SHA256SUMS.txt` 为准；本地已装目录保持 0.62.0（历史记录，未部署该历史包）。
-- **相关文档**：[CHANGELOG.md](CHANGELOG.md)、[UNFINISHED-0.70.1.md](UNFINISHED-0.70.1.md)、[COMPLIANCE.md](COMPLIANCE.md)、[LIMITATIONS.md](LIMITATIONS.md)。
-## 0.62.0（本地已部署；已发布 GitHub v0.62.0、未实机）
-
-- **部署完成**：`游戏安装目录` 与 `GalaxyKernel\package` 已更新到 0.62.0（15 项校验通过；备份 `发布区归档目录/backup-pre-0.62.0-20261221-231641`）；部署中两次自动回滚恢复 0.61.5、第三次修复后通过，回滚路径实测生效。GitHub 当时发布 v0.62.0（tag v0.62.0 / commit aeed73a）。
-- **内存口径（更新）**：推荐上限约 **12G**（一般 8G 够用；推荐值动态计算：8G→4–5、12→6–7、16→8–9、24→8–10、32/64/128→8–12，低可用<4G 下调）。**修改不设硬上限**——超过 12G 只弹确认/警告，不阻止写入：取消则不写，确认则写并记录警告；界面数值范围已放大（int MB 安全值内），≥512MB 保留，无 128G 上限；默认按 G 显示、圆形单位按钮 G→MB→KB→G；高级页有「采用推荐内存并应用」。
-- **刷新率说清楚**：默认的「显示器最高刷新率」是**控制台程序自己画面的刷新上限**（30–500Hz），不是游戏帧率；游戏 FPS 默认仍是 360。别的应用在你当前屏幕全屏/最大化时，程序会自动暂停花哨动效（数据线、滑入、平滑滚动），但程序刷新率和游戏 FPS 都不变。
-- **自动找游戏目录/组件包**：总览新增「自动识别目录」（程序旁边、Steam 库、常见位置、浅扫磁盘）；程序还能自动认出 `*bundled*.7z` 组件包并提示安装，全部装好后自动删掉压缩包（失败保留）。主程序包不再塞 bundled，另出 `bundled.7z`；三个 0.62.0 包直接放在 `发布区` 根目录，最终大小/SHA256 以发布报告与 `SHA256SUMS.txt` 为准。
-- **左侧星核链路面板更好用**：常驻置顶，可原生拖到屏幕任意位置/缩放并记住位置、大小与折叠状态；折叠成一颗可拖动的圆形星芒球，点一下展开；显示 26 项优化、组件烘焙（未安装/未更新）、内存/CPU、系统兼容只读检查（重复 CPU 文案与状态判定已修）、TODO、回退/闪退缓存与日志；可一键复制日志（含「发给开发者」提示），底部有「启动游戏」「管理员启动」。
-- **按键映射单独一页**：无边框双列，只显示本地论坛汉化中文名（`KeybindChineseNames` 已覆盖 220 绑定键=110 动作，genir 125/125 通过）；点一行直接按键盘改键，有冲突会提示。
-- **界面更清楚**：全界面字号加大、暗底高对比，主页和各页重新排版，Mod 页两栏更清晰；弹窗、复选框、列表统一成主题风格；单实例、任务栏最小化/恢复动画、管理员启动、一键烘焙弹窗、安装/更新合并、CPU 自动调优、JDK28 参数净化、版本/旧版识别、Mod 错误带名称等保底继续完善。
-- **JDK28/安装/打包加固**：JDK28 净化器与启动器预检强化，综合 184 PASS / 0 FAIL；最坏安装模拟 33/33 PASS（GAP 0/FAIL 0），verify-packaging 87/87 PASS（main=88/mod=13/bundled=13），PS5.1/PS7 Parser 0 错；安装失败回滚/`.new` 超时/旧 JDK 恢复等安全事务修复。
-- **验证结果**：build-final7 BUILD_EXIT=0（159 源、核心 exe 364,032 字节、151 项测试全过、61 项测试编译通过、5 项 AGENT 冒烟全过）；UI 冒烟（带/无连接器）退出 0，单实例/任务栏通过；连接器、按键、内存（51/51、33/33、28/28、2560 组合法）、组件包、系统兼容 harness 通过。
-- **还没验的**：没有真正启动游戏（92 Mod/旧存档/战斗实机 A/B）；管理员启动 UAC 没有实际授权；真实闪退/内存不足没有触发（合成崩溃缓存夹具）；自更新 0.61.5→0.62.0 真实大包下载/覆盖未端到端；GPU 渲染没有游戏内帧率 A/B；同屏全屏暂停动效、全页人工截图等未逐项记录。
-- **目录整理**：`Reference`→`_archive\reference\CombatTurbo-0.9.3`；`StarCore-Engine` 0.61.5 快照→`_archive\StarCore-Engine-0.61.5`；根目录只保留 `Starsector`、`GalaxyKernel`、`_archive`、`README.md`、三个 0.62.0 发布包；旧 0.61.4/`PACKAGE-README`/`package\build` 已清；`backup-pre-0.60...` 1.77GB 保留；`发布区 README.md` 指向 INDEX.md。
-
-## 0.61.5（历史发布/当时已部署；最终口径）
-
-- 激进并行（实验）默认开启（旧配置安装时迁移为 true）；可在总览页取消勾选；异常阶段自动回退并弹窗，错误写 `starsector-core/aggressive-errors.log`。
-- 游戏异常退出（exit != 0）时启动器弹置顶错误窗，显示退出码与日志路径（未实机触发验证）。
-- 总览「更新软件」：多源测速 + 最多 6 线程 Range 分块下载并校验后自动更新重启；真实 141MB 下载未端到端。
-- 星域/市场/商品/舰队/实体并行与 Genir 渲染合批、缓存/探针修复已部署（159 源）；Java 151 PASS/TEST 61/UI 冒烟 0/preflight 12 PASS；**92 Mod、旧存档、800 生涯战斗、4K/截图像素等价、实机 FPS/GC 仍未验证**。
-
-## 0.61.x / 0.60 / 0.50 摘要（详见归档）
-
-- 0.61.2–0.61.4：动态过滤旧/未知 JDK28 参数；控制台先生成净化 argfile；安装器哈希校验与旧 bat 提示；窗口大小记忆；`-noverify` 兼容。
-- 0.61.0：0.61 全栈性能重写起步（P0 基线/P1 并行池/P2 批次/P3 Genir/P4 缓存/保底修复）；部分目标未达。
-- 0.60：统一并行底座方向、Miko 参数自动回退、启动器 `.new` helper 自动替换、内置预置组件包、选择式卸载、UI 4K/DPI 重设计、工具加固；Mikohime 许可 `NOASSERTION` 未解决。
-- 0.50：终端风格控制台、组件工坊、Mod 管理/预设、17 项游戏设置与按键、备份回滚、玻璃界面与按钮动效。旧细节见 [archive/CHANGELOG-2026-legacy.md](archive/CHANGELOG-2026-legacy.md)；完整技术记录见 [CHANGELOG.md](CHANGELOG.md)。
+- **0.80.1**：加入 Vulkan B 透明守卫、`opaquePresent`/`genirBatch` 开关与自研 Vulkan B 署名，整合 0.80.0 十轮与 r11/r12 修复。
+- **0.80.0**：内部开发/热修汇总版本（折叠小球、游戏内 Vulkan 推荐、并行分区/会话回退/六项默认开启、玩家舰船参战修复、HUD AllCore Idle、组件工坊回归等），已包含在后续正式版中，不再单独发布。
+- **0.70.1**：Java 17+ 由用户自备、启动参数由星核启动器自建、旧 `Miko_Rouge.bat` 备份后改写、VIC 兼容修复、LunaLib `frfix` 注入、字体 DDS 缓存清理、SGB/Polaris Prime 映射修复。
+- 更早版本（0.70.0、0.62、0.61、0.60、0.50 等）的细节已归档到 [archive/CHANGELOG-2026-legacy.md](archive/CHANGELOG-2026-legacy.md)，当前只保留这段沿革。完整技术记录见 [CHANGELOG.md](CHANGELOG.md)。

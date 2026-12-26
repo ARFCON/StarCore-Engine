@@ -1,6 +1,6 @@
-# 星核引擎 Mod 适配接口（Galaxy Compat API）v1.0（C4 已实现；0.70.0 起发布；未实机）
+# 星核引擎 Mod 适配接口（Galaxy Compat API）v1.0（C4 已实现；0.70.0 起发布；未实机 E2E）
 
-> Stale: 2026-12-26 已复核 ｜ 状态：**Galaxy Compat API v1.0 已发布（0.70.0 起；0.80.2 保持）**；组件工坊在 0.80.2 已恢复（FR / Hypernova / VramOptimizer 可选、不随包分发、手动官方 Releases 下载或本地 zip 导入）；API 口径未变：0.80.2 构建 EXIT=0、Java 313/0、C# 17 夹具 263/0、Test-GalaxyEnv 497/0、FastVerify 500/0 + 500/0；API jar 17 源/21 class/major 61；**未实机 E2E**，真实游戏 E2E/T9 实机热路径未测；残余证据与限制见本文件 §11/§13、[LIMITATIONS.md](LIMITATIONS.md) 与 [TESTING.md](TESTING.md)。
+> Stale: 2026-12-26 已复核 ｜ 状态：**Galaxy Compat API v1.0 已发布（0.70.0 起；0.80.3 保持）**；组件工坊在 0.80.2 起已恢复（FR / Hypernova / VramOptimizer 可选、不随包分发、手动官方 Releases 下载或本地 zip 导入）；API 口径未变：0.80.2 官方 Java 313/0、C# 17 夹具 263/0、Env 497/0、FastVerify 500/0 + 500/0；0.80.3 已发布 GitHub Release `v0.80.3`（2026-12-26），含 CME 继承链扫描（niko 6/6 回主线程；并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤；长跑/帧耗实机未证），当前累计树 Java 320/0、C# 18 夹具 334/0（`UiMotionTests` 71/0）、`sources=239`、agent 888939 B、combined 1843266 B；FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，66.36s）；打包/公开同步由维护侧发布前并行完成；API jar 17 源/21 class/major 61；**API 仍未实机 E2E**，真实游戏 E2E/T9 实机热路径未测；残余证据与限制见本文件 §11/§13、[LIMITATIONS.md](LIMITATIONS.md) 与 [TESTING.md](TESTING.md)。
 > 单一源入口：[INDEX.md](../INDEX.md)
 > 读者：Starsector Mod 作者、整合包作者、星核引擎（galaxy-kernel）集成者
 > 公开约定：示例仅用占位符与仓库相对路径。`galaxy-compat.json` 是唯一 Mod 声明文件名（不使用其他别名）。
@@ -104,17 +104,17 @@
 
 | 功能 id | 含义 | 星核消费点（仓库相对路径:行） | `yields` / 策略语义 | 状态与限制 |
 |---|---|---|---|---|
-| `campaign.parallel` | 星域并行底座（PerfRuntime + Aggressive*Batch + FrameBatch） | `src/perf/galaxy/parallel/PerfRuntime.java:67-115,130-176`；`src/perf/galaxy/campaign/Aggressive*Batch.java`（`enabled/preAdvance`）；`src/perf/galaxy/batch/FrameBatch.java:30-73,96-112` | `yields` 命中：对应 `enabled()`/stage 直接返回 false，写 `YIELDED_TO_MOD`；`ParallelPolicy` 的 deny/mainThreadOnly 在**收集阶段**过滤 items（不把匹配类交给 worker）；`denyStages`/`denyPhases` 在 `FrameBatch.addWork` 入口判定（清 gate 并退回 vanilla） | 不在 `PerfRuntime.runParallel` 内逐 item 回调；不把 adapter 代码放到 worker 线程。**C4 实际**：`FrameBatch.addWork` 单点短路（清 gate、batch deny/campaign yield/BatchHook）与 `PerfRuntime` yield 串行回退已实现并测；`Aggressive*Batch.enabled/preAdvance` 与 `CombatWorkerPool` 逐 item 采集过滤**未接**（campaign/、agentsrc/ 不在写集，见 §13） |
-| `campaign.market.parallel` | 市场/经济并行（FrameBatch/市场阶段） | 同上；`AggressiveMarketBatch`、`StarSystemSchedule.java:48-58`、`FleetViewBatchTransformer.java:50-75` | 与上条同机制；`mergeMarketPhases` 仅建议，宿主最终裁决 | 0.62 本地默认 `mergeMarketPhases=false` |
-| `combat.ai.parallel` | 战斗并行 AI（CT Wave4 DualLane/ParallelAiRuntime 经统一 PerfRuntime） | `src/perf/galaxy/parallel/PerfRuntime.java:67-115,130-176`；`agentsrc/io/combatturbo/agent/ai/CombatWorkerPool.java:38-68`；CT 0.9.5 源码合入后 `DualLaneGate`/`ParallelAiRuntime`（当前 `vendor/combat-turbo-agent.jar` 仅 `.class`，反编译审查显示准入点） | 在 DualLaneGate 准入/ParallelAiRuntime.Batch 前应用冻结策略：`ParallelPolicy` 的 allow/deny/mainThreadOnly、`listenerPolicy` 合并（星核 + CT 内置 + adapter）；拒绝项回主线程；`CombatWorkerPool.run` 只接受已裁决 actors；`yields` 命中时关闭 CT 并行（其余 CT 补丁可保留） | CT 0.9.5 源码未合入；Wave4 真实战斗未实机验证 |
-| `render.genir-batch` | Genir 立即模式 GL 合批 | `src/perf/galaxy/agent/GalaxyAgent.java:44-46`；`src/perf/galaxy/agent/GenirBatchTransformer.java:54-71,73-112,215-290`；`src/perf/galaxy/render/GenirCommandBatcher.java:16-61,89-97` | 启动冻结期：`yields` 或 `RenderPolicy.yieldFeatures` 命中 → 不注册 GenirBatchTransformer（等价 `-Dstarsector.galaxy.genirBatch=false`）；`denyBatchClasses` 命中 → `GenirCommandBatcher.append` 直接 flush+rawAdd；仍只合批内置 5 个 GL11 类 | 第三方 GLCommand 不开放；Kinds 解析失败安全退化并记 `GENIR_BATCH_DISABLED`。**C4 实际**：`denyBatchClasses` 的 flush+rawAdd 落在 `GenirBatchTransformer` 包装字节码（render/ 不在写集），仅 ASM 级验证分支存在，未在真实渲染线程执行 |
+| `campaign.parallel` | 星域并行底座（PerfRuntime + Aggressive*Batch + FrameBatch） | `src/perf/galaxy/parallel/PerfRuntime.java:67-115,130-176`；`src/perf/galaxy/campaign/Aggressive*Batch.java`（`enabled/preAdvance`）；`src/perf/galaxy/batch/FrameBatch.java:30-73,96-112` | `yields` 命中：对应 `enabled()`/stage 直接返回 false，写 `YIELDED_TO_MOD`；`ParallelPolicy` 的 deny/mainThreadOnly 在**收集阶段**过滤 items（不把匹配类交给 worker）；`denyStages`/`denyPhases` 在 `FrameBatch.addWork` 入口判定（清 gate 并退回 vanilla） | `FrameBatch.addWork` 单点短路与 `PerfRuntime` yield 串行回退已实现；`Aggressive*Batch` 与 CT 逐 item 准入已由 B7 补全并测试（T5/T6/T7/T8）；真实游戏 E2E/性能未证 |
+| `campaign.market.parallel` | 市场/经济并行（FrameBatch/市场阶段） | 同上；`AggressiveMarketBatch`、`StarSystemSchedule.java:48-58`、`FleetViewBatchTransformer.java:50-75` | 与上条同机制；`mergeMarketPhases` 仅建议，宿主最终裁决 | 0.80.2 默认 `mergeMarketPhases=true`；受宿主安全策略约束 |
+| `combat.ai.parallel` | 战斗并行 AI（CT Wave4 DualLane/ParallelAiRuntime 经统一 PerfRuntime） | `src/perf/galaxy/parallel/PerfRuntime.java:67-115,130-176`；`agentsrc/io/combatturbo/agent/ai/CombatWorkerPool.java:38-68`；CT 0.9.5 源码合入后 `DualLaneGate`/`ParallelAiRuntime`（当前 `vendor/combat-turbo-agent.jar` 仅 `.class`，反编译审查显示准入点） | 在 DualLaneGate 准入/ParallelAiRuntime.Batch 前应用冻结策略：`ParallelPolicy` 的 allow/deny/mainThreadOnly、`listenerPolicy` 合并（星核 + CT 内置 + adapter）；拒绝项回主线程；`CombatWorkerPool.run` 只接受已裁决 actors；`yields` 命中时关闭 CT 并行（其余 CT 补丁可保留） | CT 0.9.5 已近全量源码并入并接逐 item 准入；真实战斗分帧/实机未验证 |
+| `render.genir-batch` | 生成器（Genir）立即模式 GL 合批 | `src/perf/galaxy/agent/GalaxyAgent.java:44-46`；`src/perf/galaxy/agent/GenirBatchTransformer.java:54-71,73-112,215-290`；`src/perf/galaxy/render/GenirCommandBatcher.java:16-61,89-97` | 启动冻结期：`yields` 或 `RenderPolicy.yieldFeatures` 命中 → 不注册 GenirBatchTransformer（等价 `-Dstarsector.galaxy.genirBatch=false`）；`denyBatchClasses` 命中 → `GenirCommandBatcher.append` 直接 flush+rawAdd；仍只合批内置 5 个 GL11 类 | 第三方 GLCommand 不开放；Kinds 解析失败安全退化并记 `GENIR_BATCH_DISABLED`；`denyBatchClasses` 分支已由 B7 离线测试覆盖，真实渲染线程执行未实机验证 |
 | `render.frame-probe` | 帧/渲染诊断探针 | `src/perf/galaxy/agent/GalaxyAgent.java:36-43`；`src/perf/galaxy/agent/RenderProbeTransformer.java:25-41` | `yields`/`render.yieldFeatures` 命中 → 不注册对应 transformer；**绝不因 adapter 声明自动启用诊断探针**（0.70.0 不默认开探针） | 探针默认关闭属 W4 决策，接口不改变 |
 | `agent.instrument` / `probe.manager` | 星核 agent 索引/探针类 transformer | `src/perf/galaxy/agent/GalaxyAgent.java:32-139`（固定注册约 50 个 transformer）；`src/perf/galaxy/agent/ManagerProbeTransformer.java:17-69` | 中央 `CompatTransformerRegistry` 按 transformerId + feature id 映射；yield/disable 则跳过注册；`PatchPolicy.disableTransforms` 按 transformer 名过滤；类级 `PatchHook` 只允许在主线程/加载期调用并缓存；transformer 仍 catch Throwable 并增加结构化日志/计数 | 不改变已有 transformer 的默认安装（除被 yield/disable） |
 | `converter.market` / `converter.collision-grid` 等 converter 补丁 id | 转换器对 `starfarer_obf.jar` 的补丁 | `src/perf/galaxy/convert/GalaxyJarConverter.java:44-47,72-105,107-138,140-166,172-220,223-245,254-300,320-355` | converter 在 check/patch 前加载同一 json + `ServiceLoader`，应用 `PatchPolicy`：`disablePatches` 命中跳过该 transform 并写 marker `yielded.<id>=<modId>`；`TARGETS` 的 required 判定改为「被 yield 不算 MISMATCH」；check 输出 `YIELDED_TO_MOD`；adapter 只返回决策，不执行写盘 | 离线转换绝不执行 adapter 以外的任意写盘；回滚脚本需按新分母复跑 |
 
 **有效状态定义**：`featureState(id)` / `CompatReport` 必须反映“当前实际会生效的路径”，不是只读原始系统属性。例：`-Dstarsector.galaxy.frameBatch=false` 目前只决定是否注册 `FrameBatchTransformer`（`GalaxyAgent.java:108-110`），而 `Aggressive*Batch` 仍直接调用 `FrameBatch`（如 `AggressiveFactionBatch.java:60-61`、`AggressiveMarketBatch.java:60,84`）→ 不能仅凭该属性报告 `DISABLED`；实现需在 `FrameBatch.addWork` 等单点短路并把状态写入快照/报告。
 
-**加载时序（agent 侧）**：`CompatManager` 在任何 `ClassFileTransformer` 注册前初始化：读 `-Dstarsector.galaxy.compat=off|safe|strict|default`（默认 `default`；`off` 不读任何声明/适配器；`default` 标准校验；`safe` 仍应用 JSON 声明但绝不加载 adapter 代码；`strict` 任意声明 warning/error 整份停用；未知模式→`default`；C4 已实测）→ 扫描 mods 根目录 `galaxy-compat.json`（不加载第三方代码）→ 校验 schema/apiVersion → 加载 `adapterJar` 的 `ServiceLoader` → 解析 `FeatureRegistry` → 冻结不可变 `CompatSnapshot` → 之后 transformer 注册只读快照；失败/异常写 `galaxy-agent.log` 兼容段并继续原流程。`GalaxyCombinedAgent.premain` 当前顺序为 CT `CombatTurboPremain.premain`（own-bundle 守卫） → `GalaxyAgent.premain` → `GalaxyBvhGuard.install`（`agentsrc/perf/galaxy/agent/GalaxyCombinedAgent.java:11-27`）；CT 0.9.5 已把入口迁至 `CombatTurboPremain` 且带冲突锁，合并时需把兼容初始化放在最前并调整调用（未证/待实现）。
+**加载时序（agent 侧）**：`CompatManager` 在任何 `ClassFileTransformer` 注册前初始化：读 `-Dstarsector.galaxy.compat=off|safe|strict|default`（默认 `default`；`off` 不读任何声明/适配器；`default` 标准校验；`safe` 仍应用 JSON 声明但绝不加载 adapter 代码；`strict` 任意声明 warning/error 整份停用；未知模式→`default`；已实测）→ 扫描 mods 根目录 `galaxy-compat.json`（不加载第三方代码）→ 校验 schema/apiVersion → 加载 `adapterJar` 的 `ServiceLoader` → 解析 `FeatureRegistry` → 冻结不可变 `CompatSnapshot` → 之后 transformer 注册只读快照；失败/异常写 `galaxy-agent.log` 兼容段并继续原流程。CT 0.9.5 入口在 `CombatTurboPremain`（own-bundle 守卫）；合并入口与兼容初始化顺序以当前 `GalaxyCombinedAgent.premain` 实现为准，真实游戏加载链未实机验证。
 
 **加载时序（converter 侧）**：`GalaxyJarConverter` 在 `check`/`patch` 开始前加载同一 json + `ServiceLoader`（独立 `URLClassLoader` 亦可），把 `PatchPolicy` 传给 patch 决策；输出 `CHECK ... YIELDED_TO_MOD ...`/`WARN` 行；不影响 `--help`/参数解析。
 
@@ -205,7 +205,7 @@ public enum Verdict { ALLOW, DENY, DEFAULT }
 ## 9. 与星核环境配置、清理及自有注册表的关系
 
 - **不写 `enabled_mods.json`**：本接口输出 `CompatReport`（registered/active/disabled/failed/conflicts/yields/featureState）供星核环境/安装/首次启动事务使用；自动关闭重叠 Mod 的写操作由环境事务执行（备份→写→校验→回滚）。
-- **自有注册表**：重叠优化 Mod 的自动关闭由星核自有注册表决定（随包分发的声明式文件，覆盖 0.70.0 最新盘点：独立 Combat Turbo、SSOptimizer、StarsectorParallel、MixinFR/MixinLib、active-stats 等；GraphicsLib/BoxUtil/Particle Engine/AITweaks/SpeedUp/Clean_Sector 只告警）。**0.80.2：FR / Fast Rendering、Hypernova Infinite Engine、VramOptimizer 为可选组件（不随包分发；组件工坊手动官方 Releases 下载或本地 zip 导入；安装/更新不自动移除已有组件；不在自动关闭名单）**；**Mikohime 自 0.70.0 已移除**。Mod 清单的 `conflicts` 只补充信息。
+- **自有注册表**：重叠优化 Mod 的自动关闭由星核自有注册表决定（随包分发的声明式文件 `config/overlap-mod-rules.json`，0.80.2 沿用：独立 Combat Turbo、SSOptimizer、StarsectorParallel、MixinFR/MixinLib、active-stats 等；GraphicsLib/BoxUtil/Particle Engine/AITweaks/SpeedUp/Clean_Sector 只告警）。**0.80.2：FR / Fast Rendering、Hypernova Infinite Engine、VramOptimizer 为可选组件（不随包分发；组件工坊手动官方 Releases 下载或本地 zip 导入；安装/更新不自动移除已有组件；不在自动关闭名单）**；**Mikohime 自 0.70.0 已移除**。Mod 清单的 `conflicts` 只补充信息。
 - **被禁用 Mod 不加载适配器**：注册表禁用某 Mod 后，其 `galaxy-compat.json` 与适配器不再被读取/执行。
 - **与 converter/agent 的关系**：适配器只在 agent 兼容注册表与 converter 的 patch 决策加载点被读取/执行；v1.0 支持 `PatchPolicy` 让渡 converter 补丁/transformer（`disablePatches`/`yieldPatches`/`disableTransforms`），但不允许 adapter 执行任意写盘；修改转换器语义需新 API 主版本。
 - **与探针默认值**：接口不改变 W4 的探针/合批默认值；`render.frame-probe` 只支持让渡，不因声明自动开启探针。
@@ -246,24 +246,13 @@ javac -cp <星核包>/mods/galaxy-kernel/api/galaxy-api-1.0.0.jar -d build/class
 jar --create --file <mod-root>/jars/myoptimizer-compat.jar -C build/classes . -C <resources> META-INF
 ```
 
-## 11. 测试计划与实测结果（C4 交付 + B7 补全；计划 45 项全部覆盖，实测 55/55）
+## 11. 测试与验证（当前口径）
 
-**C4 实测（0.70.0 历史快照；B7 补全，2026-12-23；最新 Zulu25 全量构建）**：`EXIT=0`；`TESTS passed=224 failed=0`（既有 151 + C4 55 + W4 12 + CT 6）；`TEST_COMPILE_OK sources=76`；6 项 AgentSmoke 全 OK（`AGENT_SMOKE_OK`/`AGENT_INDEX_SMOKE_OK`/`AGENT_FASTPATH_SMOKE_OK`/`AGENT_SCHEDULE_SMOKE_OK`/`AGENT_COMBINED_SMOKE_OK`/`AGENT_CT095_SMOKE_OK`）；`PATCH_DUMP_OK`；API jar 17 源/21 class、major 61、dist 与 mod 副本 SHA256 相同 `9bdb684a1510e486197df796f31263e7e6c15a2c7baed5d04ca6a765f73a76d8`（以最终构建为准）；JDK17 本轮未单独复跑 B7（此前 CT095 阶段绿）。**按组实际通过**：T1 10、T2 13、T3 6、T4 4 个测试覆盖 5 项、T5 6、T6 5、T7 4、T8 5、T9 1（离线微基准 `9.88 ns/op`）= **55/55**；45 项计划全部覆盖（T5/T6/T7/T9 缺口关闭）。**未证**：真实游戏 E2E、真实渲染线程 GL 输出、CT 实机战斗、性能 A/B；T9 实机热路径未测；`onGameSessionStart` 仅在宿主初始化期调用（非真实游戏事件点）；v1.0 无 `onReload`/热加载；真实游戏/Mod 生态未跑。真实游戏/Mod 生态未跑，真实 E2E 未证。
+- **API 交付**：`perf.galaxy.api`，17 源/21 class/major 61（`--release 17`）；`dist/galaxy-api-1.0.0.jar` 与 `mod/galaxy-kernel/api/galaxy-api-1.0.0.jar` 字节一致。
+- **合约测试**：C4 交付 + B7 补全（计划 45 项全覆盖，实测 55/55：T1 10/T2 13/T3 6/T4 4 覆盖 5/T5 6/T6 5/T7 4/T8 5/T9 1）；覆盖解析/校验、版本/加载/ServiceLoader、异常隔离/熔断、优先级/快照/模式、并行与批次消费、渲染消费、converter/agent、空清单热路径（离线微基准单次观测 `9.88 ns/op`，不代表游戏内开销）。
+- **当前累计构建**：0.80.2 官方 `sources=238`、Java 313/0、C# 17 夹具 263/0、Env 497/0、FastVerify 500/0×2（72.44s）；0.80.3 当前（继承链扫描重建）`sources=239`、Java 320/0、C# 18 夹具 334/0（`UiMotionTests` 71/0）、agent 888939 B、combined 1843266 B；API 合约测试随全量套件运行，未见失败；FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，66.36s）；打包/公开同步由维护侧发布前并行完成（本轮文档同步未复跑）。详见 [TESTING.md](TESTING.md)。
+- **未证**：真实游戏 E2E、真实渲染线程 GL 输出、CT 实机战斗、性能 A/B、T9 实机热路径；真实游戏/Mod 生态与旧存档未跑；`onGameSessionStart` 仅在宿主初始化期调用（非真实游戏事件点）；v1.0 无 `onReload`/热加载。
 
-| 组 | 计划项 | 实际通过 | 覆盖点与期望 |
-|---|---:|---:|---|
-| T1 解析/校验 | 8 | 10 | 合法 JSON；缺字段；重复 key；未知 schema；非法 apiVersion；`../` 路径逃逸；超大文件/深层嵌套；未知枚举/未知字段告警忽略且不中断；`enabled_mods`/strict 等 |
-| T2 版本/加载/ServiceLoader | 7 | 13 | `1.0`/`1.1` 接受、`2.0`/空/错格式/不一致拒绝并日志；provider 缺失 `SERVICE_NOT_FOUND`；重复 id `DUPLICATE_ID`；`adapterJar` 缺失仍保留 JSON-only；停用 Mod 不加载；converter 侧同 json 加载；**多 provider 全加载/确定性顺序/版本协商/隔离；≤256 清单/≤64 adapter/≤8MiB jar 拒绝；生命周期与异常隔离** |
-| T3 异常隔离/熔断 | 6 | 6 | 各接口方法抛 `RuntimeException`/`Error`；构造器抛错；连续 4 次抛错累计 3 次 disable；ServiceLoader 坏文件；每次错误写结构化日志；其他 adapter 仍工作；`onRegister` 异常、worker 线程 hook 隔离 |
-| T4 优先级/快照/模式 | 5 | 4（覆盖 5 项） | JSON+adapter 同时声明取保守并集；多 adapter 同 id；yield 与 disable 交集；`off`/`strict`/`default` 行为；快照不可变、运行期不可改（`conservativeUnion`/`conflictSelf`/`conflictDowngraded`/`modes`） |
-| T5 并行消费 | 6 | 6 | `ParallelPolicy` deny/mainThreadOnly/allowClasses 逐 item 过滤 6 个 Aggressive*Batch（被拒 item 留主线、hook 仅主线程）；CT `DualLaneGate`/`ParallelAiRuntime` 逐 item 准入；`combat.ai.parallel`/`campaign.parallel` yield 不提交；`PerfRuntime.workers=1/嵌套` 既有覆盖；无规则默认允许 |
-| T6 批次消费 | 5 | 5 | `denyStages`/`denyPhases` 后 gate/pending/outcome 一致；`FrameBatch` 入口短路；`mergeMarketPhases` 仅建议不覆盖宿主安全默认；既有批次回归；`campaign.parallel` yield 时 stage 不提交 |
-| T7 渲染消费 | 4 | 4 | yield `render.genir-batch` 后 Frame/Executor/VertexInterceptor 字节码不变；deny 命中时真实 Frame 执行先 flush+rawAdd；Kinds 加载失败子 JVM 日志；`render.frame-probe` yield 不注册探针且不自动开探针；真实 premain yield 不注册 |
-| T8 converter/agent | 3 | 5 | converter check/patch 对 fixture jar 的 yield/disable：marker 写 `yielded.<id>`、required 判定不误报、输出 `YIELDED_TO_MOD`；agent 按 feature/transformerId 跳过注册 + 结构化日志；回滚脚本 4 类用例仍 PASS |
-| T9 性能/端到端 | 1 | 1（离线）+ 实机未证 | 空 mods/无 json/无 adapter：`hasHooks=false`、无 contributions；离线微基准 `COMPAT_T9_HOTPATH_NS_PER_OP=9.88`（1,000,000 次 × 4 路查询，阈值 <500 ns/op）；真实游戏 E2E 未跑 |
-| **合计** | **45** | **55/55 PASS** | C4 55/55（T1 10/T2 13/T3 6/T4 4 覆盖 5/T5 6/T6 5/T7 4/T8 5/T9 1）；45 项计划全部覆盖；真实游戏 E2E/T9 实机未证 |
-
-实现阶段附加要求：无 adapter 时热路径零接口调用；worker 线程 adapter 调用计数=0；JDK25 strict CFLH 下不引入点号名；独立副本实机验证（0.62 未实机）。【0.70.0 历史快照】以上 55 条为当时实测分母（含 B7 新增），真实游戏 E2E 不得记为通过；真实游戏 E2E 未证。
 ## 12. 弃用与兼容策略
 
 - 1.x：只增不改；新字段可选；新功能 id/能力查询追加；旧清单无需修改。
@@ -274,21 +263,17 @@ jar --create --file <mod-root>/jars/myoptimizer-compat.jar -C build/classes . -C
 
 ## 13. 未证与限制
 
-1. 【0.70.0 历史快照】本 API 已在 0.70.0（C4）实现并交付；B7 补全后 **C4 55/55**（计划 45 项全覆盖；T5/T6/T7/T9 缺口关闭），在最新 Zulu25 `TESTS 224/0` 内；API jar 17 源/21 class、仅 `perf/galaxy/api`、major 61、dist 与 mod 副本 SHA256 相同 `9bdb684a…76d8`（以最终构建为准）。**未实机（0.70.1 已发布）**；真实游戏 E2E、T9 实机热路径、真实渲染线程 GL、CT 实机战斗、性能 A/B 未证；JDK17 未单独复跑 B7；逐类字节码语义等价未证。
-2. 分项 API 设计已对齐本文；实现阶段已编译并落地（API 17 源文件、jar 已产出），最终签名/构造器顺序以 `api/perf/galaxy/api` 源码为准；`safe` 语义已定（应用 JSON 声明但不加载 adapter 代码）并测试；热注册 API 未实现（v1.0 不承诺）。
-3. CT 0.9.5 已近全量源码并入；`DualLaneGate`/`ParallelAiRuntime` 为源码审校树文件，B7 已接逐 item 准入（`combat.ai.parallel` yield + actor/AI 两类过滤）；CT 入口迁至 `CombatTurboPremain`（own-bundle 守卫）；真实战斗分帧/实机未跑。
-4. 离线测试已覆盖 ServiceLoader 加载（含多 provider）、safe 模式不加载 adapter、异常隔离/fail-open、`enabled_mods.json` 无效 fail-open、`onRegister`/初始化期 `onGameSessionStart`/`onUnregister`；适配器类加载器（parent 选择、游戏 ModClassLoader 双份类）、`premain` 阶段读取 `enabled_mods.json` 的时机/权限、converter 侧独立加载器行为**仍未在真实游戏 JVM/Mod 目录实测**。
-5. `FrameBatch` 入口短路 + `Aggressive*Batch`/CT 逐 item `ParallelPolicy` 已接线并由 B7 测试；`-Dstarsector.galaxy.frameBatch=false` 真关由 W4 单测覆盖；T9 空 mods 热路径为离线微基准 `9.88 ns/op`（本机单次观测），真实游戏热路径未测。
-6. 回调阻塞/超 2ms 仅告警、无法抢占；多 adapter 冲突（`conflicts` 仅双方启用生效、DISABLE_OTHER/HALT 降级告警已测）、Mod 升级/禁用后重启行为、hook 热注册均未实测；多 provider 全实例化/校验，同 id 后续按 `DUPLICATE_ID` 跳过；v1.0 无 `onReload`/热加载，重载=旧快照 `onUnregister` + 新快照 `onRegister/onGameSessionStart`。
-7. 安全边界：适配器不是沙箱；Mod 代码拥有与游戏相同 JVM 权限；本 API 不提供权限隔离保证。
-8. 与官方启动器/游戏的 Mod 加载、依赖检查、`enabled_mods.json` 回写交互未实测（C4 写操作 grep 仅读 `enabled_mods`）；清单 `conflicts`/`requires` 仅策略提示，不替代官方逻辑。
-9. 真实 92 Mod/旧存档/战斗场景兼容性未验证；Wave4 并行 AI 实机未验证；`-Dstarsector.galaxy.compat` 已由系统属性读取并测试模式语义，但未写入 launcher/config 界面。
-10. 第三方 GLCommand 合批扩展未开放（需单独安全评审）；`patch` 让渡的 requiredOk 分母扣减已离线 CLI 实测（required 不计被 yield 项；真实原版 starfarer_obf.jar compat check `requiredOk=0/0`、临时副本 marker 写入），真实 Mod/回滚脚本 4 类端到端未测。
-11. **B7 后残余**：真实游戏 E2E/渲染线程 GL/CT 实机战斗/性能 A/B；真实游戏空 mods 热路径开销；`onGameSessionStart` 为宿主初始化期调用而非游戏事件点；v1.0 无 `onReload`/热加载；同 id 多 provider 跳过语义；JDK17 未单独复跑；逐类字节码语义等价未证；Wave4 required guard 已于七轮最终认证 16/16（真实游戏实机仍未验证；用户报告 18/7/16/32 等外部参考未复跑）。
+1. **未实机**：真实游戏 E2E、T9 实机热路径、真实渲染线程 GL、CT 实机战斗与性能 A/B 未证；真实游戏空 mods 热路径开销未测（离线单次观测 9.88 ns/op 仅作参考）；逐类字节码语义等价未证。
+2. **加载/集成边界**：ServiceLoader 多 provider、safe 模式、异常隔离/fail-open、`enabled_mods.json` 无效 fail-open、`onRegister`/初始化期 `onGameSessionStart`/`onUnregister` 有离线测试；适配器类加载器（parent 选择、游戏 ModClassLoader 双份类）、`premain` 时读取 `enabled_mods.json` 的时机/权限、converter 独立加载器行为未在真实游戏 JVM/Mod 目录实测。
+3. **策略与回退**：`ParallelPolicy` 逐 item 过滤已接线并测试；适配器回调阻塞/超 2ms 仅告警、无法抢占；多 adapter 冲突按保守并集/禁用策略处理；Mod 升级/禁用后重启行为与 hook 热注册未实测；v1.0 无 `onReload`/热加载，重载=旧快照 `onUnregister` + 新快照 `onRegister/onGameSessionStart`。
+4. **安全边界**：适配器不是沙箱；Mod 代码拥有与游戏相同 JVM 权限；本 API 不提供权限隔离保证；第三方 GLCommand 合批扩展未开放（需单独安全评审）。
+5. **与游戏/Mod 生态**：与官方启动器/游戏 Mod 加载、依赖检查、`enabled_mods.json` 回写的交互未实测；清单 `conflicts`/`requires` 仅策略提示，不替代官方逻辑；真实 92 Mod/旧存档/战斗场景兼容性、Wave4 实机未验证；`-Dstarsector.galaxy.compat` 未写入 launcher/config 界面。
+6. **分项实现**：API 17 源文件已落地，最终签名/构造器顺序以 `api/perf/galaxy/api` 源码为准；`safe` 语义已定并测试；热注册 API 未实现（v1.0 不承诺）；CT 0.9.5 源码已并入，真实战斗分帧/实机未跑；`patch` 让渡的 requiredOk 分母扣减已离线 CLI 实测，真实 Mod/回滚脚本端到端未测。
+
 ## 14. 参考与证据（仓库相对路径）
 
 - API 消费点与行为：`src/perf/galaxy/agent/GalaxyAgent.java:32-46,108-139`、`src/perf/galaxy/agent/GenirBatchTransformer.java:54-71,73-112,215-290`、`src/perf/galaxy/render/GenirCommandBatcher.java:16-61,89-97`、`src/perf/galaxy/batch/FrameBatch.java:30-73,96-112`、`src/perf/galaxy/campaign/Aggressive*Batch.java`（`enabled/preAdvance` 与 `FrameBatch` 调用点）、`src/perf/galaxy/parallel/PerfRuntime.java:67-115,130-176`、`agentsrc/io/combatturbo/agent/ai/CombatWorkerPool.java:38-68`、`agentsrc/perf/galaxy/agent/GalaxyCombinedAgent.java:11-27`、`src/perf/galaxy/convert/GalaxyJarConverter.java:44-47,72-105,107-138,140-166,172-220,223-245,254-300,320-355`。
 - 配置与状态：`config/galaxy-kernel.properties:37-38,83,87-92`、`mod/galaxy-kernel/config/combat_turbo.properties:37-38,83,87-92`、`core/RuntimeReportService.cs:94`。
 - 公开文档：[FLAGS.md](FLAGS.md)（功能开关/默认值/已知冲突）、[MOD-PACKAGING.md](MOD-PACKAGING.md)（Mod 安装/打包）、[VULKAN-ATTRIBUTION.md](VULKAN-ATTRIBUTION.md)（自研 Vulkan B 署名与借鉴要求）。
-- C4 已验证事实：`api/perf/galaxy/api/`（17 源、21 class、major 61）、`src/perf/galaxy/compat/`（9 文件）、`test/perf/galaxy/compat/`（4 文件、55 条通过）、`src/perf/galaxy/agent/CompatTransformerPolicy.java`、`src/perf/galaxy/convert/ConverterCompat.java`；构建/测试/API 制品证据见 [TESTING.md](TESTING.md)，未实机 E2E。
+- C4 已验证事实：`api/perf/galaxy/api/`（17 源、21 class、major 61）、`src/perf/galaxy/compat/`（9 文件）、`test/perf/galaxy/compat/`（4 文件、55 条通过；0.70.0 合约套件，包含在当前 Java 320/0 中）、`src/perf/galaxy/agent/CompatTransformerPolicy.java`、`src/perf/galaxy/convert/ConverterCompat.java`；构建/测试/API 制品证据见 [TESTING.md](TESTING.md)，未实机 E2E。
 - 上游公开说明：Combat Turbo 0.9.5 `README.md:12,117,146-148,221-223`（硬冲突、Wave4 认证、退役实验补丁、strict CFLH 限制；上游自报，未由我方复跑）。

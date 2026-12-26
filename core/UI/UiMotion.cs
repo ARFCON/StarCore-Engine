@@ -20,17 +20,109 @@ namespace GalaxyKernelCore.UI
         }
     }
 
-    /// <summary>Stops decorative animations when another app is fullscreen/maximized on this UI's monitor.</summary>
+    /// <summary>Rectangle snapshot used by the pure motion decision (same pixel space as WinForms Screen).</summary>
+    internal struct UiMotionRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+
+        public int Width { get { return Right - Left; } }
+        public int Height { get { return Bottom - Top; } }
+
+        public static UiMotionRect FromRectangle(Rectangle rectangle)
+        {
+            UiMotionRect result;
+            result.Left = rectangle.Left; result.Top = rectangle.Top;
+            result.Right = rectangle.Right; result.Bottom = rectangle.Bottom;
+            return result;
+        }
+
+        public bool Contains(UiMotionRect inner)
+        {
+            return Left <= inner.Left && Top <= inner.Top && Right >= inner.Right && Bottom >= inner.Bottom;
+        }
+    }
+
+    /// <summary>Monitor snapshot used by UiMotionRules.</summary>
+    internal struct UiMotionScreen
+    {
+        public string DeviceName;
+        public UiMotionRect Bounds;
+        public UiMotionRect WorkingArea;
+    }
+
+    /// <summary>Snapshot of the foreground window only; background windows never participate (D62-23).</summary>
+    internal struct UiMotionForegroundWindow
+    {
+        public IntPtr Handle;
+        public uint ProcessId;
+        public string ClassName;
+        public bool Visible;
+        public bool Minimized;
+        public bool Maximized;
+        public UiMotionRect Bounds;
+        public string ScreenDeviceName;
+    }
+
+    /// <summary>Pure D62-23 rules: pause decorative motion only for a foreground fullscreen/maximized other app on this window's monitor.</summary>
+    internal static class UiMotionRules
+    {
+        private static readonly string[] ShellClasses = { "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd" };
+
+        public static bool IsShellWindow(string className)
+        {
+            if (string.IsNullOrEmpty(className)) return false;
+            for (int i = 0; i < ShellClasses.Length; i++)
+            {
+                if (string.Equals(ShellClasses[i], className, StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
+
+        public static bool ShouldReduceMotion(bool ownFormReady, bool ownFormMinimized, uint ownProcessId, UiMotionScreen ownScreen, UiMotionForegroundWindow foreground)
+        {
+            if (!ownFormReady || ownFormMinimized) return false;
+            if (ownProcessId == 0) return false;
+            if (!IsOtherAppForeground(ownProcessId, foreground)) return false;
+            if (!IsSameScreen(ownScreen.DeviceName, foreground.ScreenDeviceName)) return false;
+            if (foreground.Bounds.Width <= 0 || foreground.Bounds.Height <= 0) return false;
+            if (foreground.Bounds.Contains(ownScreen.Bounds)) return true;
+            return foreground.Maximized && foreground.Bounds.Contains(ownScreen.WorkingArea);
+        }
+
+        private static bool IsOtherAppForeground(uint ownProcessId, UiMotionForegroundWindow foreground)
+        {
+            if (foreground.Handle == IntPtr.Zero) return false;
+            if (foreground.ProcessId == 0 || foreground.ProcessId == ownProcessId) return false;
+            if (!foreground.Visible || foreground.Minimized) return false;
+            if (IsShellWindow(foreground.ClassName)) return false;
+            return true;
+        }
+
+        private static bool IsSameScreen(string ownDeviceName, string foregroundDeviceName)
+        {
+            if (string.IsNullOrEmpty(ownDeviceName) || string.IsNullOrEmpty(foregroundDeviceName)) return false;
+            return string.Equals(ownDeviceName, foregroundDeviceName, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>Polls every 400ms and only evaluates the foreground window on this UI's monitor (D62-23).</summary>
     internal sealed class UiMotionPolicy : IDisposable
     {
+        internal const int PollIntervalMs = 400;
         private readonly Form form;
         private readonly Timer poll = new Timer();
+        private readonly uint ownProcessId;
         private bool reduced;
         public event Action Changed;
 
         public UiMotionPolicy(Form form)
         {
-            this.form = form; poll.Interval = 400; poll.Tick += delegate { Check(); };
+            this.form = form;
+            try { using (Process current = Process.GetCurrentProcess()) ownProcessId = (uint)current.Id; } catch { ownProcessId = 0; }
+            poll.Interval = PollIntervalMs; poll.Tick += delegate { Check(); };
         }
 
         public bool ReducedMotion { get { return reduced; } }
@@ -52,34 +144,45 @@ namespace GalaxyKernelCore.UI
         {
             try
             {
-                if (!form.IsHandleCreated || form.WindowState == FormWindowState.Minimized) return false;
-                Screen ownScreen = Screen.FromHandle(form.Handle);
-                uint ownPid = (uint)Process.GetCurrentProcess().Id;
-                bool found = false;
-                EnumWindows(delegate(IntPtr hwnd, IntPtr lparam)
-                {
-                    try
-                    {
-                        if (found || hwnd == IntPtr.Zero || hwnd == form.Handle || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return true;
-                        uint pid; GetWindowThreadProcessId(hwnd, out pid);
-                        if (pid == ownPid || pid == 0) return true;
-                        string cls = GetWindowClass(hwnd);
-                        if (cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd") return true;
-                        NativeRect rect; if (!GetWindowRect(hwnd, out rect)) return true;
-                        Rectangle bounds = Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
-                        if (bounds.Width <= 0 || bounds.Height <= 0) return true;
-                        Screen otherScreen = Screen.FromRectangle(bounds);
-                        if (!string.Equals(ownScreen.DeviceName, otherScreen.DeviceName, StringComparison.OrdinalIgnoreCase)) return true;
-                        bool coversMonitor = bounds.Left <= ownScreen.Bounds.Left && bounds.Top <= ownScreen.Bounds.Top && bounds.Right >= ownScreen.Bounds.Right && bounds.Bottom >= ownScreen.Bounds.Bottom;
-                        bool coversWork = bounds.Left <= ownScreen.WorkingArea.Left && bounds.Top <= ownScreen.WorkingArea.Top && bounds.Right >= ownScreen.WorkingArea.Right && bounds.Bottom >= ownScreen.WorkingArea.Bottom;
-                        if (coversMonitor || (IsZoomed(hwnd) && coversWork)) found = true;
-                    }
-                    catch { }
-                    return !found;
-                }, IntPtr.Zero);
-                return found;
+                if (!form.IsHandleCreated) return false;
+                UiMotionScreen ownScreen = ToScreen(Screen.FromHandle(form.Handle));
+                UiMotionForegroundWindow foreground = ReadForegroundWindow();
+                bool minimized = form.WindowState == FormWindowState.Minimized;
+                return UiMotionRules.ShouldReduceMotion(true, minimized, ownProcessId, ownScreen, foreground);
             }
             catch { return false; }
+        }
+
+        private static UiMotionForegroundWindow ReadForegroundWindow()
+        {
+            UiMotionForegroundWindow snapshot = new UiMotionForegroundWindow();
+            IntPtr hwnd = GetForegroundWindow();
+            snapshot.Handle = hwnd;
+            if (hwnd == IntPtr.Zero) return snapshot;
+            uint pid; GetWindowThreadProcessId(hwnd, out pid);
+            snapshot.ProcessId = pid;
+            snapshot.Visible = IsWindowVisible(hwnd);
+            snapshot.Minimized = IsIconic(hwnd);
+            snapshot.Maximized = IsZoomed(hwnd);
+            snapshot.ClassName = GetWindowClass(hwnd);
+            NativeRect rect;
+            if (GetWindowRect(hwnd, out rect))
+            {
+                snapshot.Bounds = new UiMotionRect();
+                snapshot.Bounds.Left = rect.Left; snapshot.Bounds.Top = rect.Top;
+                snapshot.Bounds.Right = rect.Right; snapshot.Bounds.Bottom = rect.Bottom;
+            }
+            try { snapshot.ScreenDeviceName = Screen.FromHandle(hwnd).DeviceName; } catch { snapshot.ScreenDeviceName = string.Empty; }
+            return snapshot;
+        }
+
+        private static UiMotionScreen ToScreen(Screen screen)
+        {
+            UiMotionScreen result = new UiMotionScreen();
+            result.DeviceName = screen.DeviceName;
+            result.Bounds = UiMotionRect.FromRectangle(screen.Bounds);
+            result.WorkingArea = UiMotionRect.FromRectangle(screen.WorkingArea);
+            return result;
         }
 
         private static string GetWindowClass(IntPtr hwnd)
@@ -90,6 +193,7 @@ namespace GalaxyKernelCore.UI
         public void Dispose()
         {
             try { poll.Stop(); poll.Dispose(); } catch { }
+            if (reduced) { reduced = false; UiMotion.ReducedMotion = false; }
         }
 
         [StructLayout(LayoutKind.Sequential)] private struct NativeRect { public int Left, Top, Right, Bottom; }
@@ -99,8 +203,6 @@ namespace GalaxyKernelCore.UI
         [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder className, int maxCount);
-        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-        [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
     }
 }

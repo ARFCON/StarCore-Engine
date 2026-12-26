@@ -3,29 +3,30 @@
 # 星核引擎 · 单一源索引
 
 > Stale: 2026-12-26 已复核
-> 当前状态：**0.80.2 正式版已发布**（2026-12-26，[GitHub Release v0.80.2](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.2)）；整合 0.71/0.80.0 十轮与 r11/r12 热修（Vulkan B 透明修复与战斗性能 A/B、`opaquePresent`/`genirBatch` 开关、自研 Vulkan B 署名与借鉴声明）。本地离线/场景验收与用户实机 A/B 已通过；完整游戏流程、GPU 帧时基准、旧存档与 92 Mod 全量回归未全证，详见 [LIMITATIONS.md](docs/LIMITATIONS.md)。
-> 最终包大小/SHA256 以 GitHub Release 资产与仓库 `SHA256SUMS.txt` 为准；0.80.2 两资产为 `StarCore-Engine-v0.80.2-final.zip` 与 `StarCore-Engine-v0.80.2-mod.zip`（下载后请自行计算 SHA256 比对）。
+> 当前状态：**0.80.3 正式版已发布**（2026-12-26，[GitHub Release v0.80.3](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.3)）；纳入 0.80.2 后累计修复：Vulkan B 二次根因（渲染线程 GL 快照）、动效判定 D62-23、脚本并行自身+继承链预分类与单脚本隔离、`niko_MPC` 基类+5 个具体子类 6/6 回主线程（CME 修复；并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤；长跑/帧耗实机未证）、`EntityLookup`/Map/Patch 并发加固，以及 repatch 根因/铁律。用户实机 2026-12-26 21:37-21:39 短时启动/读档/战斗已验证 Vulkan `applied/mesa-zink-verified` 与并行隔离链路；0.80.3 完整发布包实机复验、长跑/多屏动效未证，详见 [LIMITATIONS.md](docs/LIMITATIONS.md)。
+> 最终包大小/SHA256 以 GitHub Release 资产与仓库 `SHA256SUMS.txt` 为准；0.80.3 两资产为 `StarCore-Engine-v0.80.3-final.zip` 与 `StarCore-Engine-v0.80.3-mod.zip`（下载后请自行计算 SHA256 比对；0.80.2 为上一正式版历史）。
 
 ## 先看这里
 - 用户入口：[README.md](README.md) ｜ [English](README.en.md)
 - 文档总目录：[docs/README.md](docs/README.md) ｜ [English docs](docs/README.en.md)
-- 下载：[GitHub Release v0.80.2](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.2)（`final.zip` + `-mod.zip`，不包含 Java 或组件包）
+- 下载：[GitHub Release v0.80.3](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.3)（`final.zip` + `-mod.zip`，不包含 Java 或组件包）
 - 自研 Vulkan B 署名与借鉴要求：[docs/VULKAN-ATTRIBUTION.md](docs/VULKAN-ATTRIBUTION.md)
 
-## 0.80.2 正式版（已发布）
-- 主要变化与完整说明：[README.md](README.md)（Java 自动检测/切换、主页整合与折叠小球去置顶、FleetCounts 回退、VO 版本匹配、Moci RenderGuard、Vulkan B + OpaqueSwapGuard、六项激进并行默认开启与安全回退、玩家舰船参战、S10 卸载修复、自研 Vulkan B 署名）。
+## 0.80.3 正式版（已发布）
+- 主要变化与完整说明：[README.md](README.md)（Vulkan 二次根因/repatch 铁律、动效 D62-23、自身+继承链并行预分类 + niko_MPC CME 修复（niko 6/6 回主线程）、EntityLookup 并发加固，并保留 0.80.2 的 Vulkan B 回退修复/透明守卫/组件工坊/自研 Vulkan B 署名等能力）。
 - 用户文档：[QUICKSTART](docs/QUICKSTART.md) ｜ [INSTALL](docs/INSTALL.md) ｜ [FAQ](docs/FAQ.md) ｜ [TROUBLESHOOTING](docs/TROUBLESHOOTING.md)
 - English: [Quick Start](docs/en/QUICKSTART.md) ｜ [Install](docs/en/INSTALL.md) ｜ [FAQ](docs/en/FAQ.md) ｜ [Troubleshooting](docs/en/TROUBLESHOOTING.md)
-- 验证与边界：[TESTING.md](docs/TESTING.md) ｜ [LIMITATIONS.md](docs/LIMITATIONS.md) ｜ [UNFINISHED-0.70.1.md](docs/UNFINISHED-0.70.1.md)（历史缺口清单）
-- 0.80.2 本地验证：构建 exit 0、`MAIN_COMPILE_OK sources=238`、`TESTS passed=313 failed=0`；C# 夹具 17/17、263/0；`Test-GalaxyEnv -SkipPwsh` 497/0；安装/启动器/卸载 15/15；UI 35/35；`FastVerify ps51 500/0 + pwsh7 500/0`（72.44s）；打包校验全部通过。详见 [TESTING.md](docs/TESTING.md) §0。
-- Vulkan B 战斗性能 A/B（用户实机）：关 `opaquePresent` 无差异；关 `genirBatch` 差不多/主观略顺（未证明）；临时移除 `fr.jar` 明显更卡 → 保留 FR、守卫与默认优化；Vulkan B 仍为实验方案，轻微卡顿更像 Zink 翻译/管线开销，GPU 帧时基准未测。
+- 验证与边界：[TESTING.md](docs/TESTING.md) ｜ [LIMITATIONS.md](docs/LIMITATIONS.md) ｜ [UNFINISHED-0.70.1.md](docs/archive/UNFINISHED-0.70.1.md)（历史缺口清单）
+- 0.80.3 本地验证：构建 exit 0、`MAIN_COMPILE_OK sources=239`、`TESTS passed=320 failed=0`、agent 888939 B、combined 1843266 B；C# 夹具 18/18、334/0；真实 D 类探针：niko 基类+5 个具体子类共 6/6=true、`qolp_clock=true`、`BUtil_CampaignEFS=true`、`No101_VoyagerDerelictFleetManager=false`、`No101_DerelictFleetManager=true`；并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤（长跑/帧耗实机未证）；FastVerify 已通过（PS5.1 500/0 + pwsh7 500/0，66.36s），打包与最终资产大小/SHA 以 Release 与发布说明为准。详见 [TESTING.md](docs/TESTING.md) §2。
+- 实机与残余：2026-12-26 21:37-21:39 用户实机短时验证已确认 Vulkan `applied/mesa-zink-verified`、`ZINK_GL_CAPTURE thread=Thread-2-FR-Render`、无 `configure failed`，修复前序热修新 run 仅 1 条 `aggressive-script-isolated`（niko_MPC CME）、无 `FALLBACK`；0.80.3 继承链扫描后 niko 基类+5 个具体子类均不再进 worker。**残余**：0.80.3 完整发布包实机复验、长跑/多屏动效未证；并行覆盖 369/848=43.5%，保守安全排除、无纯普通误伤（长跑/帧耗实机未证）。
+- Vulkan B 仍为实验方案（长跑/多屏动效未证）；0.80.2 的透明与战斗性能 A/B 结论保留：关 `opaquePresent` 无差异、关 `genirBatch` 主观略顺（未证明）、临时移除 `fr.jar` 明显更卡 → 保留 FR、守卫与默认优化。
 
 ## 文档与配置
 - 变更：[CHANGELOG.md](docs/CHANGELOG.md) ｜ [CHANGELOG-HUMAN.md](docs/CHANGELOG-HUMAN.md)
 - 限制/开关/配置：[LIMITATIONS.md](docs/LIMITATIONS.md) ｜ [FLAGS.md](docs/FLAGS.md) ｜ [GAME-CONFIG.md](docs/GAME-CONFIG.md)
 - 兼容/组件/合规/署名：[BAKING.md](docs/BAKING.md) ｜ [MOD-PACKAGING.md](docs/MOD-PACKAGING.md) ｜ [COMPLIANCE.md](docs/COMPLIANCE.md) ｜ [0.70.1-LICENSE-INVENTORY.md](docs/0.70.1-LICENSE-INVENTORY.md) ｜ [VULKAN-ATTRIBUTION.md](docs/VULKAN-ATTRIBUTION.md)
 - 接口与实现：[MOD-COMPAT-API.md](docs/MOD-COMPAT-API.md) ｜ [IMPLEMENTATION-INDEX.md](docs/IMPLEMENTATION-INDEX.md) ｜ [MEMORY-INDEX.md](docs/MEMORY-INDEX.md)
-- 0.70.1 基线（历史参照）：[UNFINISHED-0.70.1.md](docs/UNFINISHED-0.70.1.md) 等保留；0.70.1 历史验证数字见 README 与 TESTING。
+- 0.70.1 基线（历史参照）：[UNFINISHED-0.70.1.md](docs/archive/UNFINISHED-0.70.1.md) 等保留；0.70.1 历史验证数字见 README 与 TESTING。
 
 ## 支持与许可
 - 捐献（自愿，不影响功能）：[支付宝/微信赞赏码](README.md#支持与捐献)；两张图位于 `docs/assets/`：`donate-alipay.jpg`、`donate-wechat.png`。

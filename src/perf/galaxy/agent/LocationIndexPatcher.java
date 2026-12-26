@@ -163,6 +163,8 @@ public final class LocationIndexPatcher {
         hookCode.add(new MethodInsnNode(Opcodes.INVOKESTATIC, ENTITY_LOOKUP, hook,
                 "(L" + BASE_LOCATION + ";Ljava/util/Map;Ljava/lang/Object;)V", false));
         method.instructions.insert(pop, hookCode);
+        // EntityLookup snapshots synchronize on the BaseLocation; writers must share that monitor.
+        method.access |= Opcodes.ACC_SYNCHRONIZED;
         return true;
     }
 

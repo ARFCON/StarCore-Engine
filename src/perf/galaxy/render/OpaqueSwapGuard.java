@@ -18,12 +18,18 @@ import org.lwjgl.opengl.GL30;
 public final class OpaqueSwapGuard {
     private static final int GL_FRAMEBUFFER = 0x8D40;
     private static final int GL_FRAMEBUFFER_BINDING = 0x8CA6;
+    private static volatile boolean enabled = true;
     private static boolean failed;
 
     private OpaqueSwapGuard() { }
 
+    public static void setEnabled(final boolean value) {
+        enabled = value;
+    }
+
     public static void forceOpaque() {
-        if (failed) return;
+        ZinkProbe.captureRenderThreadGl();
+        if (!enabled || failed) return;
         try {
             int previousFramebuffer = GL11.glGetInteger(GL_FRAMEBUFFER_BINDING);
             if (previousFramebuffer != 0) GL30.glBindFramebuffer(GL_FRAMEBUFFER, 0);

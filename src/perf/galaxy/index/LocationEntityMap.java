@@ -1,8 +1,11 @@
 package perf.galaxy.index;
 
 import com.fs.starfarer.api.campaign.SectorEntityToken;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -12,6 +15,8 @@ import java.util.Objects;
  * HashMap semantics are preserved for direct Map callers; folded/member structures
  * serve the fast getEntityById path. Any duplicate or conflicting key marks the map
  * degraded so EntityLookup falls back to the original scan semantics.
+ * All accessors are synchronized on this map: script and frame workers can query and
+ * update the same location index concurrently without corrupting HashMap/cache state.
  */
 public final class LocationEntityMap extends HashMap<String, SectorEntityToken> {
     private static final long serialVersionUID = 1L;
@@ -30,7 +35,7 @@ public final class LocationEntityMap extends HashMap<String, SectorEntityToken> 
     }
 
     @Override
-    public SectorEntityToken put(String key, SectorEntityToken value) {
+    public synchronized SectorEntityToken put(String key, SectorEntityToken value) {
         Objects.requireNonNull(value, "value");
         trackMember(key, value);
         SectorEntityToken previous = super.put(key, value);
@@ -42,7 +47,54 @@ public final class LocationEntityMap extends HashMap<String, SectorEntityToken> 
         return previous;
     }
 
-    public boolean removeEntity(SectorEntityToken entity) {
+    @Override
+    public synchronized SectorEntityToken get(Object key) {
+        return super.get(key);
+    }
+
+    @Override
+    public synchronized boolean containsKey(Object key) {
+        return super.containsKey(key);
+    }
+
+    @Override
+    public synchronized SectorEntityToken remove(Object key) {
+        SectorEntityToken previous = super.get(key);
+        if (previous == null) {
+            return null;
+        }
+        removeEntity(previous);
+        return previous;
+    }
+
+    @Override
+    public synchronized void putAll(Map<? extends String, ? extends SectorEntityToken> other) {
+        if (other == null || other.isEmpty() || other == this) {
+            return;
+        }
+        List<Map.Entry<? extends String, ? extends SectorEntityToken>> entries =
+                new ArrayList<Map.Entry<? extends String, ? extends SectorEntityToken>>(other.entrySet());
+        for (Map.Entry<? extends String, ? extends SectorEntityToken> entry : entries) {
+            put(entry.getKey(), entry.getValue());
+        }
+    }
+
+    @Override
+    public synchronized int size() {
+        return super.size();
+    }
+
+    @Override
+    public synchronized boolean isEmpty() {
+        return super.isEmpty();
+    }
+
+    @Override
+    public synchronized boolean containsValue(Object value) {
+        return super.containsValue(value);
+    }
+
+    public synchronized boolean removeEntity(SectorEntityToken entity) {
         if (!memberKeys.containsKey(entity)) {
             return false;
         }
@@ -58,7 +110,7 @@ public final class LocationEntityMap extends HashMap<String, SectorEntityToken> 
         return true;
     }
 
-    public SectorEntityToken lookup(String id) {
+    public synchronized SectorEntityToken lookup(String id) {
         if (id == null) return null;
         int hash = id.hashCode();
         int slot = (hash ^ (hash >>> 16)) & (CACHE_SLOTS - 1);
@@ -73,12 +125,12 @@ public final class LocationEntityMap extends HashMap<String, SectorEntityToken> 
 
     private void clearLookupCache() {
         if (!cacheUsed) return;
-        java.util.Arrays.fill(cacheKeys, null);
-        java.util.Arrays.fill(cacheValues, null);
+        Arrays.fill(cacheKeys, null);
+        Arrays.fill(cacheValues, null);
         cacheUsed = false;
     }
 
-    public SectorEntityToken findFold(String id) {
+    public synchronized SectorEntityToken findFold(String id) {
         if (id == null) return null;
         SectorEntityToken hit = folded.get(id);
         if (hit != null || !hasUpper(id)) return hit;
@@ -93,16 +145,16 @@ public final class LocationEntityMap extends HashMap<String, SectorEntityToken> 
         return false;
     }
 
-    public boolean containsEntity(SectorEntityToken entity) {
+    public synchronized boolean containsEntity(SectorEntityToken entity) {
         return memberKeys.containsKey(entity);
     }
 
-    public boolean isHealthy() {
+    public synchronized boolean isHealthy() {
         return !degraded;
     }
 
     @Override
-    public void clear() {
+    public synchronized void clear() {
         super.clear();
         folded.clear();
         memberKeys.clear();

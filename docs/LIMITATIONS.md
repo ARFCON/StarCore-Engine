@@ -2,7 +2,7 @@
 
 # 已知限制与验证缺口（0.80.2 正式版文档）
 
-> Stale: 2026-12-26 已复核 ｜ 单一源入口：[INDEX.md](../INDEX.md) ｜ 验证见 [TESTING.md](TESTING.md) ｜ 未完成见 [UNFINISHED-0.70.1.md](UNFINISHED-0.70.1.md)
+> Stale: 2026-12-26 已复核 ｜ 单一源入口：[INDEX.md](../INDEX.md) ｜ 验证见 [TESTING.md](TESTING.md) ｜ 未完成见 [UNFINISHED-0.70.1.md](archive/UNFINISHED-0.70.1.md)
 > 版本说明：**0.80.2 正式版已发布**（2026-12-26，[GitHub Release v0.80.2](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.2)）；本地离线/场景验收与用户实机 A/B 已通过；完整游戏流程/GPU 帧时基准/旧存档与 92 Mod 全量回归未全证（见 [LIMITATIONS.md](LIMITATIONS.md)）；Vulkan B 仍为实验方案（见 [VULKAN-ATTRIBUTION.md](VULKAN-ATTRIBUTION.md)）。
 
 ## A. 0.80.2 当前已发布限制（含 0.70.1 保留边界）

@@ -2,7 +2,7 @@
 
 # Known Limitations and Verification Gaps (0.80.2 release docs)
 
-> Stale: 2026-12-26 reviewed ｜ Single source: [INDEX.en.md](../../INDEX.en.md) ｜ Verification: [TESTING.md](../TESTING.md) ｜ Gaps: [UNFINISHED-0.70.1.md](../UNFINISHED-0.70.1.md)
+> Stale: 2026-12-26 reviewed ｜ Single source: [INDEX.en.md](../../INDEX.en.md) ｜ Verification: [TESTING.md](../TESTING.md) ｜ Gaps: [UNFINISHED-0.70.1.md](../archive/UNFINISHED-0.70.1.md)
 > Version note: **v0.80.2 is released** (2026-12-26, [GitHub Release v0.80.2](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.2)); local offline/scenario acceptance and user real-machine A/B passed; full game flow, GPU frame-time baselines, old-save and full 92-mod regression are not fully verified (see [LIMITATIONS.md](../LIMITATIONS.md)); Vulkan B remains experimental (see [VULKAN-ATTRIBUTION.md](../VULKAN-ATTRIBUTION.md)).
 
 ## A. Current 0.80.2 limitations (including retained 0.70.1 boundaries)

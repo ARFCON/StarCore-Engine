@@ -129,10 +129,16 @@ public final class GalaxyAgent {
                 log("RENDER_FABRIC switch=false frPresent=" + frPresent + " renderBackend=" + (vulkanLaunch ? "vulkan" : "gl"));
             }
             boolean zinkLaunch = vulkanLaunch || "zink".equalsIgnoreCase(System.getenv("GALLIUM_DRIVER"));
-            if (zinkLaunch && GalaxySettings.getBoolean("opaquePresent", true)) {
+            if (zinkLaunch) {
                 try { Class.forName("perf.galaxy.render.OpaqueSwapGuard", false, GalaxyAgent.class.getClassLoader()); } catch (Throwable ignored) { }
+                boolean opaqueEnabled = GalaxySettings.getBoolean("opaquePresent", true);
+                try {
+                    perf.galaxy.render.OpaqueSwapGuard.setEnabled(opaqueEnabled);
+                } catch (Throwable failure) {
+                    log("OPAQUE_PRESENT configure failed " + failure);
+                }
                 boolean opaqueRegistered = add(inst, new OpaquePresentTransformer(), false);
-                log("OPAQUE_PRESENT switch=true transformer=" + (opaqueRegistered ? "REGISTERED" : "SKIPPED"));
+                log("OPAQUE_PRESENT switch=" + opaqueEnabled + " glcapture=" + (opaqueRegistered ? "REGISTERED" : "SKIPPED"));
             } else {
                 log("OPAQUE_PRESENT switch=false");
             }

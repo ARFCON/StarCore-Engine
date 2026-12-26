@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -43,7 +44,9 @@ public final class ParallelSafetyTest {
         runner.run("parallel locks: FLEET/ENTITY/MARKET jobs share location partition", ParallelSafetyTest::threePhaseSameLocation);
         runner.run("batch diagnostics: beginRun archives old log and writes RUN header", ParallelSafetyTest::sessionArchive);
         runner.run("batch diagnostics: trip logs once per phase per session", ParallelSafetyTest::tripOnce);
-        runner.run("script batch: failure trips SCRIPT and degrades to main", ParallelSafetyTest::scriptFailure);
+        runner.run("script batch: GL/UI script stays on main while safe script runs parallel", ParallelSafetyTest::glScriptStaysMain);
+        runner.run("script batch: script-list mutator stays on main while safe script runs parallel", ParallelSafetyTest::scriptListMutatorStaysMain);
+        runner.run("script batch: per-script failure quarantines without session fallback", ParallelSafetyTest::scriptFailureIsolation);
         runner.run("parallel guard: locks shared state and null-guards comparator", ParallelSafetyTest::guardPatches);
         runner.run("parallel guard: patched BuffManager serializes concurrent advance", ParallelSafetyTest::buffManagerGuard);
     }
@@ -191,7 +194,7 @@ public final class ParallelSafetyTest {
         }
     }
 
-    private static void scriptFailure() {
+    private static void glScriptStaysMain() {
         String oldFrame = System.getProperty("starsector.galaxy.frameBatch");
         String oldAgg = System.getProperty("starsector.galaxy.aggressiveCampaignParallel");
         String oldScript = System.getProperty("starsector.galaxy.aggressiveScriptParallel");
@@ -199,7 +202,7 @@ public final class ParallelSafetyTest {
         String oldHeadless = System.getProperty("java.awt.headless");
         Path dir = null;
         try {
-            dir = Files.createTempDirectory("gk-r10-script-");
+            dir = Files.createTempDirectory("gk-r10-script-gl-");
             System.setProperty("java.awt.headless", "true");
             System.setProperty("com.fs.starfarer.settings.paths.logs", dir.toString());
             System.setProperty("starsector.galaxy.frameBatch", "true");
@@ -207,23 +210,143 @@ public final class ParallelSafetyTest {
             System.setProperty("starsector.galaxy.aggressiveScriptParallel", "true");
             BatchDiagnostics.resetForTests();
             CompatRuntime.resetForTests();
+            ScriptThreadPolicy.resetForTests();
+            BatchDiagnostics.beginRun();
+            check(AggressiveScriptBatch.enabled(), "script batch enabled before GL test");
+            GlScript gl = new GlScript();
+            CountingScript safe = new CountingScript();
+            check(ScriptThreadPolicy.requiresMainThread(gl), "GL-referencing script must be main-thread only");
+            check(!ScriptThreadPolicy.requiresMainThread(safe), "plain script must stay parallel-eligible");
+            AggressiveScriptBatch.runScripts(Arrays.asList(gl, safe), Collections.emptyList(), false, 1f);
+            check(gl.advances.get() == 0, "GL script must not be submitted to workers");
+            check(safe.advances.get() == 1, "safe script advanced once in parallel batch");
+            check(!AggressiveScriptBatch.skipIfPreAdvanced(gl), "GL script must stay for vanilla main loop");
+            check(AggressiveScriptBatch.skipIfPreAdvanced(safe), "safe script must be gated after parallel advance");
+            check(!BatchDiagnostics.isTripped(BatchPhase.SCRIPT), "classification must not trip SCRIPT fallback");
+            check(!Files.readString(dir.resolve("aggressive-errors.log"), StandardCharsets.UTF_8)
+                    .contains("FALLBACK"), "classification must not log FALLBACK");
+        } catch (IOException failure) {
+            throw new AssertionError(failure);
+        } finally {
+            AggressiveScriptBatch.runScripts(Collections.emptyList(), Collections.emptyList(), false, 0f);
+            ScriptThreadPolicy.resetForTests();
+            restore("starsector.galaxy.frameBatch", oldFrame);
+            restore("starsector.galaxy.aggressiveCampaignParallel", oldAgg);
+            restore("starsector.galaxy.aggressiveScriptParallel", oldScript);
+            restore("com.fs.starfarer.settings.paths.logs", oldLogs);
+            restore("java.awt.headless", oldHeadless);
+            deleteTree(dir);
+            BatchDiagnostics.resetForTests();
+            CompatRuntime.resetForTests();
+        }
+    }
+
+    private static void scriptListMutatorStaysMain() {
+        String oldFrame = System.getProperty("starsector.galaxy.frameBatch");
+        String oldAgg = System.getProperty("starsector.galaxy.aggressiveCampaignParallel");
+        String oldScript = System.getProperty("starsector.galaxy.aggressiveScriptParallel");
+        String oldLogs = System.getProperty("com.fs.starfarer.settings.paths.logs");
+        String oldHeadless = System.getProperty("java.awt.headless");
+        Path dir = null;
+        try {
+            dir = Files.createTempDirectory("gk-r10-script-mutator-");
+            System.setProperty("java.awt.headless", "true");
+            System.setProperty("com.fs.starfarer.settings.paths.logs", dir.toString());
+            System.setProperty("starsector.galaxy.frameBatch", "true");
+            System.setProperty("starsector.galaxy.aggressiveCampaignParallel", "true");
+            System.setProperty("starsector.galaxy.aggressiveScriptParallel", "true");
+            BatchDiagnostics.resetForTests();
+            CompatRuntime.resetForTests();
+            ScriptThreadPolicy.resetForTests();
+            BatchDiagnostics.beginRun();
+            check(AggressiveScriptBatch.enabled(), "script batch enabled before mutator test");
+            ScriptListMutator mutator = new ScriptListMutator();
+            ScriptListMutatorChild inherited = new ScriptListMutatorChild();
+            CountingScript safe = new CountingScript();
+            check(ScriptThreadPolicy.requiresMainThread(mutator), "script-list mutator must be main-thread only");
+            check(ScriptThreadPolicy.requiresMainThread(inherited), "mutating-superclass child must be main-thread only");
+            check(!ScriptThreadPolicy.requiresMainThread(safe), "plain script must stay parallel-eligible");
+            AggressiveScriptBatch.runScripts(Arrays.asList(mutator, inherited, safe), Collections.emptyList(), false, 1f);
+            check(mutator.advances.get() == 0, "script-list mutator must not be submitted to workers");
+            check(inherited.advances.get() == 0, "inherited mutator must not be submitted to workers");
+            check(safe.advances.get() == 1, "safe script advanced once in parallel batch");
+            check(!AggressiveScriptBatch.skipIfPreAdvanced(mutator), "mutator must stay for vanilla main loop");
+            check(!AggressiveScriptBatch.skipIfPreAdvanced(inherited), "inherited mutator must stay for vanilla main loop");
+            check(AggressiveScriptBatch.skipIfPreAdvanced(safe), "safe script is gated after parallel advance");
+            check(!BatchDiagnostics.isTripped(BatchPhase.SCRIPT), "preclassification must not trip SCRIPT fallback");
+            check(!Files.readString(dir.resolve("aggressive-errors.log"), StandardCharsets.UTF_8)
+                    .contains("FALLBACK"), "preclassification must not log FALLBACK");
+        } catch (IOException failure) {
+            throw new AssertionError(failure);
+        } finally {
+            AggressiveScriptBatch.runScripts(Collections.emptyList(), Collections.emptyList(), false, 0f);
+            ScriptThreadPolicy.resetForTests();
+            restore("starsector.galaxy.frameBatch", oldFrame);
+            restore("starsector.galaxy.aggressiveCampaignParallel", oldAgg);
+            restore("starsector.galaxy.aggressiveScriptParallel", oldScript);
+            restore("com.fs.starfarer.settings.paths.logs", oldLogs);
+            restore("java.awt.headless", oldHeadless);
+            deleteTree(dir);
+            BatchDiagnostics.resetForTests();
+            CompatRuntime.resetForTests();
+        }
+    }
+
+    private static void scriptFailureIsolation() {
+        String oldFrame = System.getProperty("starsector.galaxy.frameBatch");
+        String oldAgg = System.getProperty("starsector.galaxy.aggressiveCampaignParallel");
+        String oldScript = System.getProperty("starsector.galaxy.aggressiveScriptParallel");
+        String oldLogs = System.getProperty("com.fs.starfarer.settings.paths.logs");
+        String oldHeadless = System.getProperty("java.awt.headless");
+        Path dir = null;
+        try {
+            dir = Files.createTempDirectory("gk-r10-script-iso-");
+            System.setProperty("java.awt.headless", "true");
+            System.setProperty("com.fs.starfarer.settings.paths.logs", dir.toString());
+            System.setProperty("starsector.galaxy.frameBatch", "true");
+            System.setProperty("starsector.galaxy.aggressiveCampaignParallel", "true");
+            System.setProperty("starsector.galaxy.aggressiveScriptParallel", "true");
+            BatchDiagnostics.resetForTests();
+            CompatRuntime.resetForTests();
+            ScriptThreadPolicy.resetForTests();
             BatchDiagnostics.beginRun();
             check(AggressiveScriptBatch.enabled(), "script batch should be enabled before failure");
             FailingScript failing = new FailingScript();
             AggressiveScriptBatch.runScripts(Collections.singletonList(failing), Collections.emptyList(), false, 1f);
             check(failing.attempts.get() == 1, "failing script attempted once");
-            check(BatchDiagnostics.isTripped(BatchPhase.SCRIPT), "SCRIPT phase must trip on failure");
-            check(!AggressiveScriptBatch.enabled(), "script batch must degrade for this session");
+            check(!BatchDiagnostics.isTripped(BatchPhase.SCRIPT), "single script failure must not trip SCRIPT");
+            check(AggressiveScriptBatch.enabled(), "script batch must remain enabled after script failure");
+            check(ScriptThreadPolicy.requiresMainThread(failing.getClass()), "failed class isolated to main");
+            check(!AggressiveScriptBatch.skipIfPreAdvanced(failing), "failed script left for vanilla main loop");
+            String log = Files.readString(dir.resolve("aggressive-errors.log"), StandardCharsets.UTF_8);
+            check(!log.contains("FALLBACK"), "per-script isolation must not log session FALLBACK");
+            check(log.contains("aggressive-script-isolated"), "isolated script failure recorded");
+            check(log.contains("script-fail"), "isolated failure detail recorded");
             CountingScript after = new CountingScript();
-            AggressiveScriptBatch.runScripts(Collections.singletonList(after), Collections.emptyList(), false, 1f);
-            check(after.advances.get() == 0, "tripped script batch must not submit workers");
-            check(!AggressiveScriptBatch.skipIfPreAdvanced(after), "ungated script falls through to main");
-            check(Files.readString(dir.resolve("aggressive-errors.log"), StandardCharsets.UTF_8)
-                    .contains("FALLBACK phase=SCRIPT"), "SCRIPT fallback logged");
+            AggressiveScriptBatch.runScripts(Arrays.asList(failing, after), Collections.emptyList(), false, 1f);
+            check(failing.attempts.get() == 1, "quarantined script must not be resubmitted to workers");
+            check(after.advances.get() == 1, "other scripts must still advance after failure");
+            check(!AggressiveScriptBatch.skipIfPreAdvanced(failing), "quarantined script stays with main loop");
+            check(AggressiveScriptBatch.skipIfPreAdvanced(after), "healthy script still gated after parallel advance");
+            ScriptThreadPolicy.resetForTests();
+            FailingScript mixedFailing = new FailingScript();
+            CountingScript peer = new CountingScript();
+            AggressiveScriptBatch.runScripts(Arrays.asList(mixedFailing, peer), Collections.emptyList(), false, 1f);
+            check(mixedFailing.attempts.get() == 1, "failing script attempted once in mixed batch");
+            check(!BatchDiagnostics.isTripped(BatchPhase.SCRIPT), "mixed-batch failure must not trip SCRIPT");
+            if (peer.advances.get() == 0) {
+                check(!AggressiveScriptBatch.skipIfPreAdvanced(peer),
+                        "peer that did not run must stay ungated for vanilla main loop");
+            } else {
+                check(peer.advances.get() == 1, "peer runs at most once in mixed batch");
+                check(AggressiveScriptBatch.skipIfPreAdvanced(peer),
+                        "peer that ran must be gated against double advance");
+            }
         } catch (IOException failure) {
             throw new AssertionError(failure);
         } finally {
             AggressiveScriptBatch.runScripts(Collections.emptyList(), Collections.emptyList(), false, 0f);
+            ScriptThreadPolicy.resetForTests();
             restore("starsector.galaxy.frameBatch", oldFrame);
             restore("starsector.galaxy.aggressiveCampaignParallel", oldAgg);
             restore("starsector.galaxy.aggressiveScriptParallel", oldScript);
@@ -402,12 +525,44 @@ public final class ParallelSafetyTest {
         }
     }
 
+    private static final class GlScript implements EveryFrameScript {
+        final AtomicInteger advances = new AtomicInteger();
+        @Override public boolean isDone() { return false; }
+        @Override public boolean runWhilePaused() { return false; }
+        @Override public void advance(final float amount) {
+            if (amount < 0f) org.lwjgl.opengl.GL11.glPushAttrib(0);
+            advances.incrementAndGet();
+        }
+    }
+
     private static final class CountingScript implements EveryFrameScript {
         final AtomicInteger advances = new AtomicInteger();
         @Override public boolean isDone() { return false; }
         @Override public boolean runWhilePaused() { return false; }
         @Override public void advance(final float amount) { advances.incrementAndGet(); }
     }
+
+    /** Mirrors mod scripts (niko_MPC_conditionRemovalScript) that mutate CampaignEngine.scripts. */
+    private static class ScriptListMutator implements EveryFrameScript {
+        final AtomicInteger advances = new AtomicInteger();
+        @Override public boolean isDone() { return false; }
+        @Override public boolean runWhilePaused() { return false; }
+        @Override public void advance(final float amount) {
+            if (amount < 0f) mutateList();
+            advances.incrementAndGet();
+        }
+        private void mutateList() {
+            com.fs.starfarer.campaign.CampaignEngine engine = null;
+            if (engine != null) {
+                engine.addScript(this);
+                engine.removeScript(this);
+                engine.addTransientScript(this);
+                engine.removeTransientScript(this);
+            }
+        }
+    }
+
+    private static final class ScriptListMutatorChild extends ScriptListMutator { }
 
     private static final class SlowBuff implements BuffManagerAPI.Buff {
         final AtomicInteger active = new AtomicInteger();

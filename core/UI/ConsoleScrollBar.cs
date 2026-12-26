@@ -25,13 +25,24 @@ namespace GalaxyKernelCore.UI
             BackColor = ConsoleTheme.Background;
             Width = 14;
             TabStop = false;
-            scrollTimer.Interval = 15; scrollTimer.Tick += delegate
-            {
-                int diff = targetValue - value;
-                if (Math.Abs(diff) <= 1) { animating = false; scrollTimer.Stop(); SetValue(targetValue); return; }
-                int step = diff / 3; if (step == 0) step = diff > 0 ? 1 : -1;
-                SetValue(value + step);
-            };
+            scrollTimer.Interval = 15; scrollTimer.Tick += delegate { AdvanceScrollAnimation(); };
+        }
+
+        private void AdvanceScrollAnimation()
+        {
+            // D62-23: when reduced motion is enabled mid-scroll, jump once to the pending target and stop.
+            if (UiMotion.ReducedMotion) { FinishScrollAnimation(); return; }
+            int diff = targetValue - value;
+            if (Math.Abs(diff) <= 1) { FinishScrollAnimation(); return; }
+            int step = diff / 3; if (step == 0) step = diff > 0 ? 1 : -1;
+            SetValue(value + step);
+        }
+
+        private void FinishScrollAnimation()
+        {
+            animating = false;
+            scrollTimer.Stop();
+            SetValue(targetValue);
         }
 
         public int Maximum { get { return maximum; } }

@@ -24,6 +24,7 @@ public final class BattleRenderGuidanceTest {
         runner.run("render-panel-status-variants", BattleRenderGuidanceTest::panelStatuses);
         runner.run("render-preset-preserves-fallback-and-selected-mode", BattleRenderGuidanceTest::presetFallback);
         runner.run("zink-probe-reads-gl-via-context-classloader", BattleRenderGuidanceTest::probeTccl);
+        runner.run("zink-probe-uses-render-thread-gl-snapshot", BattleRenderGuidanceTest::probeRenderThreadSnapshot);
     }
 
     private static void guidanceText() {
@@ -192,6 +193,31 @@ public final class BattleRenderGuidanceTest {
             Thread.currentThread().setContextClassLoader(oldTccl);
             ZinkProbe.resetSources();
             deleteQuietly(temp);
+        }
+    }
+
+    private static void probeRenderThreadSnapshot() {
+        try {
+            ZinkProbe.resetSources();
+            ZinkProbe.setRenderThreadGl("Mesa", "zink (Mesa)", "4.6");
+            ZinkProbe.Result snapshot = ZinkProbe.probe();
+            assertTrue(snapshot.glInfoAvailable);
+            assertTrue(snapshot.zinkActive);
+            assertEquals("Mesa", snapshot.vendor);
+            assertContains(snapshot.renderer, "zink");
+            assertEquals("gl", snapshot.source);
+            ZinkProbe.setSources(name -> {
+                if (name == ZinkProbe.GL_VENDOR) return "Other";
+                if (name == ZinkProbe.GL_RENDERER) return "Normal GL";
+                if (name == ZinkProbe.GL_VERSION) return "4.6";
+                return null;
+            }, name -> null);
+            ZinkProbe.Result currentThread = ZinkProbe.probe();
+            assertTrue(currentThread.glInfoAvailable);
+            assertTrue(!currentThread.zinkActive);
+            assertEquals("renderer-not-zink", currentThread.reason);
+        } finally {
+            ZinkProbe.resetSources();
         }
     }
 

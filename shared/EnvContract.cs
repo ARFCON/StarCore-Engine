@@ -23,7 +23,7 @@ namespace GalaxyKernelShared
     public static class EnvContract
     {
         public const int Schema = 1;
-        public const string DefaultEngineVersion = "0.80.2";
+        public const string DefaultEngineVersion = "0.80.3";
         public const string DefaultModId = "galaxy_kernel";
         public const string DefaultModDir = "mods/galaxy-kernel";
         public const string DefaultLastApplyRel = "starcore-data/env/last-apply.json";

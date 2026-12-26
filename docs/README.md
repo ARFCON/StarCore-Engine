@@ -24,7 +24,7 @@
 ## 0.80.2 当前正式版文档
 - [CHANGELOG.md](CHANGELOG.md) ｜ [CHANGELOG-HUMAN.md](CHANGELOG-HUMAN.md)：变更记录（0.80.2 当前；更早历史见归档）
 - [FLAGS.md](FLAGS.md)：功能开关、默认值与配置入口
-- [TESTING.md](TESTING.md)：0.80.2 正式版验证事实/未证边界（含 0.70.1 基线） ｜ [UNFINISHED-0.70.1.md](UNFINISHED-0.70.1.md)：未完成/缺口
+- [TESTING.md](TESTING.md)：0.80.2 正式版验证事实/未证边界（含 0.70.1 基线） ｜ [UNFINISHED-0.70.1.md](archive/UNFINISHED-0.70.1.md)：未完成/缺口
 - [BAKING.md](BAKING.md)：组件工坊与可选组件 ｜ [MOD-PACKAGING.md](MOD-PACKAGING.md)：Mod、安装/卸载与打包
 - [GAME-CONFIG.md](GAME-CONFIG.md)：游戏设置映射与配置保留 ｜ [IMPLEMENTATION-INDEX.md](IMPLEMENTATION-INDEX.md)：实现与入口索引
 - [MOD-COMPAT-API.md](MOD-COMPAT-API.md)：公开 Mod 适配接口 v1.0（C4 已完成；未实机 E2E）

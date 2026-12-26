@@ -30,10 +30,12 @@ public final class CampaignEntityIdMap {
             return;
         }
         SectorEntityToken entity = (SectorEntityToken) value;
-        if (add) {
-            map.put(entity.getId(), entity);
-        } else if (map.get(entity.getId()) == entity) {
-            map.remove(entity.getId());
+        synchronized (map) {
+            if (add) {
+                map.put(entity.getId(), entity);
+            } else if (map.get(entity.getId()) == entity) {
+                map.remove(entity.getId());
+            }
         }
     }
 

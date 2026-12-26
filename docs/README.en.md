@@ -24,7 +24,7 @@ This index corresponds to **StarCore Engine 0.80.2** (released 2026-12-26, [GitH
 ## 0.80.2 current release documentation
 - [CHANGELOG.md](CHANGELOG.md) | [CHANGELOG-HUMAN.md](CHANGELOG-HUMAN.md): change history (0.80.2 current; earlier history in archive)
 - [FLAGS.md](FLAGS.md): feature flags, defaults and config entry points
-- [TESTING.md](TESTING.md): 0.80.2 release verification facts / unverified boundaries (with 0.70.1 baseline) | [UNFINISHED-0.70.1.md](UNFINISHED-0.70.1.md): gaps
+- [TESTING.md](TESTING.md): 0.80.2 release verification facts / unverified boundaries (with 0.70.1 baseline) | [UNFINISHED-0.70.1.md](archive/UNFINISHED-0.70.1.md): gaps
 - [BAKING.md](BAKING.md): component workshop and optional components | [MOD-PACKAGING.md](MOD-PACKAGING.md): mod, install/uninstall and packaging
 - [GAME-CONFIG.md](GAME-CONFIG.md): game settings mapping and config preservation | [IMPLEMENTATION-INDEX.md](IMPLEMENTATION-INDEX.md): implementation map
 - [MOD-COMPAT-API.md](MOD-COMPAT-API.md): public mod compatibility API v1.0 (C4 complete; no real-game E2E)

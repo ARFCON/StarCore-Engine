@@ -61,6 +61,8 @@ public final class LocationIndexPatcherTest {
         check(!hasCall(rebuild, "java/lang/String", "toLowerCase"), "rebuild still scans ids");
         check(hasCall(add, "perf/galaxy/index/EntityLookup", "onAdd"), "add hook missing");
         check(hasCall(remove, "perf/galaxy/index/EntityLookup", "onRemove"), "remove hook missing");
+        check((add.access & Opcodes.ACC_SYNCHRONIZED) != 0, "addObjectReal must synchronize on BaseLocation");
+        check((remove.access & Opcodes.ACC_SYNCHRONIZED) != 0, "removeObjectReal must synchronize on BaseLocation");
         check(!hasIdMapClear(advance), "advance still clears idToEntity");
     }
 
