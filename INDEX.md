@@ -4,7 +4,7 @@
 
 > Stale: 2026-12-26 已复核
 > 当前状态：**0.80.1 正式版已发布**（2026-12-26，[GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1)）；整合 0.71/0.80.0 十轮与 r11/r12 热修（Vulkan B 透明修复与战斗性能 A/B、`opaquePresent`/`genirBatch` 开关、自研 Vulkan B 署名与借鉴声明）。本地离线/场景验收与用户实机 A/B 已通过；完整游戏流程、GPU 帧时基准、旧存档与 92 Mod 全量回归未全证，详见 [LIMITATIONS.md](docs/LIMITATIONS.md)。
-> 最终包大小/SHA256 以 GitHub Release 资产与仓库 `SHA256SUMS.txt` 为准；0.80.1 两资产为 `final.zip` 5,211,697B（SHA256 `E415215A…CF236C`）与 `-mod.zip` 1,782,694B（SHA256 `10F1F70E…AD7CA`）。
+> 最终包大小/SHA256 以 GitHub Release 资产与仓库 `SHA256SUMS.txt` 为准；0.80.1 两资产为 `StarCore-Engine-v0.80.1-final.zip` 与 `StarCore-Engine-v0.80.1-mod.zip`（下载后请自行计算 SHA256 比对）。
 
 ## 先看这里
 - 用户入口：[README.md](README.md) ｜ [English](README.en.md)
@@ -17,7 +17,7 @@
 - 用户文档：[QUICKSTART](docs/QUICKSTART.md) ｜ [INSTALL](docs/INSTALL.md) ｜ [FAQ](docs/FAQ.md) ｜ [TROUBLESHOOTING](docs/TROUBLESHOOTING.md)
 - English: [Quick Start](docs/en/QUICKSTART.md) ｜ [Install](docs/en/INSTALL.md) ｜ [FAQ](docs/en/FAQ.md) ｜ [Troubleshooting](docs/en/TROUBLESHOOTING.md)
 - 验证与边界：[TESTING.md](docs/TESTING.md) ｜ [LIMITATIONS.md](docs/LIMITATIONS.md) ｜ [UNFINISHED-0.70.1.md](docs/UNFINISHED-0.70.1.md)（历史缺口清单）
-- 0.80.1 本地验证：构建 exit 0、`MAIN_COMPILE_OK sources=236`、`TESTS passed=309 failed=0`；C# 夹具 17/17、263/0；`Test-GalaxyEnv -SkipPwsh` 497/0；安装/启动器/卸载 15/15；UI 35/35；`FastVerify ps51 500/0 + pwsh7 500/0`（62.93s）；打包报告 80 PASS/0 FAIL。详见 [TESTING.md](docs/TESTING.md) §0。
+- 0.80.1 本地验证：构建 exit 0、`MAIN_COMPILE_OK sources=236`、`TESTS passed=309 failed=0`；C# 夹具 17/17、263/0；`Test-GalaxyEnv -SkipPwsh` 497/0；安装/启动器/卸载 15/15；UI 35/35；`FastVerify ps51 500/0 + pwsh7 500/0`（62.93s）；打包报告 85 PASS/0 FAIL。详见 [TESTING.md](docs/TESTING.md) §0。
 - Vulkan B 战斗性能 A/B（用户实机）：关 `opaquePresent` 无差异；关 `genirBatch` 差不多/主观略顺（未证明）；临时移除 `fr.jar` 明显更卡 → 保留 FR、守卫与默认优化；Vulkan B 仍为实验方案，轻微卡顿更像 Zink 翻译/管线开销，GPU 帧时基准未测。
 
 ## 文档与配置

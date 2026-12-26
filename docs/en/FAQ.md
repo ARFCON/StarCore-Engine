@@ -7,7 +7,7 @@
 
 ## Basics
 **Q1: Which version can I download now? Is 0.80.1 released?**
-- The latest stable release is **v0.80.1** (released 2026-12-26); download only `final.zip` / `mod.zip` from [GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1) (`final.zip` 5,211,697 B SHA256 `E415215A...CF236C`; `-mod.zip` 1,782,694 B SHA256 `10F1F70E...AD7CA`). 0.80.0/0.71 are historical development names with no separate download; do not download old development packages from unofficial sources.
+- The latest stable release is **v0.80.1** (released 2026-12-26); download only `final.zip` / `mod.zip` from [GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1) (sizes/SHA256 are authoritative on the GitHub Release asset page and repository `SHA256SUMS.txt`). 0.80.0/0.71 are historical development names with no separate download; do not download old development packages from unofficial sources.
 
 **Q2: Is StarCore paid?**
 - No. It is completely free and original code is MIT; no paid tier or feature lock. Donations are optional and never affect functionality (see [README.en.md](../../README.en.md) support section).

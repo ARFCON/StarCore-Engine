@@ -4,7 +4,7 @@
 
 > Stale: 2026-12-26 reviewed
 > Current status: **StarCore Engine 0.80.1 is released** (2026-12-26, [GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1)); it integrates the 0.71/0.80.0 rounds and r11/r12 hotfixes (Vulkan B transparency fix and battle-performance A/B, `opaquePresent`/`genirBatch` switches, self-developed Vulkan B attribution/borrowing requirement). Local offline/scenario acceptance and user real-machine A/B passed; full game flow, GPU frame-time baselines, old saves and full 92-mod regression are not fully proven — see [LIMITATIONS.md](docs/en/LIMITATIONS.md).
-> Final package sizes/SHA256 are authoritative on the GitHub Release assets and repository `SHA256SUMS.txt`; the two 0.80.1 assets are `final.zip` 5,211,697 bytes (SHA256 `E415215A...CF236C`) and `-mod.zip` 1,782,694 bytes (SHA256 `10F1F70E...AD7CA`).
+> Final package sizes/SHA256 are authoritative on the GitHub Release assets and repository `SHA256SUMS.txt`; the two 0.80.1 assets are `StarCore-Engine-v0.80.1-final.zip` and `StarCore-Engine-v0.80.1-mod.zip` (verify SHA256 after download).
 
 ## Start here
 - User entry: [README.en.md](README.en.md) | [简体中文](README.md)
@@ -17,7 +17,7 @@
 - User docs: [Quick Start](docs/en/QUICKSTART.md) | [Install](docs/en/INSTALL.md) | [FAQ](docs/en/FAQ.md) | [Troubleshooting](docs/en/TROUBLESHOOTING.md)
 - 中文: [快速开始](docs/QUICKSTART.md) ｜ [安装](docs/INSTALL.md) ｜ [FAQ](docs/FAQ.md) ｜ [故障排查](docs/TROUBLESHOOTING.md)
 - Verification and boundaries: [TESTING.md](docs/TESTING.md) | [LIMITATIONS.md](docs/en/LIMITATIONS.md) | [UNFINISHED-0.70.1.md](docs/UNFINISHED-0.70.1.md) (historical gap list)
-- 0.80.1 local verification: build exit 0, `MAIN_COMPILE_OK sources=236`, `TESTS passed=309 failed=0`; C# fixtures 17/17, 263/0; `Test-GalaxyEnv -SkipPwsh` 497/0; installer/launcher/uninstall 15/15; UI 35/35; `FastVerify ps51 500/0 + pwsh7 500/0` (62.93s); package report 80 PASS/0 FAIL. See [TESTING.md](docs/TESTING.md) section 0.
+- 0.80.1 local verification: build exit 0, `MAIN_COMPILE_OK sources=236`, `TESTS passed=309 failed=0`; C# fixtures 17/17, 263/0; `Test-GalaxyEnv -SkipPwsh` 497/0; installer/launcher/uninstall 15/15; UI 35/35; `FastVerify ps51 500/0 + pwsh7 500/0` (62.93s); package report 85 PASS/0 FAIL. See [TESTING.md](docs/TESTING.md) section 0.
 - Vulkan B battle-performance A/B (user real machine): `opaquePresent` off showed no difference; `genirBatch` off was roughly the same/slightly smoother subjectively (not proven); temporarily removing `fr.jar` was noticeably worse -> keep FR, the guard and default optimizations; Vulkan B remains experimental, minor stutter is more likely Zink translation/pipeline overhead, and no GPU frame-time baseline was measured.
 
 ## Documentation and configuration

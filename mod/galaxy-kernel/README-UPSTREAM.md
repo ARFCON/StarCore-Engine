@@ -1,5 +1,7 @@
 # 多核无损性能优化 v0.9.5（starsector-combat-turbo）
 
+> **说明（星核 0.80.1）**：本文件为上游 Combat Turbo 0.9.5 原始文档，仅供来源与许可追溯；其中独立安装/启动器/卸载说明及“与 StarCore 二选一”的表述**不适用于星核内化后的 Mod 前端**。星核已内化合并 Combat Turbo 0.9.5，请通过星核启动器使用，不要再单独安装上游 Combat Turbo 或同时加载。
+
 > Archived: 2026-12-22 复核 ｜ 上游原始文档（Starsector Combat Turbo v0.9.5，随 MIT 合并保留，正文未改写）｜ 单一源入口：[INDEX.md](../../INDEX.md)
 
 适用于远行星号 0.98a-RC8 和 0.98.5a-RC10。这个 Mod 在游戏启动时通过 JVM 的 `-javaagent` 参数介入，在类加载阶段改写游戏本体 `com.fs.*` 类的字节码：战斗 AI 默认按 CPU 核数使用最多 6 个工作线程并行计算，战斗和大地图里反复创建的临时对象被复用或消除。

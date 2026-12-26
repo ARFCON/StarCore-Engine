@@ -14,8 +14,8 @@
 - **UI 验收**（`-SkipScreenshots`）：**35/35 PASS**，`UI_VERIFY_SUMMARY checks=35 failures=0`、`UI_VERIFY_OK`（`uplink-no-topmost` 按 `TopMost=false`/Owner 规则核对）。
 - **FastVerify**：**FASTVERIFY_OK，ps51 500/0 + pwsh7 500/0，totalWall=62.93s**，exit 0。
 - **Vulkan B 性能 A/B（用户实机）**：A 关 `opaquePresent` 与之前差不多（UI 半透明为预期）；B 关 `genirBatch` 差不多/主观略顺（未证明）；C 临时移除 `fr.jar` 明显更卡 → 保留 FR、透明守卫与默认值（`opaquePresent=true`、`genirBatch=true`）；独立 Zink 探针测得守卫约 3–6µs/帧，整帧与 baseline 差异在噪声内，RGBA 正确性验证通过；Vulkan B 仍为实验方案。
-- **打包**：`PACKAGE_OK version=0.80.1 sourceVersion=0.80.1 mainEntries=83 modEntries=14`；包报告 **80 PASS / 0 FAIL**；`final.zip` 5,211,697 B、SHA256 `E415215AFB269057F9FCBB9CC09D866C791C9FFA8ADBA593B2AA605E19CF236C`；`-mod.zip` 1,782,694 B、SHA256 `10F1F70E7789CC54790438BB2B644B6F8D280212C7E5A8C9ADD85A6281BAD7CA`；含 `docs/VULKAN-ATTRIBUTION.md` 与包 README 署名说明。
-- **本地部署**：0.80.1 安装/修复 `ENV_OK`，二次 dry-run `actions=0`/exit=3；本地已装目录版本 0.80.1；agent jar SHA256 `b1cf56a392ac27b64622a41e043d72fb3d0a6e5c2c6af4ae22479dd2d506018c` 与构建一致；`render-backend` 保持 `vulkan`；配置 `opaquePresent=true`/`genirBatch=true`；`fr.jar` 已恢复；详见发布说明。
+- **打包**：`PACKAGE_OK version=0.80.1 sourceVersion=0.80.1 mainEntries=84 modEntries=14`；包报告 **85 PASS / 0 FAIL**；包含 `LICENSE`、`README.en.md`/`INDEX.en.md`、公开文档全集（35 个文档条目，含 `docs/VULKAN-ATTRIBUTION.md`）与包 README（高级感样式、捐献图 `<img>` 直接显示、署名/借鉴要求）；final/mod 大小与 SHA256 以 GitHub Release 资产页与仓库 `SHA256SUMS.txt` 为准。
+- **本地部署**：0.80.1 安装/修复 `ENV_OK`，二次 dry-run `actions=0`/exit=3；本地已装目录版本 0.80.1；agent jar SHA256 `8011912d9fd6852df9e53225b48f91bb51e4a07c9b2ff177ecf2881b23ce138d` 与构建一致；`render-backend` 保持 `vulkan`；配置 `opaquePresent=true`/`genirBatch=true`；`fr.jar` 已恢复；详见发布说明。
 - **公开仓库 / GitHub Release**：GitHub Release `v0.80.1`（id=498312977）两资产已上传并核对 digest；公开文档 35 个（32 md + 许可 + 2 张捐献图），公开树敏感扫描 `member_hits=0|work_hits=0|local_path_hits=0|path_violations=0`，链接检查通过。
 - **未证/边界**：真实游戏内完整流程/GPU 帧时基准/战斗性能量化 A/B 未测；Vulkan B 仍实验；其他缺口见 [LIMITATIONS.md](LIMITATIONS.md)。
 

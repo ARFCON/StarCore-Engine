@@ -17,7 +17,7 @@
 ## 文档入口
 - **单一源入口**：[INDEX.md](../../INDEX.md)
 - 用户入口：[README.md](../../README.md)
-- 上游原始文档（v0.9.5，随 MIT 合并保留、正文未改写）：[README-UPSTREAM.md](README-UPSTREAM.md)、[CHANGELOG-UPSTREAM.md](CHANGELOG-UPSTREAM.md)
+- 上游原始文档（v0.9.5，随 MIT 合并保留、正文未改写，仅顶部加星核使用说明）：[README-UPSTREAM.md](README-UPSTREAM.md)、[CHANGELOG-UPSTREAM.md](CHANGELOG-UPSTREAM.md)
 - 许可与合规：[COMPLIANCE.md](../../docs/COMPLIANCE.md) ｜ 自研 Vulkan B 署名与借鉴要求：[VULKAN-ATTRIBUTION.md](../../docs/VULKAN-ATTRIBUTION.md)
 
 ## 自研 Vulkan B 模块署名与借鉴要求
@@ -28,5 +28,5 @@
 ## 许可（摘要）
 - 上游 Combat Turbo 0.9.5：MIT（`LICENSE-COMBAT-TURBO-MIT.txt`）；内嵌重定位 OW2 ASM 9.9.1（`THIRD-PARTY-ASM.txt`），另含未重定位 OW2 ASM 9.11.1（BSD-3-Clause）。
 - 本目录修改了 Mod 元数据、目录组织、构建合并、统一 agent 入口与安装整合；完整许可/边界/安装步骤见 [COMPLIANCE.md](../../docs/COMPLIANCE.md) 与 [INDEX.md](../../INDEX.md)。
-- 最终包大小/SHA256 以官方发布页与 `SHA256SUMS.txt` 为准（文档不写死）；0.80.1 两资产为 `final.zip` 5,211,697 B（SHA256 `E415215A…CF236C`）与 `-mod.zip` 1,782,694 B（SHA256 `10F1F70E…AD7CA`）。
+- 最终包大小/SHA256 以官方发布页与 `SHA256SUMS.txt` 为准（文档不写死）；0.80.1 两资产为 `StarCore-Engine-v0.80.1-final.zip` 与 `StarCore-Engine-v0.80.1-mod.zip`。
 - Mikohime 已从 0.70.0 起移除；0.70.1 已移除组件包与 Java 分发；0.80.1 保留组件工坊/官方 Releases 手动下载/本地 zip 导入；组件不随包分发（历史 0.62 发布包许可风险见 [COMPLIANCE.md](../../docs/COMPLIANCE.md)）。

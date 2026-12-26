@@ -35,7 +35,7 @@
 
 ## 5. 验证与未证（0.80.1）
 
-- **0.80.1 验证**：`build.ps1` EXIT=0、Java 309/0、C# 17 夹具 263/0（含组件下载/导入/启动/报告/界面夹具）、`Test-GalaxyEnv` 497/0、`FastVerify ps51 500/0 + pwsh7 500/0`、安装/启动器/卸载 15/15、UI 35/35、包报告 80 PASS/0 FAIL；组件工坊与手动组件安装通过本地/场景验收，真实网络/人工点击全流程未证。
+- **0.80.1 验证**：`build.ps1` EXIT=0、Java 309/0、C# 17 夹具 263/0（含组件下载/导入/启动/报告/界面夹具）、`Test-GalaxyEnv` 497/0、`FastVerify ps51 500/0 + pwsh7 500/0`、安装/启动器/卸载 15/15、UI 35/35、包报告 85 PASS/0 FAIL；组件工坊与手动组件安装通过本地/场景验收，真实网络/人工点击全流程未证。
 - 未证：真实网络官方最新版下载（三组件/镜像/超时/代理）、组件工坊手动勾选完整安装、本地 zip 导入后的真实安装、镜像长期可用性；WinForms 组件工坊人工点击全流程；VramOptimizer 的 `DDSCreator.exe` 仍需用户手动；旧组件版本/许可/多 Mod 兼容；完整游戏流程/GPU 帧时基准未测。
 - 组件不随包分发，适用各自上游许可；详见 [COMPLIANCE.md](COMPLIANCE.md) 与 [0.70.1-LICENSE-INVENTORY.md](0.70.1-LICENSE-INVENTORY.md)。
 

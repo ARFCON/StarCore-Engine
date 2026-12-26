@@ -17,7 +17,7 @@
 
 ## 3. 从旧版本升级（0.62/0.70.x → 当前）
 - 先备份整个游戏目录与 `mods/galaxy-kernel/config`；保留旧 `Miko_Rouge.bat.bak-galaxykernel-*` 等备份文件。
-- 从 [v0.80.1 Release](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1) 获取正式版包（final 5,211,697B SHA256 `E415215A…CF236C`；mod 1,782,694B SHA256 `10F1F70E…AD7CA`），解压新程序包后运行 `GalaxyKernelCore.exe`，选择游戏根并执行「一键安装/更新」。
+- 从 [v0.80.1 Release](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1) 获取正式版包（大小/SHA256 以 GitHub Release 资产页与仓库 `SHA256SUMS.txt` 为准），解压新程序包后运行 `GalaxyKernelCore.exe`，选择游戏根并执行「一键安装/更新」。
 - 0.70.1 已移除 bundled 组件包与 Java 分发；旧组件（FR/Hypernova/VramOptimizer）不会自动删除，可按需在组件工坊手动安装/更新；VramOptimizer 会选择与当前游戏版本兼容的官方发行版。
 - 0.70.1 旧的 properties → JSON JAR 状态首次升级曾出现 `patch-jar` 失败并自动回滚（回滚后二次安装成功）；升级前备份、失败后重试即可；如失败请保留日志。
 - 升级不会删除 `saves`、用户配置与已装组件；`Miko_Rouge.bat` 若被星核改写会保留备份；其他旧启动文件不读取、不改写。
@@ -41,7 +41,7 @@
 - 0.80.1 已包含卸载修复 S10（本地离线/场景验收通过）：`-RemoveFr` 移除 9 个 FR 活动文件（`fr.jar`、`fr-resource-cache-agent.jar`、`fr.version.txt`、`fr.exe`、`fr.bat`、`fr.noterminal.bat`、`fr.readme.txt`、`fr.vmparams`、`FR_SS.ico`；备份与 `fr-resource-cache` 保留，仅 `-PurgeUserConfig` 清缓存）；`-RemoveModFolder` 只删除 `mods/galaxy-kernel` 与 enabled id；`-RemoveEngine` 完整清理引擎/启动器/日志并在当前 `Miko_Rouge.bat` 为星核改写签名且存在备份时恢复最新 `Miko_Rouge.bat`（动作 `restore-miko-bat`、规则 `UNINSTALL-MIKO-BAT`，纳入事务与回滚）；无备份/签名不符/仅 `-RemoveModFolder` 不改动 bat；UI 恢复 JAR 联动与文案已更新。`Test-GalaxyEnv -SkipPwsh` 497/0、`FastVerify` 500/0 × 2、UI verify 35/35 通过；真机端到端未全证。
 - 卸载前请关闭游戏与启动器；卸载后如原版游戏 JAR 被修改过，按卸载选项决定是否恢复备份（0.80.1 UI 已提供恢复 JAR 与引擎勾选的联动逻辑与文案，并通过 UI verify 35/35 的 smoke/布局 dump 与截图；人工实机点击全流程未全证）。
 
-- 0.80.1 验证：构建 exit 0 / `TESTS passed=309 failed=0`、C# 夹具 17/17 与 263/0、`Test-GalaxyEnv -SkipPwsh` 497/0、安装/启动器/卸载 15/15、UI 35/35、`FastVerify ps51 500/0 + pwsh7 500/0`（62.93s）、打包报告 80 PASS/0 FAIL；详见 [TESTING.md](TESTING.md) §0。
+- 0.80.1 验证：构建 exit 0 / `TESTS passed=309 failed=0`、C# 夹具 17/17 与 263/0、`Test-GalaxyEnv -SkipPwsh` 497/0、安装/启动器/卸载 15/15、UI 35/35、`FastVerify ps51 500/0 + pwsh7 500/0`（62.93s）、打包报告 85 PASS/0 FAIL；详见 [TESTING.md](TESTING.md) §0。
 
 ## 7. 校验与故障处理
 - 下载后以 Release 资产页/SHA256SUMS 校验 SHA256；不要从非官方渠道下载。

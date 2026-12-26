@@ -1,11 +1,9 @@
 # Combat Turbo 0.9.5 agent source files NOT compiled from Vineflower output
 #
-# State after Vineflower 1.11.1 pass (CT095-063-SRC-VINE):
-#   - 46 CFR 0.152-uncompilable files were decompiled from vendor 0.9.5 agent jar
+# State after Vineflower 11.1.1 pass:
+#   - 46 CFR 0.152-uncompilable files were decompiled from upstream 0.9.5 agent jar
 #     (own classes only; shaded ASM skipped) and moved into src/ after type/generic fixes.
 #   - Remaining CFR-fallback files: 0 (all 46 resolved).
 #   - Source-compiled upstream files: 92/93 (SOURCE-COMPILE.txt).
 #   - Adapter override: io/combatturbo/agent/ai/CombatWorkerPool.java is compiled from
 #     agentsrc/io/combatturbo/agent/ai/CombatWorkerPool.java (PerfRuntime adapter), not from src/.
-#
-# Original 46 CFR source copies are retained outside the public tree for audit.

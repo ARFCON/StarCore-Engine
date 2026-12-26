@@ -7,7 +7,7 @@
 
 ## 基础
 **Q1：现在最新能下载的版本是什么？0.80.1 发布了吗？**
-- 最新正式版是 **v0.80.1**（2026-12-26 发布），下载请用 [GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1) 的 `final.zip` / `mod.zip`（final 5,211,697B SHA256 `E415215A…CF236C`；mod 1,782,694B SHA256 `10F1F70E…AD7CA`）。0.80.0/0.71 为历史开发名，不再单独提供下载；不要从非官方渠道下载旧开发包。
+- 最新正式版是 **v0.80.1**（2026-12-26 发布），下载请用 [GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1) 的 `final.zip` / `mod.zip`（大小/SHA256 以 GitHub Release 资产页与仓库 `SHA256SUMS.txt` 为准）。0.80.0/0.71 为历史开发名，不再单独提供下载；不要从非官方渠道下载旧开发包。
 
 **Q2：星核收费吗？**
 - 完全免费，自有代码 MIT；没有付费版或功能限制。赞助完全自愿，不影响任何功能（见 [README](../README.md) 捐献区）。

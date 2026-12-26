@@ -4,7 +4,6 @@ bundled/
 runtime/
 converter/
 public/
-_work/
 docs/archive/*
 !docs/archive/ARCHITECTURE-legacy.md
 !docs/archive/CHANGELOG-2026-legacy.md

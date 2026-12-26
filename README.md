@@ -5,7 +5,7 @@
 ![Release](https://img.shields.io/badge/release-v0.80.1%20stable-blue) ![Main](https://img.shields.io/badge/main-0.80.1-blue) ![Starsector](https://img.shields.io/badge/Starsector-0.98a--RC8-2f6f8f) ![Java](https://img.shields.io/badge/Java-17%2B%20user--provided-orange) ![License](https://img.shields.io/badge/license-MIT-green) ![Docs](https://img.shields.io/badge/docs-%E4%B8%AD%20%2F%20EN-blue)
 
 > **版本与发布状态**：本页对应 **0.80.1 正式版**（2026-12-26 发布，[GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1)）。本版整合 0.71/0.80.0 十轮与 r11/r12 热修：Vulkan B（Mesa Zink）透明修复与战斗性能 A/B、`opaquePresent`/`genirBatch` 配置开关、自研 Vulkan B 署名与借鉴声明等。**已通过本地离线/场景验收与用户实机 A/B；完整游戏流程、GPU 帧时基准、旧存档与 92 Mod 全量回归等未全证**，详见 [docs/LIMITATIONS.md](docs/LIMITATIONS.md)。
-> **0.80.1 本地验证**：最终构建 exit 0、`MAIN_COMPILE_OK sources=236`、`TESTS passed=309 failed=0`；C# 夹具 17/17、263/0、`compileWarnings=0`；`Test-GalaxyEnv -SkipPwsh` 497/0；安装/启动器/卸载 15/15；UI 35/35；`FastVerify ps51 500/0 + pwsh7 500/0`（62.93s）；打包 80 PASS/0 FAIL（final 83 条目、mod 14 条目）；详见 [docs/TESTING.md](docs/TESTING.md) §0。
+> **0.80.1 本地验证**：最终构建 exit 0、`MAIN_COMPILE_OK sources=236`、`TESTS passed=309 failed=0`；C# 夹具 17/17、263/0、`compileWarnings=0`；`Test-GalaxyEnv -SkipPwsh` 497/0；安装/启动器/卸载 15/15；UI 35/35；`FastVerify ps51 500/0 + pwsh7 500/0`（62.93s）；打包 85 PASS/0 FAIL（final 84 条目、mod 14 条目）；详见 [docs/TESTING.md](docs/TESTING.md) §0。
 > 完全免费、开源（MIT）；非 Fractal Softworks 官方项目；不包含 Starsector 游戏本体或任何 Java 运行时。
 
 星核引擎（StarCore Engine）是面向 **Starsector 0.98a-RC8（Windows）** 的可视化性能与兼容控制台：把安装/更新、Java 17+ 选择、启动参数构造、JAR 与运行时优化、兼容修复、Mod 管理、游戏设置、备份回滚、可选组件工坊与实验性 **Vulkan B（Mesa Zink）** 渲染切换集中在一个窗口里。
@@ -117,7 +117,7 @@ flowchart LR
 
 ## 下载与校验
 - **最新正式版**：[GitHub Release v0.80.1](https://github.com/ARFCON/StarCore-Engine/releases/tag/v0.80.1)（资产：`StarCore-Engine-v0.80.1-final.zip` 与 `StarCore-Engine-v0.80.1-mod.zip`；不包含 Java 或组件包）。
-- 最终资产：`final.zip` **5,211,697 字节**，SHA256 `E415215AFB269057F9FCBB9CC09D866C791C9FFA8ADBA593B2AA605E19CF236C`；`-mod.zip` **1,782,694 字节**，SHA256 `10F1F70E7789CC54790438BB2B644B6F8D280212C7E5A8C9ADD85A6281BAD7CA`；`final.zip` 共 83 条目、`mod.zip` 共 14 条目（顶层 `galaxy-kernel/`）。
+- 最终资产：`StarCore-Engine-v0.80.1-final.zip`（主程序 + 完整公开文档，含 `docs/VULKAN-ATTRIBUTION.md` 与捐献图）与 `StarCore-Engine-v0.80.1-mod.zip`（顶层 `galaxy-kernel/`）；大小/SHA256 以 GitHub Release 资产页与仓库 `SHA256SUMS.txt` 为准（下载后请自行计算 SHA256 比对）。
 - 校验：以 Release 资产页/仓库 `SHA256SUMS.txt` 为准，下载后计算 SHA256 并比对；例如 PowerShell：`Get-FileHash .\StarCore-Engine-v0.80.1-final.zip -Algorithm SHA256`。
 - 0.80.0/0.71 仅为 0.80.1 之前的历史开发名，**不再单独提供下载**；请勿从非官方渠道下载任何旧开发包。
 - 系统要求：Windows 10/11 64 位、Starsector 0.98a-RC8、自备 Java 17+；可选组件需能访问 GitHub。
